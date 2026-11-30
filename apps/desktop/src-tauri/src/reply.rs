@@ -232,7 +232,8 @@ pub(crate) async fn 届いた(app: &AppHandle, 線の相手: PublicKey, 知ら�
             continue;
         }
         if let Some(tx) = 線 {
-            let _ = tx.send(知らせ.clone()).await;
+            // 詰まった線を待ち続けない（0.1.63）。受け取りの配り直しがここで止まらないように
+            crate::desk::線へ渡す(&tx, 知らせ.clone()).await;
         }
     }
 }

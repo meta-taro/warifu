@@ -81,10 +81,9 @@ pub(crate) async fn 顔を配る(bridge: &Bridge, 席: &str, 空も: bool) {
         };
         let 線たち =
             crate::そのルームの相手(&bridge.conferences, &bridge.outbound, meeting, 自分).await;
-        for tx in 線たち {
-            // 届かない相手が居ても止めない
-            let _ = tx.send(知らせ.clone()).await;
-        }
+        // 届かない相手が居ても止めない。**詰まった線を待ち続けない**（0.1.63）——
+        // 席がつながったときにここで止まると、その席の口は名乗りの返事を受けられなかった
+        crate::desk::添え物を配る(&線たち, &知らせ).await;
     }
 }
 
@@ -140,7 +139,7 @@ pub(crate) async fn 届いた(
             continue;
         }
         if let Some(tx) = 線 {
-            let _ = tx.send(知らせ.clone()).await;
+            crate::desk::線へ渡す(&tx, 知らせ.clone()).await;
         }
     }
 }

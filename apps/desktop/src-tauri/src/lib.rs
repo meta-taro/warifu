@@ -3981,10 +3981,14 @@ async fn send_signal(bridge: State<'_, Bridge>, payload: SignalPayload) -> Answe
             code: None,
         });
     };
-    tx.send(notice).await.map_err(|_| Failure {
-        message: "経路が閉じています".into(),
-        code: None,
-    })
+    if desk::線へ渡す(&tx, notice).await {
+        Ok(())
+    } else {
+        Err(Failure {
+            message: "経路が閉じているか、詰まっています".into(),
+            code: None,
+        })
+    }
 }
 
 /// 主催の名簿を、送れる形に写す（先頭は主催）。
@@ -4052,22 +4056,21 @@ async fn 名簿を配る(
     名簿: warifu_meeting::Roster,
     面々: &[PublicKey],
 ) {
-    let 送り口 = outbound.lock().await;
-    let mut 配った = 0usize;
-    for k in 面々 {
-        if *k == me || *k == 言った人 {
-            continue;
-        }
-        if let Some(tx) = 送り口.get(&k.to_bytes()) {
-            let 知らせ = Notice::Invite {
-                meeting: 部屋,
-                roster: 名簿.clone(),
-            };
-            if tx.send(知らせ).await.is_ok() {
-                配った += 1;
-            }
-        }
-    }
+    // **錠を持ったまま待たない**（0.1.63）。詰まった線を待つあいだ送り口の錠を持っていると、
+    // 送り口を見るほかの全部（席の口の発言・配り）がそこで止まる。線を写してから錠を放す
+    let 線たち: Vec<mpsc::Sender<Notice>> = {
+        let 送り口 = outbound.lock().await;
+        面々
+            .iter()
+            .filter(|k| **k != me && **k != 言った人)
+            .filter_map(|k| 送り口.get(&k.to_bytes()).cloned())
+            .collect()
+    };
+    let 知らせ = Notice::Invite {
+        meeting: 部屋,
+        roster: 名簿.clone(),
+    };
+    let 配った = desk::渡せた数(&線たち, &知らせ).await;
     記録!(
         "名簿: {} 人へ配りました（部屋 {}・{} 人）",
         配った,
@@ -4770,10 +4773,8 @@ async fn send_text(
     if let Some(刻んだ) = 刻んだ {
         sent_at::送る(&送り先, meeting, bridge.device.public_key(), 刻んだ).await;
     }
-    for tx in &送り先 {
-        // 届かない相手が居ても止めない。**送る側を待たせない**
-        let _ = tx.send(文.clone()).await;
-    }
+    // 届かない相手が居ても止めない。**送る側を待たせない**（詰まった線は諦める・0.1.63）
+    desk::添え物を配る(&送り先, &文).await;
     // **その部屋で呼ばれていた行は、返事を書いたので受けた**（D130）
     ack::人が返事を書いた(&bridge, meeting).await;
     // **行の印を画面へ返す**（D130）。呼んだ相手から受けたが来たら、この行の横に出す
@@ -4919,10 +4920,8 @@ async fn send_image(
         }
         desk::配る(&bridge, 話);
     }
-    for tx in &送り先 {
-        // 届かない相手が居ても止めない。**送る側を待たせない**
-        let _ = tx.send(知らせ.clone()).await;
-    }
+    // 届かない相手が居ても止めない。**送る側を待たせない**（詰まった線は諦める・0.1.63）
+    desk::添え物を配る(&送り先, &知らせ).await;
     Ok(())
 }
 
@@ -5006,10 +5005,8 @@ pub(crate) async fn 部屋を畳む(bridge: &Bridge, meeting: MeetingId) {
         bridge.device.public_key(),
     )
     .await;
-    for tx in &送り先 {
-        // 届かない相手が居ても止めない。**抜ける側を待たせない**
-        let _ = tx.send(Notice::Leave { meeting }).await;
-    }
+    // 届かない相手が居ても止めない。**抜ける側を待たせない**（詰まった線は諦める・0.1.63）
+    desk::添え物を配る(&送り先, &Notice::Leave { meeting }).await;
     // **抜けたルームは畳む。**居ないルームを持ち続けない
     bridge.conferences.lock().await.remove(&meeting);
     影へ(bridge, warifu_app::room::入り口::畳む { 部屋: meeting }).await;

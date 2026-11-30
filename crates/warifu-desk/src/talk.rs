@@ -18,12 +18,18 @@ const 行の上限: usize = crate::本文の上限 + 512;
 /// （改行を送らないだけで際限なく食わせられないように）。この機械は返事をこれに収めて書く。
 pub const 返事の上限: usize = 1024 * 1024;
 
+/// **1 行を書き終えるまで待てる長さ**（0.1.63）。越えたら、相手は読んでいないとみなして口を切る。
+pub const 書き込みの上限: std::time::Duration = std::time::Duration::from_secs(10);
+
 /// 行で読み書きする口。
 pub struct 口<S> {
     読み: BufReader<S>,
     /// **受けかけの行**（11-24）。[`口::受ける`] が取り消されても、読んだ分をここに残す。
     行: Vec<u8>,
     上限: usize,
+    /// **書き込みが上限の時間を越えて切った**（0.1.63）。途中まで書いた行の続きを別の行で汚さないよう、
+    /// 以後は書かず、受けるのも「閉じた」として返す（机の席の loop がそこで抜けて片付く）。
+    切った: bool,
 }
 
 impl<S: AsyncRead + AsyncWrite + Unpin> 口<S> {
@@ -33,6 +39,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> 口<S> {
             読み: BufReader::new(下),
             行: Vec::new(),
             上限: 行の上限,
+            切った: false,
         }
     }
 
@@ -45,11 +52,33 @@ impl<S: AsyncRead + AsyncWrite + Unpin> 口<S> {
     }
 
     /// 1 行送る。**行末は必ずここで付ける。**
+    ///
+    /// **[`書き込みの上限`] を越えたら諦めて口を切る**（0.1.63）。相手が読まなくなると、
+    /// 書き込みはそこで止まり続け、口の頼みにも答えられず、相手が閉じても気づかなかった。
+    /// 切ったあとの `送る` は失敗を返し、`受ける` は `None`（閉じた）を返す。
     pub async fn 送る(&mut self, 中身: &str) -> io::Result<()> {
+        if self.切った {
+            return Err(切った訳());
+        }
         let 下 = self.読み.get_mut();
-        下.write_all(中身.as_bytes()).await?;
-        下.write_all(b"\n").await?;
-        下.flush().await
+        let 書く = async {
+            下.write_all(中身.as_bytes()).await?;
+            下.write_all(b"\n").await?;
+            下.flush().await
+        };
+        match tokio::time::timeout(書き込みの上限, 書く).await {
+            Ok(結果) => 結果,
+            Err(_) => {
+                self.切った = true;
+                Err(切った訳())
+            }
+        }
+    }
+
+    /// **書き込みが上限の時間を越えて、この口を切ったか**（0.1.63）。記録に訳を書くため。
+    #[must_use]
+    pub const fn 切ったか(&self) -> bool {
+        self.切った
     }
 
     /// 1 行受ける。相手が閉じたら `None`。
@@ -61,6 +90,9 @@ impl<S: AsyncRead + AsyncWrite + Unpin> 口<S> {
     /// `select!` で同時に待つ。読みかけの分は [`口::行`] に残り、次に呼んだときに続きから読む
     /// （頭で捨てると、行の後半だけを JSON として読んで線を切っていた）。
     pub async fn 受ける(&mut self) -> io::Result<Option<String>> {
+        if self.切った {
+            return Ok(None);
+        }
         let 残り = (self.上限 + 1).saturating_sub(self.行.len());
         let mut 枠 = (&mut self.読み).take(残り as u64);
         let 読んだ = 枠.read_until(b'\n', &mut self.行).await?;
@@ -75,6 +107,16 @@ impl<S: AsyncRead + AsyncWrite + Unpin> 口<S> {
             .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "行が UTF-8 ではありません"))?;
         Ok(Some(行.trim_end().to_owned()))
     }
+}
+
+fn 切った訳() -> io::Error {
+    io::Error::new(
+        io::ErrorKind::TimedOut,
+        format!(
+            "相手が {} 秒読まなかったので、口を切りました",
+            書き込みの上限.as_secs()
+        ),
+    )
 }
 
 #[cfg(test)]
@@ -112,6 +154,43 @@ mod 試験 {
     #[tokio::test]
     async fn この機械からの返事にも_上限はある() {
         assert!(一行を流す(返事の上限 + 300, true).await.is_err());
+    }
+
+    /// **読まない相手へ書くと、上限の時間で諦めて切る**（0.1.63）。
+    ///
+    /// 0.1.62 まで、口の側（MCP）が読まなくなると、この機械の書き込みがそこで止まり続け、
+    /// その口の頼みに一切答えず、相手が閉じても気づかず片付かなかった（11-28）。
+    #[tokio::test(start_paused = true)]
+    async fn 読まない相手へ書いたら_上限の時間で諦めて切る() {
+        let (送り, _読まない) = tokio::io::duplex(64);
+        let mut 送る口 = 口::新しく(送り);
+        let 行 = "あ".repeat(100);
+        let 始め = tokio::time::Instant::now();
+        let 結果 = 送る口.送る(&行).await;
+        let 待った = 始め.elapsed();
+        assert_eq!(
+            結果.expect_err("読まない相手へ書けてしまった").kind(),
+            io::ErrorKind::TimedOut
+        );
+        assert!(待った >= 書き込みの上限 && 待った < 書き込みの上限 * 2);
+        // **切った口は、もう書かない・受けない**（途中まで書いた行の続きを、別の行で汚さない）
+        assert!(送る口.送る("{}").await.is_err());
+        assert!(matches!(送る口.受ける().await, Ok(None)));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn 読む相手へは_遅くても上限の内に読めば切らない() {
+        let (送り, 受け) = tokio::io::duplex(64);
+        let mut 送る口 = 口::新しく(送り);
+        let mut 受ける口 = 口::返事用(受け);
+        let 行 = "あ".repeat(300);
+        let 期待 = 行.clone();
+        let 書く = tokio::spawn(async move { 送る口.送る(&行).await });
+        // 受け手は遅いが、上限の内に読む
+        tokio::time::sleep(書き込みの上限 / 2).await;
+        let 読んだ = 受ける口.受ける().await.unwrap();
+        assert_eq!(読んだ.as_deref(), Some(期待.as_str()));
+        assert!(書く.await.unwrap().is_ok());
     }
 
     #[tokio::test]

@@ -91,10 +91,8 @@ pub async fn 付ける(bridge: &Bridge, id: &str, 名前: &str) -> Answer<()> {
         送り先.len(),
         短く(id)
     );
-    for tx in &送り先 {
-        // 届かない相手が居ても止めない
-        let _ = tx.send(notice.clone()).await;
-    }
+    // 届かない相手が居ても止めない（詰まった線は諦める・0.1.63）
+    crate::desk::添え物を配る(&送り先, &notice).await;
     Ok(())
 }
 

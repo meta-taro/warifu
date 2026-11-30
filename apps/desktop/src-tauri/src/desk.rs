@@ -461,6 +461,14 @@ async fn 座らせる(app: AppHandle, 一本: Box<dyn warifu_desk::一本>) {
                 }
             }
         }
+        if 口.切ったか() {
+            // **読まない口を切った**（0.1.63）。前は書き込みで止まり続け、頼みに答えず、片付きもしなかった
+            記録!(
+                "この機械: 読まない口を切りました（{}・{} 秒読まなかった）",
+                名乗り.as_deref().unwrap_or("名乗りなし"),
+                warifu_desk::書き込みの上限.as_secs()
+            );
+        }
         記録!("この機械から 1 人抜けました");
         // **同じ名乗りの口がつなぎ直したら、読みを継げるように控える**（0.1.61）
         名乗りたち.lock().expect("毒されていない").remove(&自分);
@@ -660,12 +668,9 @@ async fn 画像を流す(
         return Err(誰も居ない.to_owned());
     }
     記録!("送信: 席の画像を {} 人へ", 送り先.len());
-    for tx in &送り先 {
-        // 届かない相手が居ても止めない（人の［画像］と同じ）
-        if tx.send(知らせ.clone()).await.is_ok() {
-            届いた.push(ルームの相手.to_owned());
-        }
-    }
+    // 届かない相手が居ても止めない（人の［画像］と同じ）。**詰まった線を待ち続けない**（0.1.63）
+    let 渡せた = 渡せた数(&送り先, &知らせ).await;
+    届いた.extend(std::iter::repeat_n(ルームの相手.to_owned(), 渡せた));
     届けた(id, 届いた.clone());
     Ok((id, 名札で並べる(&届いた), Some(meeting)))
 }
@@ -1952,15 +1957,44 @@ pub(crate) async fn 添え物を配る(
     線たち: &[tokio::sync::mpsc::Sender<warifu_meeting::Notice>],
     知らせ: &warifu_meeting::Notice,
 ) {
+    let _ = 渡せた数(線たち, 知らせ).await;
+}
+
+/// 何本かの線へ**同時に・時間を区切って**渡し、渡せた数を返す（0.1.63）。
+///
+/// 詰まった線は [`線を待てる`] で諦める。全体でも、それを少し越えるだけで返る。
+pub(crate) async fn 渡せた数(
+    線たち: &[tokio::sync::mpsc::Sender<warifu_meeting::Notice>],
+    知らせ: &warifu_meeting::Notice,
+) -> usize {
     let mut 組 = tokio::task::JoinSet::new();
     for tx in 線たち {
         let tx = tx.clone();
         let 知らせ = 知らせ.clone();
-        組.spawn(async move {
-            let _ = tokio::time::timeout(線を待てる, tx.send(知らせ)).await;
-        });
+        組.spawn(async move { 線へ渡す(&tx, 知らせ).await });
     }
-    while 組.join_next().await.is_some() {}
+    let mut 数 = 0;
+    while let Some(済んだ) = 組.join_next().await {
+        // 渡す仕事は panic しない（send と timeout だけ）。万一落ちたら、渡せなかったに数える
+        if matches!(済んだ, Ok(true)) {
+            数 += 1;
+        }
+    }
+    数
+}
+
+/// **1 本の線へ、時間を区切って渡す**（0.1.63）。渡せたら `true`。
+///
+/// 相手の線の待ち行列が詰まっていても、[`線を待てる`] で諦める。待ち続けると、
+/// 呼んだ側（席の口の頼み・受け取りの配り直し）がそこで止まり、口が「この機械が返事をしません」になる。
+pub(crate) async fn 線へ渡す(
+    tx: &tokio::sync::mpsc::Sender<warifu_meeting::Notice>,
+    知らせ: warifu_meeting::Notice,
+) -> bool {
+    matches!(
+        tokio::time::timeout(線を待てる, tx.send(知らせ)).await,
+        Ok(Ok(()))
+    )
 }
 
 /// 面々へ同じ知らせを**同時に**渡す。詰まった線は `待てる` で諦めて「渡せなかった」に数える。
@@ -4980,6 +5014,37 @@ mod tests {
             "詰まった線を順に待った: {かかった:?}"
         );
         assert!(空きの受け.try_recv().is_ok(), "空いた線には渡っている");
+    }
+
+    /// **1 本の線へ渡すのも、詰まっていたら諦める**（0.1.63）。
+    ///
+    /// 席がつながったときの顔の配り（`peer_face`）は詰まった線を待ち続け、
+    /// 同じ名乗りでつなぎ直した席の口が、名乗りの返事（`Seated`）の前で止まっていた見込み（11-30）。
+    #[tokio::test]
+    async fn 詰まった1本の線へ渡すのは_諦めて渡せなかったと返す() {
+        let 鍵 = warifu_core::Seed::from_bytes([7; 32])
+            .profile("Personal")
+            .device(warifu_core::端末の呼び名)
+            .public_key();
+        let 知らせ = warifu_meeting::Notice::Text {
+            meeting: MeetingId::generate(),
+            from: 鍵,
+            話し手: None,
+            body: "やあ".to_owned(),
+        };
+        let (詰まり, _詰まりの受け) = tokio::sync::mpsc::channel(1);
+        詰まり.try_send(知らせ.clone()).expect("1 通は入る");
+        let 始め = std::time::Instant::now();
+        assert!(!super::線へ渡す(&詰まり, 知らせ.clone()).await);
+        assert!(始め.elapsed() < std::time::Duration::from_secs(3));
+        let (空き, mut 空きの受け) = tokio::sync::mpsc::channel(4);
+        assert!(super::線へ渡す(&空き, 知らせ.clone()).await);
+        assert!(空きの受け.try_recv().is_ok());
+        // 何本かのうち渡せた数（詰まった線は数えない・全体でも口の待ちより先に返る）
+        let 始め = std::time::Instant::now();
+        let 数 = super::渡せた数(&[詰まり.clone(), 空き.clone(), 詰まり], &知らせ).await;
+        assert_eq!(数, 1);
+        assert!(始め.elapsed() < std::time::Duration::from_secs(3));
     }
 
     /// **詰まった相手が居ても、口の待ち（5 秒）より先に返る**（0.1.42・11-02）。

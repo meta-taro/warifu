@@ -214,7 +214,8 @@ pub(crate) async fn 書いた(
         }
         // **待って入れる。**落とすと線の形が崩れる（居場所とは違う）
         let 入れた = match 線 {
-            Some(tx) => tx.send(知らせ.clone()).await.is_ok(),
+            // 詰まった線は諦めて「運べなかった」に数える（0.1.63・待ち続けると席の口が止まる）
+            Some(tx) => crate::desk::線へ渡す(tx, 知らせ.clone()).await,
             None => false,
         };
         if !入れた {
@@ -267,7 +268,7 @@ pub(crate) async fn 届いた(
             continue;
         }
         if let Some(tx) = 線
-            && tx.send(知らせ.clone()).await.is_err()
+            && !crate::desk::線へ渡す(&tx, 知らせ.clone()).await
         {
             記録!(
                 "書き込み: {} への線が閉じていて、配り直せませんでした",

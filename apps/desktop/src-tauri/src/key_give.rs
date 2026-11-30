@@ -312,8 +312,8 @@ async fn 送る(bridge: &Bridge, 頼: &頼み) -> 手渡しの返り {
     if 知らせ.to_intent().is_err() {
         return 渡せない("鍵を運べる形にできませんでした");
     }
-    if tx.send(知らせ).await.is_err() {
-        return 渡せない("送る途中で線が切れました");
+    if !crate::desk::線へ渡す(&tx, 知らせ).await {
+        return 渡せない("送る途中で線が切れたか、詰まっていました");
     }
     let いつまで = crate::時刻の言い方(開始.saturating_add(寿命));
     // **鍵を書かない。**誰へ・いつまでだけ

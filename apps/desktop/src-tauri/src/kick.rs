@@ -86,7 +86,7 @@ pub(crate) async fn 外す(app: &AppHandle, 部屋: MeetingId, 相手: PublicKey
     // **相手に「居ない」を告げる**（届かなくても、戻ってきたときに締め出しが止める）
     let 線 = bridge.outbound.lock().await.get(&相手.to_bytes()).cloned();
     if let Some(tx) = 線 {
-        let _ = tx.send(Notice::Leave { meeting: 部屋 }).await;
+        crate::desk::線へ渡す(&tx, Notice::Leave { meeting: 部屋 }).await;
     }
     crate::emit_events(app, 部屋, &出来事);
     // **残りの面々へ、いまの名簿を配る**（外した相手は名簿に居ないので届かない）

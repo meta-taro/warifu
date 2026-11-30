@@ -126,10 +126,8 @@ pub async fn set_room_rule(bridge: State<'_, Bridge>, id: String, rule: u8) -> A
         送り先.len(),
         短く(&id)
     );
-    for tx in &送り先 {
-        // 届かない相手が居ても止めない
-        let _ = tx.send(notice.clone()).await;
-    }
+    // 届かない相手が居ても止めない（詰まった線は諦める・0.1.63）
+    crate::desk::添え物を配る(&送り先, &notice).await;
     Ok(())
 }
 
@@ -163,7 +161,7 @@ pub async fn 新入りへ渡す(bridge: &Bridge, 相手: PublicKey, meeting: Mee
     let Some(tx) = tx else {
         return;
     };
-    let _ = tx.send(Notice::RoomRule { meeting, 扱い }).await;
+    crate::desk::線へ渡す(&tx, Notice::RoomRule { meeting, 扱い }).await;
 }
 
 #[cfg(test)]
