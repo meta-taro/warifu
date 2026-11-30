@@ -49,6 +49,7 @@ mod inflight;
 mod mail_reply;
 pub mod push;
 mod reading;
+mod seat_name;
 mod server;
 mod tools;
 
