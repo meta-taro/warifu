@@ -148,6 +148,8 @@ pub(crate) struct 控えた口 {
     読む: bool,
     送る: bool,
     秘密がある: bool,
+    /// **送れる差出人**（0.1.63）。人が足した別名。口のアドレスは含まない。
+    送れる差出人: Vec<String>,
 }
 
 /// **控えたメールの口を並べる**（0.1.45）。秘密は入っているかだけ。
@@ -160,6 +162,8 @@ pub(crate) fn mail_accounts() -> Answer<Vec<控えた口>> {
         .into_iter()
         .map(|c| 控えた口 {
             秘密がある: warifu_imap::keychain::入っているか(c.kind.secret_service(), &c.user),
+            // 読めなければ空で出す（送るときは机がもう一度読み、読めなければ送らずに言う）
+            送れる差出人: Vault::default_location().and_then(|v| v.mail_senders(&c.user)).unwrap_or_default(),
             kind: c.kind.name(),
             繋ぎ先: format!("{}:{}", c.host, c.port),
             読む: c.kind.reads(),

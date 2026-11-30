@@ -58,7 +58,8 @@ async fn 机を立てる(
         .unwrap();
         let mut 届いた = Vec::new();
         while let Ok(Some(行)) = 口.受ける().await {
-            let 返事 = if 古い && 行.contains("通の印") {
+            // 古い画面は、知らない欄（通の印・差出人）の付いた行を読めない
+            let 返事 = if 古い && (行.contains("通の印") || 行.contains("差出人")) {
                 FromDesk::Denied {
                     why: "行の形が壊れています".to_owned(),
                 }
@@ -92,6 +93,7 @@ fn 頼み() -> MailSendArgs {
         to: Some(vec!["you@example.com".to_owned()]),
         subject: Some("見積".to_owned()),
         from: None,
+        sender: None,
         seconds: Some(1),
         send_again: false,
     }
@@ -118,6 +120,48 @@ async fn 送った返りには_机へ渡したのと同じ印が付く() {
     assert!(返り.contains(&format!("Message-ID {印}")), "{返り}");
     // 送信済みを読む手の無い口なので、二重送信を確かめられなかったことを黙らずに添える（0.1.60）
     assert!(返り.contains("送信済みを確かめられませんでした"), "{返り}");
+}
+
+/// **差出人（sender）は、そのまま机へ渡す**（0.1.63）。省けば欄を書かない（古い机にも読める）。
+#[tokio::test]
+async fn 差出人を書けば机へ渡し_省けば欄を書かない() {
+    let (場所, 机) = 机を立てる("mail-sender-new", false).await;
+    let 口 = 用意()
+        .この機械につながる_控えは(&場所, &試験の控え("mail-sender-new"))
+        .await
+        .expect("つながれること");
+    let mut 頼 = 頼み();
+    頼.sender = Some("desk@example.com".to_owned());
+    口.mail_send(Parameters(頼)).await.expect("返ること");
+    let 届いた = 机.await.unwrap();
+    let ToDesk::メールを送る { 差出人, .. } = ToDesk::読む(&届いた[0]).unwrap()
+    else {
+        panic!("メールの行ではない: {}", 届いた[0]);
+    };
+    assert_eq!(差出人, "desk@example.com");
+
+    let (場所, 机) = 机を立てる("mail-sender-none", false).await;
+    let 口 = 用意()
+        .この機械につながる_控えは(&場所, &試験の控え("mail-sender-none"))
+        .await
+        .expect("つながれること");
+    口.mail_send(Parameters(頼み())).await.expect("返ること");
+    assert!(!机.await.unwrap()[0].contains("差出人"));
+}
+
+/// **古い画面に差出人を付けて頼むと、外して送り直さずに断る**（0.1.63）。
+/// 外して送り直すと、思った差出人ではなくログインのアドレスから出てしまう。
+#[tokio::test]
+async fn 古い画面に差出人を付けると_外して送り直さずに断る() {
+    let (場所, _机) = 机を立てる("mail-sender-old", true).await;
+    let 口 = 用意()
+        .この機械につながる_控えは(&場所, &試験の控え("mail-sender-old"))
+        .await
+        .expect("つながれること");
+    let mut 頼 = 頼み();
+    頼.sender = Some("desk@example.com".to_owned());
+    let 文 = format!("{:?}", 口.mail_send(Parameters(頼)).await.unwrap_err());
+    assert!(文.contains("差出人（sender）を選べません"), "{文}");
 }
 
 #[tokio::test]

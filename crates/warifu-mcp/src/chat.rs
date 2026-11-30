@@ -982,6 +982,7 @@ impl Chat {
     pub async fn メールを送る(
         &self,
         口: &str,
+        差出人: &str,
         宛先: Vec<String>,
         件名: String,
         本文: String,
@@ -995,6 +996,7 @@ impl Chat {
             .clamp(1, warifu_desk::札を待てる秒);
         let 行 = |通の印: Option<String>| ToDesk::メールを送る {
             口: 口.trim().to_owned(),
+            差出人: 差出人.trim().to_owned(),
             宛先: 宛先.clone(),
             件名: 件名.clone(),
             本文: 本文.clone(),
@@ -1016,6 +1018,14 @@ impl Chat {
         }
         match 返事 {
             FromDesk::メール { 結果 } => Ok((結果, 印)),
+            // **差出人を書いたのに古い画面が行を読めなかった**（0.1.63）。差出人を外して送り直すと、
+            // 思った差出人ではなくログインのアドレスから出てしまうので、送り直さずに断る
+            FromDesk::Denied { why } if !差出人.trim().is_empty() && why.contains("行の形") => {
+                Err(crate::ToolError::Unavailable(
+                    "この PC の割符の画面が古く、差出人（sender）を選べません。画面を 0.1.63 以降にするか、sender を省いて口のアドレスから送ってください"
+                        .to_owned(),
+                ))
+            }
             FromDesk::Denied { why } => Err(crate::ToolError::Unavailable(why)),
             他 => Err(crate::ToolError::Unavailable(format!(
                 "この機械が想定しない返事をしました: {他:?}"

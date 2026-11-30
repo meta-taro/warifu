@@ -718,6 +718,7 @@ fn 送る頼み(
         to: None,
         subject: None,
         from: None,
+        sender: None,
         seconds: None,
         send_again: false,
     })
@@ -1652,6 +1653,7 @@ fn 新しく送る頼み(
         to: Some(vec!["YOU@example.org".to_owned()]),
         subject: Some(件名.to_owned()),
         from: Some("me@example.com".to_owned()),
+        sender: None,
         seconds: Some(1),
         send_again,
     })

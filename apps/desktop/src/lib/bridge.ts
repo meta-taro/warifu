@@ -271,8 +271,10 @@ export const kickMember = (room: string, key: string) => invoke<void>('kick_memb
 /** **エージェントが送りたいメール**（D132）。人が全文を読んで［送る］を押したときだけ送る。 */
 export type メールの頼み = {
   番号: number;
-  /** どの口から（口のアドレス）。 */
+  /** どの口から（口のアドレス・ログインに使う）。 */
   口: string;
+  /** **差出人（From）**（0.1.63）。古い本体は返さない（そのときは口のアドレス）。 */
+  差出人?: string;
   宛先: string[];
   件名: string;
   本文: string;
@@ -294,6 +296,9 @@ export const mailTerminalSends = () => invoke<string[]>('mail_terminal_sends');
 /** 人がその口を「端末の許可で送る」にするかを決めた。**エージェントのカーソルは押せない**（画面の印）。 */
 export const setMailTerminalSend = (address: string, on: boolean) =>
   invoke<void>('set_mail_terminal_send', { address, on });
+/** **人がその口の送れる差出人（別名）を足すか外す**（0.1.63）。返りは変わったか。エージェントのカーソルは押せない。 */
+export const setMailSender = (address: string, sender: string, on: boolean) =>
+  invoke<boolean>('set_mail_sender', { address, sender, on });
 
 export const connectInRoom = (key: string, address: string, meeting: string) =>
   invoke<void>('connect_in_room', { key, address, meeting });
@@ -828,7 +833,16 @@ export type 開いたメール = { 本文: string; 外の画像: number; 添付:
 export const mailOpen = (user: string, uid: number) => invoke<開いたメール>('mail_open', { user, uid });
 
 /** 控えたメールの口（0.1.45・秘密は入っているかだけ）。 */
-export type 控えた口 = { user: string; kind: 'gmail' | 'imap' | 'resend'; 繋ぎ先: string; 読む: boolean; 送る: boolean; 秘密がある: boolean };
+export type 控えた口 = {
+  user: string;
+  kind: 'gmail' | 'imap' | 'resend';
+  繋ぎ先: string;
+  読む: boolean;
+  送る: boolean;
+  秘密がある: boolean;
+  /** **送れる差出人**（0.1.63）。人が足した別名。口のアドレスは含まない。古い本体は返さない。 */
+  送れる差出人?: string[];
+};
 export const mailAccounts = () => invoke<控えた口[]>('mail_accounts');
 /** **人が画面で打った秘密を置く。**字は返らない・記録されない。 */
 export const mailSecretSet = (user: string, secret: string) => invoke<null>('mail_secret_set', { user, secret });

@@ -23,8 +23,10 @@ pub const EVENT_MAIL_SEND: &str = "warifu://mail-send";
 pub struct 頼み {
     /// 答えるときに指す番号。
     pub 番号: u64,
-    /// どの口から（口のアドレス）。
+    /// どの口から（口のアドレス・ログインに使う）。
     pub 口: String,
+    /// **差出人（From）**（0.1.63）。口のアドレスか、人が足した送れる差出人。人の画面の確かめに出す。
+    pub 差出人: String,
     /// 宛先。
     pub 宛先: Vec<String>,
     /// 件名。
@@ -87,7 +89,11 @@ fn 結果を置く(番号: u64, 結果: メールの返り) {
 }
 
 fn 結果を取る(番号: u64) -> Option<メールの返り> {
-    結果たち.lock().expect("毒されていない").as_mut().and_then(|棚| 棚.remove(&番号))
+    結果たち
+        .lock()
+        .expect("毒されていない")
+        .as_mut()
+        .and_then(|棚| 棚.remove(&番号))
 }
 
 async fn 答えを待つ(番号: u64, 秒: u64) -> メールの返り {
@@ -136,9 +142,41 @@ pub fn 口を決める(控え: &[MailAccount], 指定: &str) -> Result<MailAccou
         [] => Err("送れる口がありません（いま送れるのは Gmail の口だけです）".to_owned()),
         _ => Err(format!(
             "送れる口が 2 つ以上あります。どの口から送るかを書いてください（{}）",
-            送れる.iter().map(|c| c.user.as_str()).collect::<Vec<_>>().join("・")
+            送れる
+                .iter()
+                .map(|c| c.user.as_str())
+                .collect::<Vec<_>>()
+                .join("・")
         )),
     }
+}
+
+/// **差出人（From）を決める**（0.1.63）。
+///
+/// 省けば口のアドレス。書いたなら、口のアドレスか、人が［アドレスとコネクタ］で足した
+/// 送れる差出人だけ。**それ以外は送らない** —— Gmail は承認していない別名を黙ってログインの
+/// アドレスへ書き換えるので、通しても思った差出人では届かない。
+pub fn 差出人を決める(
+    口: &MailAccount,
+    足した: &[String],
+    指定: &str,
+) -> Result<String, String> {
+    let 指定 = 指定.trim();
+    if 指定.is_empty() || 指定.eq_ignore_ascii_case(&口.user) {
+        return Ok(口.user.clone());
+    }
+    if let Some(s) = 足した.iter().find(|s| s.eq_ignore_ascii_case(指定)) {
+        return Ok(s.clone());
+    }
+    let 並び = std::iter::once(口.user.as_str())
+        .chain(足した.iter().map(String::as_str))
+        .collect::<Vec<_>>()
+        .join("・");
+    Err(format!(
+        "{指定} からは送れません。この口から送れる差出人は {並び} です。\
+         別名を足すのは人で、割符の画面の［メール］→［アドレスとコネクタ］から足します\
+         （Gmail 側で送信元として承認済みの別名に限ります）"
+    ))
 }
 
 /// **机から：送ってよいかを人に聞き、答えを待つ**（`ToDesk::メールを送る`）。
@@ -146,6 +184,7 @@ pub fn 口を決める(控え: &[MailAccount], 指定: &str) -> Result<MailAccou
 pub async fn 頼む(
     app: &AppHandle,
     口: &str,
+    差出人: &str,
     宛先: Vec<String>,
     件名: String,
     本文: String,
@@ -163,10 +202,20 @@ pub async fn 頼む(
         Ok(c) => c,
         Err(訳) => return 送れない(訳),
     };
+    let 足した =
+        match warifu_vault::Vault::default_location().and_then(|v| v.mail_senders(&口.user)) {
+            Ok(s) => s,
+            Err(e) => return 送れない(format!("送れる差出人の控えを読めません: {e}")),
+        };
+    let 差出人 = match 差出人を決める(&口, &足した, 差出人) {
+        Ok(s) => s,
+        Err(訳) => return 送れない(訳),
+    };
     let 番号 = 次の番号.fetch_add(1, Ordering::Relaxed);
     let 頼 = 頼み {
         番号,
         口: 口.user.clone(),
+        差出人,
         宛先,
         件名,
         本文,
@@ -185,7 +234,10 @@ pub async fn 頼む(
         let 結果 = 送り出す(&頼).await;
         crate::desk::配る(
             &app.state::<crate::Bridge>(),
-            crate::desk::聞いた("割符", &format!("メールの送信（端末の許可）: {}", 結果の言い方(&結果))),
+            crate::desk::聞いた(
+                "割符",
+                &format!("メールの送信（端末の許可）: {}", 結果の言い方(&結果)),
+            ),
         );
         return 結果;
     }
@@ -245,7 +297,9 @@ pub async fn 外から送る(app: &AppHandle, 番号: Option<u64>) -> String {
         Err(文) => return 文,
     };
     match answer_mail_send(app.clone(), 選んだ, true).await {
-        Ok(言い方) => format!("任せる相手の人の［送る］で、メール {選んだ} を送りました：{言い方}"),
+        Ok(言い方) => {
+            format!("任せる相手の人の［送る］で、メール {選んだ} を送りました：{言い方}")
+        }
         Err(e) => format!("メール {選んだ} を送れませんでした：{}", e.message),
     }
 }
@@ -260,7 +314,8 @@ fn 選ぶ(待っている: &[(u64, String)], 番号: Option<u64>) -> Result<u64,
         (None, 多い) => Err(format!(
             "送るのを待っているメールが {} 通あります。番号を付けて打ってください：{}",
             多い.len(),
-            多い.iter()
+            多い
+                .iter()
                 .map(|(n, 件名)| format!("「メールを送る {n}」（{件名}）"))
                 .collect::<Vec<_>>()
                 .join("、")
@@ -305,8 +360,40 @@ pub fn set_mail_terminal_send(address: String, on: bool) -> Answer<()> {
             message: format!("書けませんでした: {e}"),
             code: None,
         })?;
-    記録!("メールを送る: 口を「端末の許可で送る」に{}しました", if on { "" } else { "しないように" });
+    記録!(
+        "メールを送る: 口を「端末の許可で送る」に{}しました",
+        if on { "" } else { "しないように" }
+    );
     Ok(())
+}
+
+/// **人が画面で、その口の送れる差出人（別名）を足すか外す**（0.1.63）。
+///
+/// 足すのは人だけ（エージェントの口・机の線には無い。画面のボタンはエージェントのカーソルで押せない）。
+/// 返りは、変わったか（同じものを足した・無いものを外したなら `false`）。
+#[tauri::command]
+pub fn set_mail_sender(address: String, sender: String, on: bool) -> Answer<bool> {
+    let 変わった = warifu_vault::Vault::default_location()
+        .and_then(|v| {
+            if on {
+                v.add_mail_sender(&address, &sender)
+            } else {
+                v.remove_mail_sender(&address, &sender)
+            }
+        })
+        .map_err(|e| Failure {
+            message: format!("書けませんでした: {e}"),
+            code: None,
+        })?;
+    記録!(
+        "メールを送る: 送れる差出人を{}（変わった: {変わった}）",
+        if on {
+            "足しました"
+        } else {
+            "外しました"
+        }
+    );
+    Ok(変わった)
 }
 
 /// 画面が帯を出すための並び（立ち上げ直したときに取りに来る）。
@@ -321,7 +408,8 @@ async fn 送り出す(頼: &頼み) -> メールの返り {
         Ok(p) => p,
         Err(_) => return 送れない(warifu_imap::keychain::無いとき()),
     };
-    let 繋ぎ先 = match warifu_imap::Account::new("smtp.gmail.com", 465, &頼.口, &パスワード) {
+    let 繋ぎ先 = match warifu_imap::Account::new("smtp.gmail.com", 465, &頼.口, &パスワード)
+    {
         Ok(a) => a,
         Err(e) => return 送れない(e.to_string()),
     };
@@ -330,7 +418,7 @@ async fn 送り出す(頼: &頼み) -> メールの返り {
         Err(e) => return 送れない(e.to_string()),
     };
     let 通 = warifu_imap::smtp::送る通 {
-        差出人: 頼.口.clone(),
+        差出人: 頼.差出人.clone(),
         宛先: 頼.宛先.clone(),
         件名: 頼.件名.clone(),
         本文: 頼.本文.clone(),
@@ -339,7 +427,11 @@ async fn 送り出す(頼: &頼み) -> メールの返り {
     };
     let 日時 = chrono::Local::now().to_rfc2822();
     let id = 頼.通の印.clone().unwrap_or_else(|| {
-        format!("<{}.{}@warifu.local>", chrono::Utc::now().timestamp_micros(), 頼.番号)
+        format!(
+            "<{}.{}@warifu.local>",
+            chrono::Utc::now().timestamp_micros(),
+            頼.番号
+        )
     });
     match warifu_imap::smtp::送る(流れ, &頼.口, &パスワード, &通, &日時, &id).await {
         Ok(()) => {
@@ -385,14 +477,63 @@ mod tests {
 
     #[test]
     fn 送る口は_指したものか_送れる口が_1_つならそれ() {
-        let 控え = vec![口("a@example.com", MailKind::Gmail), 口("b@example.com", MailKind::Imap)];
+        let 控え = vec![
+            口("a@example.com", MailKind::Gmail),
+            口("b@example.com", MailKind::Imap),
+        ];
         assert_eq!(口を決める(&控え, "").unwrap().user, "a@example.com");
-        assert_eq!(口を決める(&控え, "A@example.com").unwrap().user, "a@example.com");
-        assert!(口を決める(&控え, "b@example.com").unwrap_err().contains("Gmail の口だけ"));
-        assert!(口を決める(&控え, "c@example.com").unwrap_err().contains("控えていません"));
-        let 二つ = vec![口("a@example.com", MailKind::Gmail), 口("c@example.com", MailKind::Gmail)];
+        assert_eq!(
+            口を決める(&控え, "A@example.com").unwrap().user,
+            "a@example.com"
+        );
+        assert!(
+            口を決める(&控え, "b@example.com")
+                .unwrap_err()
+                .contains("Gmail の口だけ")
+        );
+        assert!(
+            口を決める(&控え, "c@example.com")
+                .unwrap_err()
+                .contains("控えていません")
+        );
+        let 二つ = vec![
+            口("a@example.com", MailKind::Gmail),
+            口("c@example.com", MailKind::Gmail),
+        ];
         assert!(口を決める(&二つ, "").unwrap_err().contains("2 つ以上"));
-        assert!(口を決める(&[], "").unwrap_err().contains("送れる口がありません"));
+        assert!(
+            口を決める(&[], "")
+                .unwrap_err()
+                .contains("送れる口がありません")
+        );
+    }
+
+    /// **差出人は、口のアドレスか、人が足した送れる差出人だけ**（0.1.63）。
+    #[test]
+    fn 差出人は_口か_人が足した別名だけ_無いものは一覧を添えて断る() {
+        let 口 = 口("me@example.com", MailKind::Gmail);
+        let 足した = vec!["desk@example.com".to_owned()];
+        assert_eq!(
+            差出人を決める(&口, &足した, ""),
+            Ok("me@example.com".to_owned())
+        );
+        assert_eq!(
+            差出人を決める(&口, &足した, "ME@example.com"),
+            Ok("me@example.com".to_owned())
+        );
+        assert_eq!(
+            差出人を決める(&口, &足した, " Desk@Example.com "),
+            Ok("desk@example.com".to_owned()),
+            "足したときの書き方で送る"
+        );
+        let 訳 = 差出人を決める(&口, &足した, "boss@example.com").unwrap_err();
+        assert!(訳.contains("boss@example.com"), "{訳}");
+        assert!(
+            訳.contains("me@example.com・desk@example.com"),
+            "送れる差出人を並べる: {訳}"
+        );
+        let 訳 = 差出人を決める(&口, &[], "boss@example.com").unwrap_err();
+        assert!(訳.contains("アドレスとコネクタ"), "足し方を言う: {訳}");
     }
 
     #[tokio::test]

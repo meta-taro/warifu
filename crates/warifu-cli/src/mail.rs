@@ -491,6 +491,10 @@ fn 口にする(c: &MailAccount) -> warifu_mcp::メールの口 {
         } else {
             String::new()
         },
+        // 読めなくても一覧は出す（送れる差出人は、送るときに机がもう一度読んで確かめる）
+        送れる差出人: Vault::default_location()
+            .and_then(|v| v.mail_senders(&c.user))
+            .unwrap_or_default(),
     }
 }
 

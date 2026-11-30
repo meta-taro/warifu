@@ -477,6 +477,39 @@ pub struct メールの口 {
     pub 秘密がある: bool,
     /// 新しい通の知らせ方（0.1.46・all / important / none）。送るだけの口は空。
     pub 知らせ: String,
+    /// **送れる差出人**（0.1.63）。人が割符の画面で足した別名。口のアドレスは含まない。
+    pub 送れる差出人: Vec<String>,
+}
+
+/// `mail_account_list` の表（見出しと口ごとの行）。**送れる差出人は、口のアドレスから並べる**（0.1.63）。
+fn 口たちの表(口たち: &[メールの口]) -> Vec<String> {
+    let mut 行 = vec!["アドレス\t種類\t繋ぎ先\t読む\t送る\t秘密\t知らせ\t送れる差出人".to_owned()];
+    for 口 in 口たち {
+        let 差出人 = if 口.送る {
+            std::iter::once(口.アドレス.as_str())
+                .chain(口.送れる差出人.iter().map(String::as_str))
+                .collect::<Vec<_>>()
+                .join("・")
+        } else {
+            String::new()
+        };
+        行.push(format!(
+            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+            口.アドレス,
+            口.種類,
+            口.繋ぎ先,
+            if 口.読む { "読む" } else { "" },
+            if 口.送る { "送る" } else { "" },
+            if 口.秘密がある {
+                "入っている"
+            } else {
+                "まだ"
+            },
+            口.知らせ,
+            差出人
+        ));
+    }
+    行
 }
 
 /// **メールの口の控えを読み書きする手**（0.1.45）。`warifu mcp` が置き場所とキーチェーンから作る。
@@ -881,7 +914,7 @@ impl Warifu {
 impl Warifu {
     /// **控えたメールの口を並べる**（0.1.45）。秘密は出さない（入っているかだけ）。
     #[tool(
-        description = "この PC の割符が控えたメールの口（受信箱・送る口）を並べる。アドレス・種類（gmail / imap / resend）・繋ぎ先・読めるか・送れるか・秘密（パスワード・API キー）が入っているか・新しい通の知らせ方（all / important / none）。秘密そのものは出さない。札は inbox.list。"
+        description = "この PC の割符が控えたメールの口（受信箱・送る口）を並べる。アドレス・種類（gmail / imap / resend）・繋ぎ先・読めるか・送れるか・秘密（パスワード・API キー）が入っているか・新しい通の知らせ方（all / important / none）・送れる差出人（mail_send の sender に書ける From。口のアドレスと、人が画面で足した別名）。秘密そのものは出さない。札は inbox.list。"
     )]
     pub async fn mail_account_list(&self) -> Result<String, ErrorData> {
         self.通すか尋ねる("inbox.list").await?;
@@ -893,24 +926,8 @@ impl Warifu {
         if 口たち.is_empty() {
             return Ok("控えたメールの口はありません（mail_account_add で控えます）".to_owned());
         }
-        let mut 行 = vec!["アドレス\t種類\t繋ぎ先\t読む\t送る\t秘密\t知らせ".to_owned()];
         let 送れる口がある = 口たち.iter().any(|口| 口.送る);
-        for 口 in &口たち {
-            行.push(format!(
-                "{}\t{}\t{}\t{}\t{}\t{}\t{}",
-                口.アドレス,
-                口.種類,
-                口.繋ぎ先,
-                if 口.読む { "読む" } else { "" },
-                if 口.送る { "送る" } else { "" },
-                if 口.秘密がある {
-                    "入っている"
-                } else {
-                    "まだ"
-                },
-                口.知らせ
-            ));
-        }
+        let mut 行 = 口たちの表(&口たち);
         // **送る口があると、読んだ直後に目に入るように**（0.1.53）。ブラウザでメールを開いて送ろうとした席があった
         if 送れる口がある {
             行.push(送る道の添え().to_owned());
@@ -1059,6 +1076,7 @@ impl Warifu {
                        ただし人が画面でその口を「端末の許可で送る」にしていれば、［送る］を待たずにすぐ送る（人はこの道具の許可の画面で全文を見て許す）。\
                        返りにはその通の Message-ID が付く（sent_list の印の列と突き合わせて、送信済みに入ったかを確かめられる）。\
                        **送る前に送信済みを見て、同じ口・同じ宛先・同じ件名の通が 24 時間以内にあれば送らずに止める**（前の通の時刻と Message-ID を返す）。もう一度送ると分かっているときだけ send_again: true を付ける。口ごとに 24 時間前まで（200 通まで）遡る。読めなかった口・遡りきれなかった口は、どの口か・なぜかを返りに書いて［送る］へ進む。\
+                       from はどの口から送るか（口のアドレス）。sender は差出人（From）で、省けば口のアドレス。別名で送れるのは、人が割符の画面で足した送れる差出人（Gmail 側で承認済みの別名）だけで、それ以外は送らずに断る（mail_account_list に並ぶ）。\
                        いま送れるのは Gmail の口だけ（受信箱と同じアプリパスワード）。この口には札（mail.send）が要る。無ければ pass_ask で頼む。"
     )]
     pub async fn mail_send(
@@ -1120,6 +1138,7 @@ impl Warifu {
         let (結果, 印) = この機械
             .メールを送る(
                 args.from.as_deref().unwrap_or_default(),
+                args.sender.as_deref().unwrap_or_default(),
                 宛先,
                 件名,
                 args.body,
@@ -2580,7 +2599,23 @@ mod 秘密の入れ方の試験 {
             送る: true,
             秘密がある: false,
             知らせ: "important".into(),
+            送れる差出人: vec!["desk@example.com".into()],
         }
+    }
+
+    /// **送れる差出人は、口のアドレスから並べる**（0.1.63）。送れない口は空。
+    #[test]
+    fn 口の表に_送れる差出人を口のアドレスから並べる() {
+        let mut 読むだけ = 口();
+        読むだけ.送る = false;
+        let 表 = super::口たちの表(&[口(), 読むだけ]);
+        assert!(表[0].ends_with("\t送れる差出人"), "{}", 表[0]);
+        assert!(
+            表[1].ends_with("\ta@example.com・desk@example.com"),
+            "{}",
+            表[1]
+        );
+        assert!(表[2].ends_with("\timportant\t"), "{}", 表[2]);
     }
 
     #[test]

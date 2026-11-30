@@ -31,6 +31,11 @@ describe('人が押すものには、押させない印がある', () => {
     expect(メール).toMatch(/class="terminal-send"[^>]*data-agent-hands-off/);
   });
 
+  it('送れる差出人を足す・外す（0.1.63）。足せるのは人だけ。カーソルが足すと別名で送れてしまう', () => {
+    const メール = 読む('../mail/MailAccounts.svelte');
+    expect(メール).toMatch(/class="senders"[^>]*data-agent-hands-off/);
+  });
+
   it('メールを読ませる（11-20）', () => {
     const メール = 読む('../mail/MailPane.svelte');
     const 切り替え = メール.match(/<label class="read-standing"[^>]*>/g) ?? [];

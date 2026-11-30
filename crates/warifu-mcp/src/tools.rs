@@ -196,6 +196,10 @@ pub struct MailSendArgs {
     /// どの口から送るか（口のアドレス）。省けば、送れる口が 1 つだけのときそれ。
     #[serde(default)]
     pub from: Option<String>,
+    /// **差出人（From）**（0.1.63）。省けば口のアドレス。口のアドレスか、人が割符の画面で足した
+    /// 送れる差出人（Gmail 側で承認済みの別名）だけ。送れる差出人は mail_account_list に並ぶ。
+    #[serde(default)]
+    pub sender: Option<String>,
     /// 人の答えを何秒まで待つか（1〜60・省くと 30）。待ちきれなくても頼みは画面に残る。
     #[serde(default)]
     pub seconds: Option<u64>,

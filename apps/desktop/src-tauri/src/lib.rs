@@ -5585,6 +5585,7 @@ pub fn run() {
             mail_send::pending_mail_sends,
             mail_send::mail_terminal_sends,
             mail_send::set_mail_terminal_send,
+            mail_send::set_mail_sender,
             away::terminal_approval,
             away::set_terminal_approval,
             profile::profiles,

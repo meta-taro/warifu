@@ -7,10 +7,11 @@
 
   import { onMount } from 'svelte';
 
-  import { mailSecretSet, mailTerminalSends, setMailTerminalSend, type 控えた口 } from '$lib/bridge';
+  import { mailSecretSet, mailTerminalSends, setMailSender, setMailTerminalSend, type 控えた口 } from '$lib/bridge';
   import type { Locale } from '$lib/i18n/locales';
-  import { MESSAGES, type MessageKey } from '$lib/i18n/messages';
+  import { format, MESSAGES, type MessageKey } from '$lib/i18n/messages';
   import { 口に色を振る, 色の点を出すか } from './accounts';
+  import { 秘密の置き場のキー } from './sender';
 
   interface Props {
     locale: Locale;
@@ -29,6 +30,30 @@
   let 置いている = $state(false);
   let 置けない = $state<string | null>(null);
   let 置いた = $state<string | null>(null);
+  /** 秘密を置くボタンの字（OS の置き場の名前に合わせる・0.1.63）。 */
+  const 置くボタンの字 = t(秘密の置き場のキー(typeof navigator === 'undefined' ? '' : navigator.userAgent));
+
+  /** 口ごとに打ちかけの別名（0.1.63）。 */
+  let 打った別名 = $state<Record<string, string>>({});
+  let 差出人を変えている = $state(false);
+
+  /**
+   * **送れる差出人を足す・外す**（0.1.63）。足せるのは人だけ（この枠はエージェントのカーソルで押せない）。
+   * Gmail で承認していない別名は、Gmail がログインのアドレスへ書き換える —— 人がそれを分かったうえで足す。
+   */
+  async function 差出人を変える(user: string, sender: string, on: boolean) {
+    差出人を変えている = true;
+    置けない = null;
+    try {
+      await setMailSender(user, sender, on);
+      if (on) 打った別名 = { ...打った別名, [user]: '' };
+      await 読み直す();
+    } catch (e) {
+      置けない = String((e as { message?: string })?.message ?? e);
+    } finally {
+      差出人を変えている = false;
+    }
+  }
 
   /**
    * **端末の許可で送る口**（0.1.53）。人がここで入れた口は、エージェントの `mail_send` を
@@ -109,6 +134,50 @@
             >
             {#if 端末で送る.includes(口.user)}<p class="hint terminal-hint">{t('mail.terminal.hint')}</p>{/if}
           {/if}
+          {#if 口.送る && 口.kind === 'gmail'}
+            <!-- **送れる差出人**（0.1.63）。人だけが足す・外す。エージェントは mail_send の sender で選ぶだけ -->
+            <div class="senders" data-agent-hands-off>
+              <p class="senders-head">{t('mail.senders.title')}</p>
+              <ul class="sender-list">
+                <li class="sender-chip" title={口.user}>{口.user}</li>
+                {#each 口.送れる差出人 ?? [] as 別名 (別名)}
+                  <li class="sender-chip" title={別名}>
+                    {別名}<button
+                      type="button"
+                      class="chip-x"
+                      aria-label={format(t('mail.senders.remove'), { who: 別名 })}
+                      title={format(t('mail.senders.remove'), { who: 別名 })}
+                      disabled={差出人を変えている}
+                      onclick={() => void 差出人を変える(口.user, 別名, false)}>×</button
+                    >
+                  </li>
+                {/each}
+              </ul>
+              <form
+                class="sender-add"
+                onsubmit={(e) => {
+                  e.preventDefault();
+                  void 差出人を変える(口.user, (打った別名[口.user] ?? '').trim(), true);
+                }}
+              >
+                <input
+                  type="email"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder={t('mail.senders.placeholder')}
+                  aria-label={t('mail.senders.placeholder')}
+                  value={打った別名[口.user] ?? ''}
+                  oninput={(e) => (打った別名 = { ...打った別名, [口.user]: e.currentTarget.value })}
+                />
+                <button
+                  type="submit"
+                  class="btn small"
+                  disabled={差出人を変えている || (打った別名[口.user] ?? '').trim() === ''}>{t('mail.senders.add')}</button
+                >
+              </form>
+              <p class="hint">{t('mail.senders.hint')}</p>
+            </div>
+          {/if}
           {#if 入れている === 口.user}
             <form
               class="secret-form"
@@ -120,10 +189,10 @@
               <p class="hint">{t(口.kind === 'resend' ? 'mail.secret.hint.apikey' : 'mail.secret.hint.password')}</p>
               <input type="password" autocomplete="off" spellcheck="false" aria-label={t('mail.secret.enter')} bind:value={打った} />
               <div class="buttons">
-                <button type="submit" disabled={置いている || 打った.trim() === ''}>{t('mail.secret.save')}</button>
+                <button type="submit" class="btn primary" disabled={置いている || 打った.trim() === ''}>{置くボタンの字}</button>
                 <button
                   type="button"
-                  class="quiet"
+                  class="btn quiet"
                   onclick={() => {
                     入れている = null;
                     打った = '';
@@ -133,7 +202,7 @@
               {#if 置けない}<p class="warn" role="alert">{置けない}</p>{/if}
             </form>
           {:else}
-            <button type="button" class="quiet small" onclick={() => 入れ始める(口.user)}
+            <button type="button" class="btn small" onclick={() => 入れ始める(口.user)}
               >{t(口.秘密がある ? 'mail.secret.redo' : 'mail.secret.enter')}</button
             >
           {/if}
@@ -258,9 +327,6 @@
   .saved {
     color: var(--success-fg);
   }
-  .small {
-    font-size: var(--text-xs-size);
-  }
   .terminal-send {
     display: inline-flex;
     flex: 1 1 100%;
@@ -281,6 +347,72 @@
   .buttons {
     display: flex;
     gap: 6px;
+  }
+  .senders {
+    display: flex;
+    flex: 1 1 100%;
+    flex-direction: column;
+    gap: 6px;
+    padding-top: 4px;
+  }
+  .senders-head {
+    margin: 0;
+    font-size: var(--text-xs-size);
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+  .sender-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .sender-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    max-width: 100%;
+    padding: 1px 2px 1px 8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text-primary);
+    background: var(--bg-sunken);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-full);
+  }
+  .sender-chip:first-child {
+    padding-right: 8px;
+  }
+  .chip-x {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    font: inherit;
+    line-height: 1;
+    color: var(--text-secondary);
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-full);
+    cursor: pointer;
+  }
+  .chip-x:hover:not(:disabled) {
+    color: var(--text-primary);
+    background: var(--bg-hover);
+  }
+  .chip-x:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  .sender-add {
+    display: flex;
+    gap: 6px;
+  }
+  .sender-add input {
+    flex: 1;
+    min-width: 0;
   }
   .soon {
     display: flex;

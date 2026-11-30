@@ -2324,3 +2324,76 @@ fn ルームの扱いはルームごとに持ち_ふつうに戻すと行を消�
         vec![("ROOM-A".to_owned(), 1)]
     );
 }
+
+/// **送れる差出人（別名）**（0.1.63）。人が口ごとに足し、足していない差出人では送らない。
+#[test]
+fn 送れる差出人を口ごとに足し_外し_口の控えとは別に残す() {
+    use warifu_vault::MailKind;
+    let vault = Vault::at(仮の置き場("mail-senders"));
+    std::fs::create_dir_all(vault.dir()).expect("作れる");
+    vault
+        .save_mail_kind(MailKind::Gmail, "imap.gmail.com", 993, "me@example.com")
+        .expect("書ける");
+    assert!(
+        vault
+            .mail_senders("me@example.com")
+            .expect("読める")
+            .is_empty()
+    );
+    assert!(
+        vault
+            .add_mail_sender("ME@example.com", "desk@example.com")
+            .expect("書ける"),
+        "口の大小は問わない"
+    );
+    assert!(
+        !vault
+            .add_mail_sender("me@example.com", "DESK@example.com")
+            .expect("書ける"),
+        "同じ差出人は 2 度足さない"
+    );
+    assert_eq!(
+        vault.mail_senders("me@example.com").expect("読める"),
+        vec!["desk@example.com".to_owned()]
+    );
+    // 控えていない口には足さない・アドレスに見えないものは断る
+    assert!(
+        vault
+            .add_mail_sender("other@example.com", "x@example.com")
+            .is_err()
+    );
+    assert!(
+        vault
+            .add_mail_sender("me@example.com", "not an address")
+            .is_err()
+    );
+    assert!(
+        vault
+            .add_mail_sender("me@example.com", "a\tb@example.com")
+            .is_err()
+    );
+    // 口を控え直しても残る（口の控えとは別の置き場）
+    vault
+        .save_mail_kind(MailKind::Gmail, "imap.gmail.com", 993, "me@example.com")
+        .expect("書ける");
+    assert_eq!(
+        vault.mail_senders("me@example.com").expect("読める").len(),
+        1
+    );
+    assert!(
+        vault
+            .remove_mail_sender("me@example.com", "Desk@example.com")
+            .expect("書ける")
+    );
+    assert!(
+        vault
+            .mail_senders("me@example.com")
+            .expect("読める")
+            .is_empty()
+    );
+    assert!(
+        !vault
+            .remove_mail_sender("me@example.com", "desk@example.com")
+            .expect("書ける")
+    );
+}

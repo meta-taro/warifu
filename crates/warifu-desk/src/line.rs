@@ -322,6 +322,10 @@ pub enum ToDesk {
         /// どの口から送るか（口のアドレス）。空なら、この機械が送れる口が 1 つだけのときそれを使う。
         #[serde(default)]
         口: String,
+        /// **差出人（From）**（0.1.63）。空なら口のアドレス。口のアドレスか、人が足した送れる差出人だけを
+        /// この機械が通す。**空なら書かない** —— 古い机は知らない欄の行を読めない。
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        差出人: String,
         /// 宛先（1〜[`メールの宛先の上限`]）。
         宛先: Vec<String>,
         /// 件名。
@@ -1528,6 +1532,7 @@ impl ToDesk {
             }
             Self::メールを送る {
                 口,
+                差出人,
                 宛先,
                 件名,
                 本文,
@@ -1537,6 +1542,13 @@ impl ToDesk {
                 通の印,
             } => {
                 メールを検める(口, 宛先, 件名, 本文, 返信先.as_deref(), 参照.as_deref())?;
+                // 差出人は見出し（From）に入る。改行・空白・山かっこを運ばない
+                if 差出人
+                    .chars()
+                    .any(|c| c.is_control() || c.is_whitespace() || c == '<' || c == '>')
+                {
+                    return Err(Error::Malformed);
+                }
                 待つ秒を検める(*秒)?;
                 if 通の印
                     .as_deref()
@@ -2066,6 +2078,7 @@ mod tests {
     fn メールを送る頼みは_見出しの改行と一斉送信を運ばない() {
         let 頼み = |宛先: Vec<&str>, 件名: &str, 本文: &str| ToDesk::メールを送る {
             口: String::new(),
+            差出人: String::new(),
             宛先: 宛先.into_iter().map(str::to_owned).collect(),
             件名: 件名.to_owned(),
             本文: 本文.to_owned(),
@@ -2115,6 +2128,7 @@ mod tests {
             };
             let 悪い = ToDesk::メールを送る {
                 口,
+                差出人: String::new(),
                 宛先,
                 件名,
                 本文,
@@ -2134,6 +2148,32 @@ mod tests {
                 通の印: None, ..
             })
         ));
+    }
+
+    /// **差出人（別名）は、書いたときだけ運ぶ**（0.1.63）。古い机は知らない欄の行を読めないため。
+    #[test]
+    fn メールの差出人は_空なら書かず_改行があれば運ばない() {
+        let 頼み = |差出人: &str| ToDesk::メールを送る {
+            口: "me@example.com".to_owned(),
+            差出人: 差出人.to_owned(),
+            宛先: vec!["you@example.com".to_owned()],
+            件名: "件名".to_owned(),
+            本文: "本文".to_owned(),
+            返信先: None,
+            参照: None,
+            秒: Some(30),
+            通の印: None,
+        };
+        assert!(
+            !頼み("").書く().contains("差出人"),
+            "空なら古い机にも読める形"
+        );
+        let 行 = 頼み("desk@example.com").書く();
+        assert!(matches!(
+            ToDesk::読む(&行),
+            Ok(ToDesk::メールを送る { 差出人, .. }) if 差出人 == "desk@example.com"
+        ));
+        assert!(ToDesk::読む(&頼み("desk@example.com\r\nBcc: x@example.net").書く()).is_err());
     }
 
     #[test]

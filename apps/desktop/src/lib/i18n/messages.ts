@@ -170,6 +170,15 @@ export type MessageKey =
   | 'mail.secret.enter'
   | 'mail.secret.redo'
   | 'mail.secret.save'
+  | 'mail.secret.save.windows'
+  | 'mail.secret.save.other'
+  | 'mail.send.from'
+  | 'mail.send.via'
+  | 'mail.senders.title'
+  | 'mail.senders.hint'
+  | 'mail.senders.add'
+  | 'mail.senders.placeholder'
+  | 'mail.senders.remove'
   | 'mail.secret.cancel'
   | 'mail.secret.hint.password'
   | 'mail.secret.hint.apikey'
@@ -871,6 +880,15 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'mail.secret.enter': '秘密を入れる',
     'mail.secret.redo': '入れ直す',
     'mail.secret.save': 'キーチェーンに置く',
+    'mail.secret.save.windows': '資格情報マネージャーに置く',
+    'mail.secret.save.other': '秘密の置き場に置く',
+    'mail.send.from': '差出人',
+    'mail.send.via': '{from} の口から送ります',
+    'mail.senders.title': '送れる差出人',
+    'mail.senders.hint': 'Gmail で送信元として承認した別名だけを足してください。承認していない別名で送ると、Gmail がこの口のアドレスに書き換えます。エージェントは選べますが、足せるのは人だけです。',
+    'mail.senders.add': '足す',
+    'mail.senders.placeholder': '別名のアドレス',
+    'mail.senders.remove': '{who} を外す',
     'mail.secret.cancel': 'やめる',
     'mail.secret.hint.password': 'アプリパスワード（Gmail は 16 字）を打ってください。字は割符の記録にも、エージェントにも渡らず、この PC の秘密の置き場（macOS はキーチェーン・Windows は資格情報マネージャー）にだけ置かれます。',
     'mail.secret.hint.apikey': 'Resend の API キー（re_ で始まる字）を打ってください。字は割符の記録にも、エージェントにも渡らず、この PC の秘密の置き場（macOS はキーチェーン・Windows は資格情報マネージャー）にだけ置かれます。',
@@ -1479,6 +1497,15 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'mail.secret.enter': 'Enter secret',
     'mail.secret.redo': 'Replace',
     'mail.secret.save': 'Save to Keychain',
+    'mail.secret.save.windows': 'Save to Credential Manager',
+    'mail.secret.save.other': 'Save to the secret store',
+    'mail.send.from': 'From',
+    'mail.send.via': 'Sent through the {from} account',
+    'mail.senders.title': 'Can send as',
+    'mail.senders.hint': 'Add only aliases you approved as a send-as address in Gmail. Gmail rewrites an unapproved alias to this account address. Agents can choose a sender, but only people can add one.',
+    'mail.senders.add': 'Add',
+    'mail.senders.placeholder': 'Alias address',
+    'mail.senders.remove': 'Remove {who}',
     'mail.secret.cancel': 'Cancel',
     'mail.secret.hint.password': 'Type the app password (16 characters for Gmail). It is never logged or given to the agent; it goes only into this PC\'s secret store (the Keychain on macOS, Credential Manager on Windows).',
     'mail.secret.hint.apikey': 'Type the Resend API key (starts with re_). It is never logged or given to the agent; it goes only into this PC\'s secret store (the Keychain on macOS, Credential Manager on Windows).',
@@ -2085,6 +2112,15 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'mail.secret.enter': '输入密钥',
     'mail.secret.redo': '重新输入',
     'mail.secret.save': '保存到钥匙串',
+    'mail.secret.save.windows': '保存到凭据管理器',
+    'mail.secret.save.other': '保存到密钥存储',
+    'mail.send.from': '发件人',
+    'mail.send.via': '通过 {from} 账户发送',
+    'mail.senders.title': '可用的发件人',
+    'mail.senders.hint': '只添加在 Gmail 中已批准为发件地址的别名。未批准的别名会被 Gmail 改写为此账户的地址。代理可以选择发件人，但只有人可以添加。',
+    'mail.senders.add': '添加',
+    'mail.senders.placeholder': '别名地址',
+    'mail.senders.remove': '移除 {who}',
     'mail.secret.cancel': '取消',
     'mail.secret.hint.password': '请输入应用专用密码（Gmail 为 16 位）。不会记录，也不会交给代理，只保存在本机的凭据存储中（macOS 为钥匙串，Windows 为凭据管理器）。',
     'mail.secret.hint.apikey': '请输入 Resend 的 API 密钥（以 re_ 开头）。不会记录，也不会交给代理，只保存在本机的凭据存储中（macOS 为钥匙串，Windows 为凭据管理器）。',
@@ -2694,6 +2730,15 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'mail.secret.enter': '비밀 입력',
     'mail.secret.redo': '다시 입력',
     'mail.secret.save': '키체인에 저장',
+    'mail.secret.save.windows': '자격 증명 관리자에 저장',
+    'mail.secret.save.other': '비밀 저장소에 저장',
+    'mail.send.from': '보낸 사람',
+    'mail.send.via': '{from} 계정으로 보냅니다',
+    'mail.senders.title': '보낼 수 있는 발신자',
+    'mail.senders.hint': 'Gmail에서 발신 주소로 승인한 별칭만 추가하세요. 승인하지 않은 별칭은 Gmail이 이 계정의 주소로 바꿉니다. 에이전트는 발신자를 고를 수 있지만, 추가는 사람만 할 수 있습니다.',
+    'mail.senders.add': '추가',
+    'mail.senders.placeholder': '별칭 주소',
+    'mail.senders.remove': '{who} 빼기',
     'mail.secret.cancel': '취소',
     'mail.secret.hint.password': '앱 비밀번호(Gmail 은 16자)를 입력하세요. 기록되지 않고 에이전트에게도 전달되지 않으며 이 PC 의 자격 증명 저장소(macOS 는 키체인, Windows 는 자격 증명 관리자)에만 저장됩니다.',
     'mail.secret.hint.apikey': 'Resend API 키(re_ 로 시작)를 입력하세요. 기록되지 않고 에이전트에게도 전달되지 않으며 이 PC 의 자격 증명 저장소(macOS 는 키체인, Windows 는 자격 증명 관리자)에만 저장됩니다.',

@@ -302,15 +302,24 @@ mail.secret.missing	Secret: not yet	秘密: まだ	密钥：尚未保存	비밀:
 mail.secret.ok	Secret: stored	秘密: 入っている	密钥：已保存	비밀: 저장됨		パスワード・API キーが OS のキーチェーンに入っていること。中身は見せない。		
 mail.secret.redo	Replace	入れ直す	重新输入	다시 입력				
 mail.secret.save	Save to Keychain	キーチェーンに置く	保存到钥匙串	키체인에 저장				
+mail.secret.save.other	Save to the secret store	秘密の置き場に置く	保存到密钥存储	비밀 저장소에 저장				
+mail.secret.save.windows	Save to Credential Manager	資格情報マネージャーに置く	保存到凭据管理器	자격 증명 관리자에 저장				
 mail.secret.saved	Saved	置きました	已保存	저장했습니다				
 mail.secretMissing	Some addresses have no password or API key yet.	パスワードや API キーがまだ入っていないアドレスがあります。	有地址尚未填入密码或 API 密钥。	비밀번호나 API 키가 아직 없는 주소가 있습니다.				
 mail.send.ask	An agent is asking to send an email	エージェントがメールを送ってよいか聞いています	智能体请求发送邮件	에이전트가 메일을 보내도 되는지 묻고 있습니다		帯の見出し。エージェントが新しいメールを送りたがっていて、人が押すまで送らない。		
 mail.send.askReply	An agent is asking to send a reply	エージェントが返信を送ってよいか聞いています	智能体请求发送回复	에이전트가 답장을 보내도 되는지 묻고 있습니다		帯の見出し。エージェントが受け取ったメールへの返信を送りたがっている。		
+mail.send.from	From	差出人	发件人	보낸 사람				
 mail.send.go	Send	送る	发送	보내기		押すとメールが外へ送られる（取り消せない）。		
 mail.send.keep	Don't send	送らない	不发送	보내지 않기		押すと送らずに帯を閉じる。		
 mail.send.subject	Subject	件名	主题	제목		メールの件名の見出し。		
 mail.send.to	To	宛先	收件人	받는 사람		メールの宛先の見出し。		
+mail.send.via	Sent through the {from} account	{from} の口から送ります	通过 {from} 账户发送	{from} 계정으로 보냅니다				
 mail.send.who	{who} wants to send this from {from}. Read the whole text before you press	{who} が {from} から送ろうとしています。全文を読んでから押してください	{who} 想用 {from} 发送。请读完全文后再按	{who}이(가) {from}에서 보내려고 합니다. 전문을 읽은 뒤 누르세요		{who} はエージェントの名前、{from} は送る口のメールアドレス。押す前に本文の全文を読むよう促す。		
+mail.senders.add	Add	足す	添加	추가				
+mail.senders.hint	Add only aliases you approved as a send-as address in Gmail. Gmail rewrites an unapproved alias to this account address. Agents can choose a sender, but only people can add one.	Gmail で送信元として承認した別名だけを足してください。承認していない別名で送ると、Gmail がこの口のアドレスに書き換えます。エージェントは選べますが、足せるのは人だけです。	只添加在 Gmail 中已批准为发件地址的别名。未批准的别名会被 Gmail 改写为此账户的地址。代理可以选择发件人，但只有人可以添加。	Gmail에서 발신 주소로 승인한 별칭만 추가하세요. 승인하지 않은 별칭은 Gmail이 이 계정의 주소로 바꿉니다. 에이전트는 발신자를 고를 수 있지만, 추가는 사람만 할 수 있습니다.				
+mail.senders.placeholder	Alias address	別名のアドレス	别名地址	별칭 주소				
+mail.senders.remove	Remove {who}	{who} を外す	移除 {who}	{who} 빼기				
+mail.senders.title	Can send as	送れる差出人	可用的发件人	보낼 수 있는 발신자				
 mail.soon	Coming	これから	即将推出	예정				
 mail.soon.connector	Gateway to ordinary mail	ふつうのメールへ出す口	通往普通邮件的出口	일반 메일로 내보내는 출구				
 mail.soon.connector.desc	Carries mail between a P2P address and ordinary mail. Sending uses the SMTP of your own address. Not available yet.	P2P のアドレスとふつうのメールを行き来させます。送るときは、あなたのアドレスの SMTP を使います。まだ使えません。	在 P2P 地址与普通邮件之间往来。发送时使用你自己地址的 SMTP。暂不可用。	P2P 주소와 일반 메일 사이를 오가게 합니다. 보낼 때는 내 주소의 SMTP를 씁니다. 아직 쓸 수 없습니다.				

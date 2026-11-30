@@ -196,7 +196,7 @@
          あとからエージェントが足した口が「控えた口 0」のまま［秘密を入れる］が出なかった -->
     <button
       type="button"
-      class="quiet"
+      class="btn quiet"
       onclick={() => {
         void 読み直す();
         void 口を読み直す();
@@ -204,9 +204,9 @@
       disabled={読んでいる}>{t('mail.reload')}</button
     >
     {#if 見ている === '受信箱'}
-      <button type="button" class="quiet" onclick={() => (見ている = '口')}>{t('mail.manage')}</button>
+      <button type="button" class="btn" onclick={() => (見ている = '口')}>{t('mail.manage')}</button>
     {:else}
-      <button type="button" class="quiet back" onclick={() => (見ている = '受信箱')}><Icon name="back" size={16} />{t('mail.back')}</button>
+      <button type="button" class="btn quiet back" onclick={() => (見ている = '受信箱')}><Icon name="back" size={16} />{t('mail.back')}</button>
     {/if}
   </header>
   {#if 口が読めない}<p class="warn" role="alert">{口が読めない}</p>{/if}
@@ -232,7 +232,7 @@
         {#if 秘密の無い口がある}
           <p class="warn">
             {t('mail.secretMissing')}
-            <button type="button" class="quiet small" onclick={() => (見ている = '口')}>{t('mail.manage')}</button>
+            <button type="button" class="btn small" onclick={() => (見ている = '口')}>{t('mail.manage')}</button>
           </p>
         {/if}
 

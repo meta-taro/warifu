@@ -4,6 +4,8 @@
   import '$lib/styles/overlay.css';
   // 打ち込む所の見た目。**唯一の出典**（部品側で上書きするのは幅と行数だけ）
   import '$lib/styles/forms.css';
+  // ボタンの共通の形（0.1.63・`class="btn"`）。部品の中で書き忘れると既定の灰色の枠になっていた
+  import '$lib/styles/buttons.css';
   // エージェントの専用カーソル（11-12）。画面のどこにでも重ねるので、ここで入れる
   import '$lib/styles/agent-cursor.css';
   import ContextMenu from '$lib/ui/ContextMenu.svelte';

@@ -517,6 +517,7 @@ async fn 口を全部_1回ずつ呼ぶ() {
                 to: Some(vec!["you@example.com".to_owned()]),
                 subject: Some("見積".to_owned()),
                 from: None,
+                sender: None,
                 seconds: Some(1),
                 send_again: false,
             }))

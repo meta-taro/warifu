@@ -35,6 +35,7 @@
   import PaneRail from '$lib/shell/PaneRail.svelte';
   import MailPane from '$lib/mail/MailPane.svelte';
   import { メールの映り } from '$lib/mail/seen.svelte';
+  import { 差出人を見せる } from '$lib/mail/sender';
   import { 既定の面, 押した後の面, 会話が見えているか, type 面 as 面の型 } from '$lib/shell/panes';
   import ContactsPane from '$lib/contacts/ContactsPane.svelte';
   import CropDialog from '$lib/contacts/CropDialog.svelte';
@@ -3812,6 +3813,13 @@
     <p class="what">{t(頼み.返信 ? 'mail.send.askReply' : 'mail.send.ask')}</p>
     <p class="hint">{format(t('mail.send.who'), { who: エージェントの名(頼み.頼んだ人), from: 頼み.口 })}</p>
     <dl class="mail-draft">
+      <!-- **差出人を必ず見せる**（0.1.63）。別名から送るときは、どの口から送るかも並べる -->
+      <dt>{t('mail.send.from')}</dt>
+      <dd>
+        {差出人を見せる(頼み).差出人}{#if 差出人を見せる(頼み).別名}<span class="via"
+            >{format(t('mail.send.via'), { from: 頼み.口 })}</span
+          >{/if}
+      </dd>
       <dt>{t('mail.send.to')}</dt>
       <dd>{頼み.宛先.join(', ')}</dd>
       <dt>{t('mail.send.subject')}</dt>
@@ -5230,6 +5238,12 @@
   .mail-draft dd {
     margin: 0;
     overflow-wrap: anywhere;
+  }
+  /* 別名から送るとき、どの口から送るかを差出人の横に小さく添える（0.1.63） */
+  .mail-draft .via {
+    margin-left: 8px;
+    font-size: var(--text-xs-size);
+    color: var(--text-secondary);
   }
   .mail-body {
     max-height: 40vh;
