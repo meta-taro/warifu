@@ -361,8 +361,12 @@ async fn 口を全部_1回ずつ呼ぶ() {
         "chat_image",
         format!(
             "{:?}",
-            口.chat_image(Parameters(warifu_mcp::ImageArgs { id: 1 }))
-                .await
+            口.chat_image(Parameters(warifu_mcp::ImageArgs {
+                id: 1,
+                save_to: None,
+                overwrite: false
+            }))
+            .await
         ),
     ));
     結果.push((

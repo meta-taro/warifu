@@ -28,6 +28,8 @@
 #![forbid(unsafe_code)]
 
 mod face;
+/// 届いた画像をどれだけ持つか（0.1.63）。
+pub mod image_shelf;
 mod line;
 mod mention;
 /// 端末で `warifu` と打つと、どれが動くか（0.1.60）。

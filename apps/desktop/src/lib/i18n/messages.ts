@@ -137,6 +137,21 @@ export type MessageKey =
   | 'pane.meeting'
   | 'pane.schedule'
   | 'mail.accounts.title'
+  | 'mail.all'
+  | 'mail.addresses'
+  | 'mail.manage'
+  | 'mail.back'
+  | 'mail.counts'
+  | 'mail.dot'
+  | 'mail.agentReads.on'
+  | 'mail.agentReads.off'
+  | 'mail.secretMissing'
+  | 'mail.soon'
+  | 'mail.soon.title'
+  | 'mail.soon.p2p'
+  | 'mail.soon.p2p.desc'
+  | 'mail.soon.connector'
+  | 'mail.soon.connector.desc'
   | 'mail.accounts.none'
   | 'mail.kind.gmail'
   | 'mail.kind.imap'
@@ -150,7 +165,6 @@ export type MessageKey =
   | 'mail.secret.hint.password'
   | 'mail.secret.hint.apikey'
   | 'mail.secret.saved'
-  | 'mail.send.later'
   | 'pass.action.mail.account'
   | 'pane.mail'
   | 'mail.title'
@@ -814,7 +828,22 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'pane.contacts': '連絡帳',
     'pane.meeting': 'ルーム',
     'pane.schedule': '予定',
-    'mail.accounts.title': '控えた口',
+    'mail.accounts.title': 'いまのアドレス',
+    'mail.all': 'すべての受信箱',
+    'mail.addresses': 'アドレス',
+    'mail.manage': 'アドレスとコネクタ',
+    'mail.back': '受信箱へ戻る',
+    'mail.counts': '{n} のアドレス・未読 {unread}',
+    'mail.dot': '{address} 宛て',
+    'mail.agentReads.on': 'エージェントが読める（取り消すまで）',
+    'mail.agentReads.off': 'エージェントは読むたびに聞く',
+    'mail.secretMissing': 'パスワードや API キーがまだ入っていないアドレスがあります。',
+    'mail.soon': 'これから',
+    'mail.soon.title': 'これから足すもの',
+    'mail.soon.p2p': 'P2P のアドレス',
+    'mail.soon.p2p.desc': '割符の機械どうしで直接届くメール。まだ使えません。',
+    'mail.soon.connector': 'ふつうのメールへ出す口',
+    'mail.soon.connector.desc': 'P2P のアドレスとふつうのメールを行き来させます。送るときは、あなたのアドレスの SMTP を使います。まだ使えません。',
     'mail.accounts.none': '控えた口はありません。エージェントに mail_account_add で控えてもらうか、ターミナルで warifu mail add <アドレス> を打ちます。',
     'mail.kind.gmail': 'Gmail（読む・送る）',
     'mail.kind.imap': 'IMAP（読むだけ）',
@@ -828,7 +857,6 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'mail.secret.hint.password': 'アプリパスワード（Gmail は 16 字）を打ってください。字は割符の記録にも、エージェントにも渡らず、この PC の秘密の置き場（macOS はキーチェーン・Windows は資格情報マネージャー）にだけ置かれます。',
     'mail.secret.hint.apikey': 'Resend の API キー（re_ で始まる字）を打ってください。字は割符の記録にも、エージェントにも渡らず、この PC の秘密の置き場（macOS はキーチェーン・Windows は資格情報マネージャー）にだけ置かれます。',
     'mail.secret.saved': '置きました',
-    'mail.send.later': '送ることは 0.1.46 からできます',
     'pass.action.mail.account': 'メールの口を控える・外す',
     'pane.mail': 'メール',
     'mail.title': '受信箱',
@@ -1399,7 +1427,22 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'pane.contacts': 'Contacts',
     'pane.meeting': 'Room',
     'pane.schedule': 'Schedule',
-    'mail.accounts.title': 'Mail accounts',
+    'mail.accounts.title': 'Current addresses',
+    'mail.all': 'All inboxes',
+    'mail.addresses': 'Addresses',
+    'mail.manage': 'Addresses and connectors',
+    'mail.back': 'Back to the inbox',
+    'mail.counts': '{n} addresses · {unread} unread',
+    'mail.dot': 'To {address}',
+    'mail.agentReads.on': 'Agents can read (until revoked)',
+    'mail.agentReads.off': 'Agents ask each time they read',
+    'mail.secretMissing': 'Some addresses have no password or API key yet.',
+    'mail.soon': 'Coming',
+    'mail.soon.title': 'Coming next',
+    'mail.soon.p2p': 'P2P address',
+    'mail.soon.p2p.desc': 'Mail delivered directly between warifu machines. Not available yet.',
+    'mail.soon.connector': 'Gateway to ordinary mail',
+    'mail.soon.connector.desc': 'Carries mail between a P2P address and ordinary mail. Sending uses the SMTP of your own address. Not available yet.',
     'mail.accounts.none': 'No mail accounts yet. Ask the agent to add one with mail_account_add, or run warifu mail add <address>.',
     'mail.kind.gmail': 'Gmail (read & send)',
     'mail.kind.imap': 'IMAP (read only)',
@@ -1413,7 +1456,6 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'mail.secret.hint.password': 'Type the app password (16 characters for Gmail). It is never logged or given to the agent; it goes only into this PC\'s secret store (the Keychain on macOS, Credential Manager on Windows).',
     'mail.secret.hint.apikey': 'Type the Resend API key (starts with re_). It is never logged or given to the agent; it goes only into this PC\'s secret store (the Keychain on macOS, Credential Manager on Windows).',
     'mail.secret.saved': 'Saved',
-    'mail.send.later': 'Sending arrives in 0.1.46',
     'pass.action.mail.account': 'Adding or removing mail accounts',
     'pane.mail': 'Mail',
     'mail.title': 'Inbox',
@@ -1983,6 +2025,21 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'pane.meeting': '房间',
     'pane.schedule': '日程',
     'mail.accounts.title': '已登记的邮箱',
+    'mail.all': '所有收件箱',
+    'mail.addresses': '地址',
+    'mail.manage': '地址与连接器',
+    'mail.back': '返回收件箱',
+    'mail.counts': '{n} 个地址・未读 {unread}',
+    'mail.dot': '发往 {address}',
+    'mail.agentReads.on': '代理可以读取（直到撤销）',
+    'mail.agentReads.off': '代理每次读取前都会询问',
+    'mail.secretMissing': '有地址尚未填入密码或 API 密钥。',
+    'mail.soon': '即将推出',
+    'mail.soon.title': '即将添加',
+    'mail.soon.p2p': 'P2P 地址',
+    'mail.soon.p2p.desc': '在割符的机器之间直接送达的邮件。暂不可用。',
+    'mail.soon.connector': '通往普通邮件的出口',
+    'mail.soon.connector.desc': '在 P2P 地址与普通邮件之间往来。发送时使用你自己地址的 SMTP。暂不可用。',
     'mail.accounts.none': '还没有登记邮箱。可让代理用 mail_account_add 登记，或运行 warifu mail add <地址>。',
     'mail.kind.gmail': 'Gmail（收·发）',
     'mail.kind.imap': 'IMAP（只读）',
@@ -1996,7 +2053,6 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'mail.secret.hint.password': '请输入应用专用密码（Gmail 为 16 位）。不会记录，也不会交给代理，只保存在本机的凭据存储中（macOS 为钥匙串，Windows 为凭据管理器）。',
     'mail.secret.hint.apikey': '请输入 Resend 的 API 密钥（以 re_ 开头）。不会记录，也不会交给代理，只保存在本机的凭据存储中（macOS 为钥匙串，Windows 为凭据管理器）。',
     'mail.secret.saved': '已保存',
-    'mail.send.later': '0.1.46 起可以发送',
     'pass.action.mail.account': '登记或移除邮箱',
     'pane.mail': '邮件',
     'mail.title': '收件箱',
@@ -2569,6 +2625,21 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'pane.meeting': '방',
     'pane.schedule': '일정',
     'mail.accounts.title': '등록한 메일',
+    'mail.all': '모든 받은편지함',
+    'mail.addresses': '주소',
+    'mail.manage': '주소와 커넥터',
+    'mail.back': '받은편지함으로 돌아가기',
+    'mail.counts': '주소 {n}개 · 안 읽음 {unread}',
+    'mail.dot': '{address} 앞',
+    'mail.agentReads.on': '에이전트가 읽을 수 있음(취소할 때까지)',
+    'mail.agentReads.off': '에이전트가 읽을 때마다 묻기',
+    'mail.secretMissing': '비밀번호나 API 키가 아직 없는 주소가 있습니다.',
+    'mail.soon': '예정',
+    'mail.soon.title': '앞으로 추가할 것',
+    'mail.soon.p2p': 'P2P 주소',
+    'mail.soon.p2p.desc': '와리후 기기끼리 직접 전달되는 메일. 아직 쓸 수 없습니다.',
+    'mail.soon.connector': '일반 메일로 내보내는 출구',
+    'mail.soon.connector.desc': 'P2P 주소와 일반 메일 사이를 오가게 합니다. 보낼 때는 내 주소의 SMTP를 씁니다. 아직 쓸 수 없습니다.',
     'mail.accounts.none': '등록한 메일이 없습니다. 에이전트에게 mail_account_add 로 등록을 부탁하거나 warifu mail add <주소> 를 실행하세요.',
     'mail.kind.gmail': 'Gmail(읽기·보내기)',
     'mail.kind.imap': 'IMAP(읽기만)',
@@ -2582,7 +2653,6 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'mail.secret.hint.password': '앱 비밀번호(Gmail 은 16자)를 입력하세요. 기록되지 않고 에이전트에게도 전달되지 않으며 이 PC 의 자격 증명 저장소(macOS 는 키체인, Windows 는 자격 증명 관리자)에만 저장됩니다.',
     'mail.secret.hint.apikey': 'Resend API 키(re_ 로 시작)를 입력하세요. 기록되지 않고 에이전트에게도 전달되지 않으며 이 PC 의 자격 증명 저장소(macOS 는 키체인, Windows 는 자격 증명 관리자)에만 저장됩니다.',
     'mail.secret.saved': '저장했습니다',
-    'mail.send.later': '보내기는 0.1.46 부터 가능합니다',
     'pass.action.mail.account': '메일 등록·삭제',
     'pane.mail': '메일',
     'mail.title': '받은편지함',

@@ -12,9 +12,6 @@
     mailAccounts,
     mailList,
     mailOpen,
-    mailSecretSet,
-    mailTerminalSends,
-    setMailTerminalSend,
     standingPasses,
     allowUntilRevoked,
     revokePass,
@@ -27,6 +24,9 @@
   import Icon from '$lib/ui/Icon.svelte';
   import { 本文を見やすく } from './body';
   import { 並べる, 畳む札か, type メールの行 } from './order';
+  import { 口で絞る, 口に色を振る, 色の点を出すか, 未読の数 } from './accounts';
+  import MailAddressNav from './MailAddressNav.svelte';
+  import MailAccounts from './MailAccounts.svelte';
 
   interface Props {
     locale: Locale;
@@ -44,36 +44,27 @@
   let 開いている = $state(false);
   let 開けない = $state<string | null>(null);
 
-  const 組たち = $derived(並べる(行たち));
-
-  // **控えた口**（0.1.45）。秘密は入っているかだけを見る。入れるのは人がここで打つ（エージェントは入れられない）
-  let 口たち = $state<控えた口[]>([]);
-  let 入れている = $state<string | null>(null);
-  let 打った = $state('');
-  let 置いている = $state(false);
-  let 置けない = $state<string | null>(null);
-  let 置いた = $state<string | null>(null);
-
   /**
-   * **端末の許可で送る口**（0.1.53）。人がここで入れた口は、エージェントの `mail_send` を
-   * 画面の［送る］を待たずに送る（人はエージェントの道具が出す全文を見て許す。リモートでも送れるように）。
+   * **どのアドレスの受信箱を見ているか**（0.1.63）。`null` ならすべての受信箱。
+   * 複数のアドレスを 1 つのメーラーとして置き、まとめて見るのが既定。
    */
-  let 端末で送る = $state<string[]>([]);
+  let 選んだ口 = $state<string | null>(null);
+  /** **受信箱か、アドレスとコネクタの画面か**（0.1.63）。控えた口は受信箱の中から外した */
+  let 見ている = $state<'受信箱' | '口'>('受信箱');
 
-  async function 端末で送るを決める(user: string, on: boolean) {
-    置けない = null;
-    try {
-      await setMailTerminalSend(user, on);
-      端末で送る = (await mailTerminalSends()) ?? [];
-    } catch (e) {
-      置けない = String((e as { message?: string })?.message ?? e);
-    }
-  }
+  const 組たち = $derived(並べる(口で絞る(行たち, 選んだ口)));
+
+  // **控えた口**（0.1.45）。秘密は入っているかだけを見る。入れるのは人が［アドレスとコネクタ］で打つ
+  let 口たち = $state<控えた口[]>([]);
+  let 口が読めない = $state<string | null>(null);
+  const 口の色 = $derived(口に色を振る(口たち.map((口) => 口.user)));
+  const 点を出す = $derived(色の点を出すか(口たち.length));
+  const 秘密の無い口がある = $derived(口たち.some((口) => !口.秘密がある));
 
   /**
    * **席にメールを読ませる（取り消すまで）**（11-20）。要点と本文の札を、人が一度入れれば取り消すまで聞かない。
    * 運用の窓口の席は届いた通を読むのが仕事で、読むたびに画面で押す形では、人が居ない夜と朝に止まった。
-   * 送る札は入れない（送るのは人が確かめる）。
+   * 送る札は入れない（送るのは人が確かめる）。**今の状態は上の帯に常に出す**（0.1.63）
    */
   const 読ませる札 = ['inbox.open.structured', 'inbox.open.raw'];
   let 読ませている = $state(false);
@@ -84,11 +75,11 @@
   }
 
   async function 読ませるを決める(on: boolean) {
-    置けない = null;
+    口が読めない = null;
     try {
       for (const 動作 of 読ませる札) await (on ? allowUntilRevoked(動作) : revokePass(動作));
     } catch (e) {
-      置けない = String((e as { message?: string })?.message ?? e);
+      口が読めない = String((e as { message?: string })?.message ?? e);
     }
     await 読ませているかを読む();
   }
@@ -96,37 +87,18 @@
   async function 口を読み直す() {
     try {
       口たち = (await mailAccounts()) ?? [];
-      端末で送る = (await mailTerminalSends().catch(() => null)) ?? [];
+      // 選んでいた口が消えたら、すべての受信箱へ戻す（空の受信箱を見続けない）
+      if (選んだ口 !== null && !口たち.some((口) => 口.user === 選んだ口)) 選んだ口 = null;
       await 読ませているかを読む();
     } catch (e) {
-      置けない = String((e as { message?: string })?.message ?? e);
+      口が読めない = String((e as { message?: string })?.message ?? e);
     }
   }
 
-  function 入れ始める(user: string) {
-    入れている = user;
-    打った = '';
-    置けない = null;
-    置いた = null;
-  }
-
-  async function 秘密を置く(user: string) {
-    置いている = true;
-    置けない = null;
-    try {
-      await mailSecretSet(user, 打った);
-      置いた = user;
-      入れている = null;
-      await 口を読み直す();
-      // **入れたら受信箱も読み直す**（11-10）。入れる前の「読めなかった」が残り、1 通も出ないままだった
-      void 読み直す();
-    } catch (e) {
-      置けない = String((e as { message?: string })?.message ?? e);
-    } finally {
-      // **打った字は残さない**（置けても置けなくても消す）
-      打った = '';
-      置いている = false;
-    }
+  /** 秘密を入れたあと。口と受信箱を読み直す（11-10） */
+  async function 口と受信箱を読み直す() {
+    await 口を読み直す();
+    void 読み直す();
   }
 
   const 札の名: Record<string, MessageKey> = {
@@ -190,7 +162,7 @@
   // **欄の様子を写しへ渡す**（11-10・`app_view`）。本文・差出人・件名は渡さない
   $effect(() => {
     const 文言: string[] = [];
-    if (置けない) 文言.push(置けない);
+    if (口が読めない) 文言.push(口が読めない);
     if (読めない) 文言.push(読めない);
     if (落ちた.length > 0) 文言.push(format(t('mail.failed'), { list: 落ちた.join('／') }));
     if (控え無し) 文言.push(t('mail.none'));
@@ -204,157 +176,188 @@
 </script>
 
 <div class="mail">
-  <section class="list card" aria-label={t('mail.title')}>
-    <header>
-      <h2><Icon name="mail" size={18} />{t('mail.title')}</h2>
-      <!-- **［読み直す］は控えた口も読み直す**（11-10）。開いたときに 1 回しか読まず、
-           あとからエージェントが足した口が「控えた口 0」のまま［秘密を入れる］が出なかった -->
-      <button
-        type="button"
-        class="quiet"
-        onclick={() => {
-          void 読み直す();
-          void 口を読み直す();
-        }}
-        disabled={読んでいる}>{t('mail.reload')}</button
-      >
-    </header>
-    <p class="hint">{t('mail.readonly')}</p>
+  <!-- **上の帯**（0.1.63）。エージェントに読ませているかを、今の状態として常に出す -->
+  <header class="band">
+    <h2><Icon name="mail" size={18} />{t(見ている === '口' ? 'mail.manage' : 'mail.title')}</h2>
+    {#if 口たち.length > 0}
+      <span class="counts">{format(t('mail.counts'), { n: String(口たち.length), unread: String(未読の数(行たち)) })}</span>
+    {/if}
+    <span class="reads" class:on={読ませている} title={t('mail.readStanding.hint')}
+      >{t(読ませている ? 'mail.agentReads.on' : 'mail.agentReads.off')}</span
+    >
     <!-- **人だけが決める**（11-20）。エージェントのカーソルがここを押すと、自分で読む許しを出せてしまう -->
     <label class="read-standing" data-agent-hands-off
       ><input type="checkbox" checked={読ませている} onchange={(e) => void 読ませるを決める(e.currentTarget.checked)} />{t(
         'mail.readStanding.label',
       )}</label
     >
-    {#if 読ませている}<p class="hint">{t('mail.readStanding.hint')}</p>{/if}
-    <!--
-      **離れていても Claude Code の確認で通す切り替えは、ここから外した**（0.1.57）。
-      ［メール］の奥に隠れて見つからなかったので、許可の窓の中と、題字の帯の印へ移した
-    -->
-
-    <details class="accounts" open={口たち.some((口) => !口.秘密がある)}>
-      <summary>{t('mail.accounts.title')}<span class="count">{口たち.length}</span></summary>
-      <!-- **一覧が読めなかったことを、欄の外にも出す**（11-10）。入力欄の中にしか出さず、読めないまま「0」に見えた -->
-      {#if 置けない && 入れている === null}<p class="warn" role="alert">{置けない}</p>{/if}
-      {#if 口たち.length === 0}
-        <p class="hint">{t('mail.accounts.none')}</p>
-      {/if}
-      <ul>
-        {#each 口たち as 口 (口.user)}
-          <li class="account">
-            <span class="who" title={口.user}>{口.user}</span>
-            <span class="kind">{t(`mail.kind.${口.kind}`)}</span>
-            <span class="secret" class:missing={!口.秘密がある}
-              >{t(口.秘密がある ? 'mail.secret.ok' : 'mail.secret.missing')}</span
-            >
-            {#if 置いた === 口.user}<span class="saved">{t('mail.secret.saved')}</span>{/if}
-            {#if 口.送る && !口.読む}<span class="hint">{t('mail.send.later')}</span>{/if}
-            {#if 口.送る}
-              <!-- **人だけが決める**（0.1.53）。エージェントのカーソルがここを押すと、自分で送りの許しを出せてしまう -->
-              <label class="terminal-send" data-agent-hands-off
-                ><input
-                  type="checkbox"
-                  checked={端末で送る.includes(口.user)}
-                  onchange={(e) => void 端末で送るを決める(口.user, e.currentTarget.checked)}
-                />{t('mail.terminal.label')}</label
-              >
-              {#if 端末で送る.includes(口.user)}<p class="hint terminal-hint">{t('mail.terminal.hint')}</p>{/if}
-            {/if}
-            {#if 入れている === 口.user}
-              <form class="secret-form" onsubmit={(e) => { e.preventDefault(); void 秘密を置く(口.user); }}>
-                <p class="hint">{t(口.kind === 'resend' ? 'mail.secret.hint.apikey' : 'mail.secret.hint.password')}</p>
-                <input
-                  type="password"
-                  autocomplete="off"
-                  spellcheck="false"
-                  aria-label={t('mail.secret.enter')}
-                  bind:value={打った}
-                />
-                <div class="buttons">
-                  <button type="submit" disabled={置いている || 打った.trim() === ''}>{t('mail.secret.save')}</button>
-                  <button type="button" class="quiet" onclick={() => { 入れている = null; 打った = ''; }}>{t('mail.secret.cancel')}</button>
-                </div>
-                {#if 置けない}<p class="warn" role="alert">{置けない}</p>{/if}
-              </form>
-            {:else}
-              <button type="button" class="quiet small" onclick={() => 入れ始める(口.user)}
-                >{t(口.秘密がある ? 'mail.secret.redo' : 'mail.secret.enter')}</button
-              >
-            {/if}
-          </li>
-        {/each}
-      </ul>
-    </details>
-
-    {#if 読んでいる}
-      <p class="hint">{t('mail.loading')}</p>
-    {:else if 読めない}
-      <p class="warn" role="alert">{読めない}</p>
-    {:else if 控え無し}
-      <p class="hint">{t('mail.none')}</p>
+    <span class="spacer"></span>
+    <!-- **［読み直す］は控えた口も読み直す**（11-10）。開いたときに 1 回しか読まず、
+         あとからエージェントが足した口が「控えた口 0」のまま［秘密を入れる］が出なかった -->
+    <button
+      type="button"
+      class="quiet"
+      onclick={() => {
+        void 読み直す();
+        void 口を読み直す();
+      }}
+      disabled={読んでいる}>{t('mail.reload')}</button
+    >
+    {#if 見ている === '受信箱'}
+      <button type="button" class="quiet" onclick={() => (見ている = '口')}>{t('mail.manage')}</button>
     {:else}
-      {#if 落ちた.length > 0}
-        <p class="warn" role="alert">{format(t('mail.failed'), { list: 落ちた.join('／') })}</p>
-      {/if}
-      {#if 組たち.length === 0}
-        <p class="hint">{t('mail.empty')}</p>
-      {/if}
-      {#each 組たち as 組 (組.札)}
-        <details class="group" class:spoof={組.札 === 'なりすまし疑い'} open={!畳む札か(組.札)}>
-          <summary><span class="tag" data-tag={組.札}>{札を言う(組.札)}</span><span class="count">{組.行たち.length}</span></summary>
-          <ul>
-            {#each 組.行たち as 行 (行.user + 行.uid)}
-              <li>
-                <button
-                  type="button"
-                  class="row"
-                  class:on={選んだ?.uid === 行.uid && 選んだ?.user === 行.user}
-                  class:unread={!行.既読}
-                  onclick={() => void 選ぶ(行)}
-                >
-                  <span class="who" title={行.差出人}>{行.名 ?? 行.差出人}</span>
-                  <span class="at">{時刻(行.届いた)}</span>
-                  <span class="subject" title={行.件名}>{行.件名 || t('mail.noSubject')}</span>
-                </button>
-              </li>
-            {/each}
-          </ul>
-        </details>
-      {/each}
+      <button type="button" class="quiet back" onclick={() => (見ている = '受信箱')}><Icon name="back" size={16} />{t('mail.back')}</button>
     {/if}
-  </section>
+  </header>
+  {#if 口が読めない}<p class="warn" role="alert">{口が読めない}</p>{/if}
 
-  <section class="read card" aria-live="polite">
-    {#if !選んだ}
-      <p class="hint">{t('mail.pick')}</p>
-    {:else}
-      <h3 class="subject-big">{選んだ.件名 || t('mail.noSubject')}</h3>
-      <p class="from">{選んだ.名 ? `${選んだ.名} <${選んだ.差出人}>` : 選んだ.差出人}<span class="at">{時刻(選んだ.届いた)}</span></p>
-      <div class="why" class:spoof={選んだ.札 === 'なりすまし疑い'}>
-        <span class="tag" data-tag={選んだ.札}>{札を言う(選んだ.札)}</span>
-        {#if 選んだ.理由.length > 0}
-          <ul>
-            {#each 選んだ.理由 as r (r)}<li>{r}</li>{/each}
-          </ul>
-        {:else}
-          <span class="hint">{t('mail.noRule')}</span>
+  {#if 見ている === '口'}
+    <MailAccounts {locale} {口たち} 読み直す={口と受信箱を読み直す} />
+  {:else}
+    <div class="panes">
+      <MailAddressNav
+        {locale}
+        {口たち}
+        {行たち}
+        {選んだ口}
+        選ぶ={(user) => {
+          選んだ口 = user;
+        }}
+        開く={() => (見ている = '口')}
+      />
+
+      <section class="list card" aria-label={t('mail.title')}>
+        <h3 class="list-title" title={選んだ口 ?? t('mail.all')}>{選んだ口 ?? t('mail.all')}</h3>
+        <p class="hint">{t('mail.readonly')}</p>
+        {#if 秘密の無い口がある}
+          <p class="warn">
+            {t('mail.secretMissing')}
+            <button type="button" class="quiet small" onclick={() => (見ている = '口')}>{t('mail.manage')}</button>
+          </p>
         {/if}
-      </div>
-      {#if 開いている}
-        <p class="hint">{t('mail.opening')}</p>
-      {:else if 開けない}
-        <p class="warn" role="alert">{開けない}</p>
-      {:else if 中身}
-        {#if 中身.外の画像 > 0}<p class="note">{format(t('mail.images'), { n: String(中身.外の画像) })}</p>{/if}
-        {#if 中身.添付.length > 0}<p class="note">{format(t('mail.attachments'), { names: 中身.添付.join('・') })}</p>{/if}
-        <pre class="body">{本文を見やすく(中身.本文)}</pre>
-      {/if}
-    {/if}
-  </section>
+
+        {#if 読んでいる}
+          <p class="hint">{t('mail.loading')}</p>
+        {:else if 読めない}
+          <p class="warn" role="alert">{読めない}</p>
+        {:else if 控え無し}
+          <p class="hint">{t('mail.none')}</p>
+        {:else}
+          {#if 落ちた.length > 0}
+            <p class="warn" role="alert">{format(t('mail.failed'), { list: 落ちた.join('／') })}</p>
+          {/if}
+          {#if 組たち.length === 0}
+            <p class="hint">{t('mail.empty')}</p>
+          {/if}
+          {#each 組たち as 組 (組.札)}
+            <details class="group" class:spoof={組.札 === 'なりすまし疑い'} open={!畳む札か(組.札)}>
+              <summary><span class="tag" data-tag={組.札}>{札を言う(組.札)}</span><span class="count">{組.行たち.length}</span></summary>
+              <ul>
+                {#each 組.行たち as 行 (行.user + 行.uid)}
+                  <li>
+                    <button
+                      type="button"
+                      class="row"
+                      class:on={選んだ?.uid === 行.uid && 選んだ?.user === 行.user}
+                      class:unread={!行.既読}
+                      onclick={() => void 選ぶ(行)}
+                    >
+                      <span class="who-line">
+                        <!-- **どのアドレス宛てか**（0.1.63）。口が 2 つ以上のときだけ。色だけで言わない（title にアドレス） -->
+                        {#if 点を出す}<span
+                            class="dot"
+                            style={`--mail-hue: ${口の色.get(行.user) ?? 0}`}
+                            title={format(t('mail.dot'), { address: 行.user })}
+                            aria-label={format(t('mail.dot'), { address: 行.user })}
+                            role="img"
+                          ></span>{/if}
+                        <span class="who" title={行.差出人}>{行.名 ?? 行.差出人}</span>
+                      </span>
+                      <span class="at">{時刻(行.届いた)}</span>
+                      <span class="subject" title={行.件名}>{行.件名 || t('mail.noSubject')}</span>
+                    </button>
+                  </li>
+                {/each}
+              </ul>
+            </details>
+          {/each}
+        {/if}
+      </section>
+
+      <section class="read card" aria-live="polite">
+        {#if !選んだ}
+          <p class="hint">{t('mail.pick')}</p>
+        {:else}
+          <h3 class="subject-big">{選んだ.件名 || t('mail.noSubject')}</h3>
+          <p class="from">{選んだ.名 ? `${選んだ.名} <${選んだ.差出人}>` : 選んだ.差出人}<span class="at">{時刻(選んだ.届いた)}</span></p>
+          {#if 点を出す}<p class="from">{format(t('mail.dot'), { address: 選んだ.user })}</p>{/if}
+          <div class="why" class:spoof={選んだ.札 === 'なりすまし疑い'}>
+            <span class="tag" data-tag={選んだ.札}>{札を言う(選んだ.札)}</span>
+            {#if 選んだ.理由.length > 0}
+              <ul>
+                {#each 選んだ.理由 as r (r)}<li>{r}</li>{/each}
+              </ul>
+            {:else}
+              <span class="hint">{t('mail.noRule')}</span>
+            {/if}
+          </div>
+          {#if 開いている}
+            <p class="hint">{t('mail.opening')}</p>
+          {:else if 開けない}
+            <p class="warn" role="alert">{開けない}</p>
+          {:else if 中身}
+            {#if 中身.外の画像 > 0}<p class="note">{format(t('mail.images'), { n: String(中身.外の画像) })}</p>{/if}
+            {#if 中身.添付.length > 0}<p class="note">{format(t('mail.attachments'), { names: 中身.添付.join('・') })}</p>{/if}
+            <pre class="body">{本文を見やすく(中身.本文)}</pre>
+          {/if}
+        {/if}
+      </section>
+    </div>
+  {/if}
 </div>
 
 <style>
   .mail {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    gap: var(--space-3);
+  }
+  /* **上の帯**（0.1.63）。題・数・エージェントに読ませているか・読み直す・アドレスとコネクタ */
+  .band {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+  }
+  .spacer {
+    flex: 1;
+  }
+  .counts {
+    font-size: var(--text-xs-size);
+    color: var(--text-secondary);
+  }
+  .reads {
+    padding: 2px 8px;
+    font-size: var(--text-xs-size);
+    font-weight: 600;
+    color: var(--neutral-fg);
+    background: var(--neutral-bg);
+    border-radius: var(--radius-full);
+    white-space: nowrap;
+  }
+  .reads.on {
+    color: var(--success-fg);
+    background: var(--success-bg);
+  }
+  .back {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .panes {
     display: flex;
     flex: 1;
     min-width: 0;
@@ -374,24 +377,25 @@
     border-radius: var(--radius-md);
   }
   .list {
-    width: 380px;
+    width: 360px;
     flex: none;
   }
   .read {
     flex: 1;
     min-width: 0;
   }
-  header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-  }
   h2 {
     display: flex;
     align-items: center;
     gap: 6px;
     margin: 0;
+    font-size: var(--text-md-size);
+  }
+  .list-title {
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-size: var(--text-md-size);
   }
   .hint {
@@ -407,23 +411,6 @@
     background: var(--warning-bg);
     border-radius: var(--radius-md);
   }
-  .accounts {
-    padding: 6px 8px;
-    background: var(--bg-subtle);
-    border-radius: var(--radius-md);
-  }
-  .account {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 8px;
-    padding: 6px 0;
-    border-top: 1px solid var(--border);
-    font-size: var(--text-xs-size);
-  }
-  .account:first-child {
-    border-top: 0;
-  }
   .read-standing {
     display: flex;
     align-items: center;
@@ -431,51 +418,21 @@
     font-size: var(--text-sm-size);
     color: var(--text-secondary);
   }
-  .terminal-send {
-    display: inline-flex;
-    flex: 1 1 100%;
-    align-items: center;
-    gap: 6px;
-    color: var(--text-primary);
-    cursor: pointer;
-  }
-  .terminal-hint {
-    flex: 1 1 100%;
-    margin: 0;
-  }
-  .account .who {
-    flex: 1 1 100%;
-    font-size: var(--text-sm-size);
-    color: var(--text-primary);
-  }
-  .kind {
-    color: var(--text-secondary);
-  }
-  .secret {
-    padding: 0 6px;
-    color: var(--success-fg);
-    background: var(--success-bg);
-    border-radius: var(--radius-full);
-  }
-  .secret.missing {
-    color: var(--warning-fg);
-    background: var(--warning-bg);
-  }
-  .saved {
-    color: var(--success-fg);
-  }
   .small {
     font-size: var(--text-xs-size);
   }
-  .secret-form {
+  .who-line {
     display: flex;
-    flex: 1 1 100%;
-    flex-direction: column;
+    align-items: center;
     gap: 6px;
+    min-width: 0;
   }
-  .buttons {
-    display: flex;
-    gap: 6px;
+  .dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: var(--radius-full);
+    background: oklch(62% 0.14 var(--mail-hue));
   }
   .group {
     border-top: 1px solid var(--border);
@@ -543,6 +500,7 @@
   }
   .who,
   .subject {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

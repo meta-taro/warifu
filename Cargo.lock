@@ -4193,6 +4193,7 @@ version = "0.1.62"
 name = "warifu-mcp"
 version = "0.1.62"
 dependencies = [
+ "base64 0.22.1",
  "chrono",
  "rmcp",
  "schemars",

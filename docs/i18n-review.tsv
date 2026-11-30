@@ -65,10 +65,10 @@ chat.history.unreadable	Could not open the earlier conversation. It does not see
 chat.image.alt	Image from {who}	{who} が送った画像	{who} 发来的图片	{who}이(가) 보낸 이미지				
 chat.image.attach	Attach images (as many as you like; pasting works too. They go out with your text when you press Send. Dragged-in images are sent right away. Large images are shrunk before sending)	画像を添える（何枚でも。貼り付けでも添えられます。［送る］で文字と一緒に送ります。ドラッグした画像はすぐ送ります。大きい画像は縮めて送ります）	添加图片（可多张；也可以粘贴。按［发送］时与文字一起发出。拖进来的图片会立即发送。大图会先缩小再发送）	이미지 첨부 (여러 장 가능. 붙여넣기로도 첨부됩니다. [보내기]를 누르면 글과 함께 보냅니다. 끌어다 놓은 이미지는 바로 보냅니다. 큰 이미지는 줄여서 보냅니다)				
 chat.image.attached	Attached images	添えた画像	已添加的图片	첨부한 이미지				
-chat.image.remove	Remove this image	この画像を外す	移除这张图片	이 이미지 빼기				
 chat.image.close	Close	閉じる	关闭	닫기				
 chat.image.nobody	Images go to the people in the room. Nobody from another machine is here right now.	画像はルームの相手に届きます。いまはほかの機械の人がいません。	图片会送到房间里的人。现在没有其他机器的人在。	이미지는 방에 있는 사람에게 갑니다. 지금은 다른 기기의 사람이 없습니다.		「いまは」を落とさないこと —— 相手が入れば送れる。		
 chat.image.notKept	[An image was here. It was received before the restart and can no longer be shown]	［画像がありました。立ち上げ直す前のものなので、見られません］	［此处有一张图片。它是重新启动之前收到的，已无法显示］	［여기에 이미지가 있었습니다. 다시 시작하기 전에 받은 것이라 볼 수 없습니다］				
+chat.image.remove	Remove this image	この画像を外す	移除这张图片	이 이미지 빼기				
 chat.image.save	Save to Downloads	ダウンロードに保存	保存到下载	다운로드에 저장				
 chat.image.saveFailed	Could not save: {why}	保存できませんでした: {why}	无法保存：{why}	저장하지 못했습니다: {why}				
 chat.image.saved	Saved: {path}	保存しました: {path}	已保存：{path}	저장했습니다: {path}				
@@ -259,8 +259,15 @@ link.relayed	Relayed	中継	中继	중계
 link.screenless	They joined without a screen (text only). Video and audio are not available.	相手は画面なしで入っています（文字だけ）。映像と音は使えません。	对方是以无界面方式加入的（仅文字）。无法使用视频和音频。	상대는 화면 없이 들어와 있습니다(문자만). 영상과 음성은 사용할 수 없습니다.				
 link.unknown	Unknown	不明	未知	알 수 없음				
 mail.accounts.none	No mail accounts yet. Ask the agent to add one with mail_account_add, or run warifu mail add <address>.	控えた口はありません。エージェントに mail_account_add で控えてもらうか、ターミナルで warifu mail add <アドレス> を打ちます。	还没有登记邮箱。可让代理用 mail_account_add 登记，或运行 warifu mail add <地址>。	등록한 메일이 없습니다. 에이전트에게 mail_account_add 로 등록을 부탁하거나 warifu mail add <주소> 를 실행하세요.		コマンド名と口の名前は訳さない。		
-mail.accounts.title	Mail accounts	控えた口	已登记的邮箱	등록한 메일				
+mail.accounts.title	Current addresses	いまのアドレス	已登记的邮箱	등록한 메일				
+mail.addresses	Addresses	アドレス	地址	주소				
+mail.agentReads.off	Agents ask each time they read	エージェントは読むたびに聞く	代理每次读取前都会询问	에이전트가 읽을 때마다 묻기				
+mail.agentReads.on	Agents can read (until revoked)	エージェントが読める（取り消すまで）	代理可以读取（直到撤销）	에이전트가 읽을 수 있음(취소할 때까지)				
+mail.all	All inboxes	すべての受信箱	所有收件箱	모든 받은편지함				
 mail.attachments	Attachments: {names}	添付: {names}	附件：{names}	첨부: {names}				
+mail.back	Back to the inbox	受信箱へ戻る	返回收件箱	받은편지함으로 돌아가기				
+mail.counts	{n} addresses · {unread} unread	{n} のアドレス・未読 {unread}	{n} 个地址・未读 {unread}	주소 {n}개 · 안 읽음 {unread}				
+mail.dot	To {address}	{address} 宛て	发往 {address}	{address} 앞				
 mail.empty	The inbox is empty.	受信箱に通がありません。	收件箱是空的。	받은편지함이 비어 있습니다.				
 mail.failed	Some inboxes could not be read: {list}	読めなかった受信箱があります: {list}	有收件箱无法读取：{list}	읽지 못한 받은편지함이 있습니다: {list}				
 mail.images	{n} external images were not loaded.	外の画像 {n} 枚は読み込んでいません。	未加载 {n} 张外部图片。	외부 이미지 {n}장은 불러오지 않았습니다.		読み込まない理由は、開いたことを送り手に知らせないため。		
@@ -268,6 +275,7 @@ mail.kind.gmail	Gmail (read & send)	Gmail（読む・送る）	Gmail（收·发�
 mail.kind.imap	IMAP (read only)	IMAP（読むだけ）	IMAP（只读）	IMAP(읽기만)				
 mail.kind.resend	Resend (send only)	Resend（送るだけ）	Resend（只发）	Resend(보내기만)				
 mail.loading	Reading the inbox…	受信箱を読んでいます…	正在读取收件箱…	받은편지함을 읽는 중…				
+mail.manage	Addresses and connectors	アドレスとコネクタ	地址与连接器	주소와 커넥터				
 mail.noRule	No rule matched.	どの規則にも当たりませんでした。	没有匹配的规则。	해당하는 규칙이 없습니다.				
 mail.noSubject	(no subject)	（件名なし）	（无主题）	(제목 없음)				
 mail.none	No mail address is set up. Run warifu mail add <address> in a terminal to connect read-only.	メールのアドレスを控えていません。ターミナルで warifu mail add <アドレス> を打つと、読むだけでつなぎます。	尚未登记邮箱地址。在终端运行 warifu mail add <地址> 即可只读连接。	메일 주소가 등록되어 있지 않습니다. 터미널에서 warifu mail add <주소> 를 실행하면 읽기 전용으로 연결합니다.		コマンドは訳さない。		
@@ -286,14 +294,20 @@ mail.secret.ok	Secret: stored	秘密: 入っている	密钥：已保存	비밀:
 mail.secret.redo	Replace	入れ直す	重新输入	다시 입력				
 mail.secret.save	Save to Keychain	キーチェーンに置く	保存到钥匙串	키체인에 저장				
 mail.secret.saved	Saved	置きました	已保存	저장했습니다				
+mail.secretMissing	Some addresses have no password or API key yet.	パスワードや API キーがまだ入っていないアドレスがあります。	有地址尚未填入密码或 API 密钥。	비밀번호나 API 키가 아직 없는 주소가 있습니다.				
 mail.send.ask	An agent is asking to send an email	エージェントがメールを送ってよいか聞いています	智能体请求发送邮件	에이전트가 메일을 보내도 되는지 묻고 있습니다		帯の見出し。エージェントが新しいメールを送りたがっていて、人が押すまで送らない。		
 mail.send.askReply	An agent is asking to send a reply	エージェントが返信を送ってよいか聞いています	智能体请求发送回复	에이전트가 답장을 보내도 되는지 묻고 있습니다		帯の見出し。エージェントが受け取ったメールへの返信を送りたがっている。		
 mail.send.go	Send	送る	发送	보내기		押すとメールが外へ送られる（取り消せない）。		
 mail.send.keep	Don't send	送らない	不发送	보내지 않기		押すと送らずに帯を閉じる。		
-mail.send.later	Sending arrives in 0.1.46	送ることは 0.1.46 からできます	0.1.46 起可以发送	보내기는 0.1.46 부터 가능합니다				
 mail.send.subject	Subject	件名	主题	제목		メールの件名の見出し。		
 mail.send.to	To	宛先	收件人	받는 사람		メールの宛先の見出し。		
 mail.send.who	{who} wants to send this from {from}. Read the whole text before you press	{who} が {from} から送ろうとしています。全文を読んでから押してください	{who} 想用 {from} 发送。请读完全文后再按	{who}이(가) {from}에서 보내려고 합니다. 전문을 읽은 뒤 누르세요		{who} はエージェントの名前、{from} は送る口のメールアドレス。押す前に本文の全文を読むよう促す。		
+mail.soon	Coming	これから	即将推出	예정				
+mail.soon.connector	Gateway to ordinary mail	ふつうのメールへ出す口	通往普通邮件的出口	일반 메일로 내보내는 출구				
+mail.soon.connector.desc	Carries mail between a P2P address and ordinary mail. Sending uses the SMTP of your own address. Not available yet.	P2P のアドレスとふつうのメールを行き来させます。送るときは、あなたのアドレスの SMTP を使います。まだ使えません。	在 P2P 地址与普通邮件之间往来。发送时使用你自己地址的 SMTP。暂不可用。	P2P 주소와 일반 메일 사이를 오가게 합니다. 보낼 때는 내 주소의 SMTP를 씁니다. 아직 쓸 수 없습니다.				
+mail.soon.p2p	P2P address	P2P のアドレス	P2P 地址	P2P 주소				
+mail.soon.p2p.desc	Mail delivered directly between warifu machines. Not available yet.	割符の機械どうしで直接届くメール。まだ使えません。	在割符的机器之间直接送达的邮件。暂不可用。	와리후 기기끼리 직접 전달되는 메일. 아직 쓸 수 없습니다.				
+mail.soon.title	Coming next	これから足すもの	即将添加	앞으로 추가할 것				
 mail.tag.ad	Bulk	広告	群发	광고				
 mail.tag.billing	Billing	請求	账单	청구				
 mail.tag.inquiry	Inquiry	問い合わせ	咨询	문의				

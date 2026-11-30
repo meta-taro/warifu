@@ -352,6 +352,14 @@ fn 画像の頭か(中身: &[u8]) -> bool {
 pub struct ImageArgs {
     /// どの画像か（`chat_read` に出る `［画像 … id N …］` の N）。
     pub id: u64,
+    /// **ファイルに書き出す先**（0.1.63）。ファイルのパスか、フォルダ（末尾 `/`）。
+    /// 相対パスは、この口を立ち上げた場所から。立ち上げた場所の外・`..` を含むパスには書かない。
+    /// 省けば書き出さずに見せるだけ。
+    #[serde(default)]
+    pub save_to: Option<String>,
+    /// 既にあるファイルを上書きするか（既定は断る）。
+    #[serde(default)]
+    pub overwrite: bool,
 }
 
 /// [`crate::Warifu::chat_status`] の引数。

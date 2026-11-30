@@ -307,7 +307,11 @@ fn 日付つき時刻() -> String {
 /// 読めない値なら `None`（呼ぶ側が受けた時刻に倒す）。
 fn ミリ秒を時刻に(ミリ秒: u64) -> Option<String> {
     let 時 = chrono::DateTime::from_timestamp_millis(i64::try_from(ミリ秒).ok()?)?;
-    Some(時.with_timezone(&chrono::Local).format("%m-%d %H:%M").to_string())
+    Some(
+        時.with_timezone(&chrono::Local)
+            .format("%m-%d %H:%M")
+            .to_string(),
+    )
 }
 
 /// この機械を開く。**開けなくても画面は止めない。**
@@ -531,7 +535,9 @@ async fn 顔の欠片を受ける(
                 Ok(()) => {
                     // **同じルームの相手の画面にも出す**（0.1.53・`peer_face`）
                     crate::peer_face::席の顔を配る(&app.state::<Bridge>(), 名).await;
-                    FromDesk::Wrote { who: 呼び方(Some(名)) }
+                    FromDesk::Wrote {
+                        who: 呼び方(Some(名)),
+                    }
                 }
                 Err(e) => FromDesk::Denied { why: e.message },
             }
@@ -769,7 +775,10 @@ async fn 応じる(
                 記録!("この機械: {名} は前の口を継ぎました {一言}");
             }
             *名乗り = Some(名.clone());
-            名乗りたち.lock().expect("毒されていない").insert(自分, 名.clone());
+            名乗りたち
+                .lock()
+                .expect("毒されていない")
+                .insert(自分, 名.clone());
             口の読みを残す();
             エージェントにつながれる(自分, &呼び方(Some(&名)));
             エージェントの数を伝える(app);
@@ -872,7 +881,8 @@ async fn 応じる(
             room,
             reply_to,
         } => {
-            let 中身 = match 画像の欠片を受ける(自分, 名乗り.as_deref(), &欠片, 終わり) {
+            let 中身 = match 画像の欠片を受ける(自分, 名乗り.as_deref(), &欠片, 終わり)
+            {
                 Ok(Some(中身)) => 中身,
                 Ok(None) => return Ok(()),
                 Err(返事) => {
@@ -903,7 +913,8 @@ async fn 応じる(
                 let _ = 口.送る(&FromDesk::Denied { why }.書く()).await;
                 return Ok(());
             }
-            let 返事 = match 画像を流す(app, 中身, 自分, 呼び方(名乗り.as_deref()), 部屋).await {
+            let 返事 = match 画像を流す(app, 中身, 自分, 呼び方(名乗り.as_deref()), 部屋).await
+            {
                 Ok((id, 届いた, 流した先)) => FromDesk::Sent {
                     to: 届いた.len(),
                     id,
@@ -964,11 +975,14 @@ async fn 応じる(
         //
         // **記録に鍵を書かない。**本数と期限だけ書く ——
         // 鍵は割符の片割れで、記録は追記であり消えない（落とし穴 8）。
-        ToDesk::招く { 何本, 秒, 部屋 } => {
+        ToDesk::招く {
+            何本, 秒, 部屋
+        } => {
             let bridge = app.state::<Bridge>();
             // **部屋を指されたら、その部屋の鍵を出す**（0.1.53）。主催していなければ、鍵を出す前に断る
             let 部屋 = match 部屋.as_deref() {
-                Some(指定) => match crate::主催している部屋を引く(&bridge, 指定).await {
+                Some(指定) => match crate::主催している部屋を引く(&bridge, 指定).await
+                {
                     Ok(m) => Some(m),
                     Err(why) => {
                         let _ = 口.送る(&FromDesk::Denied { why }.書く()).await;
@@ -1018,16 +1032,14 @@ async fn 応じる(
         // **人が画面で承認してから送る**（`key_give.rs`）。鍵の文字はエージェントへ返さない ——
         // 返りの形（`手渡しの返り`）に欄が無い。
         ToDesk::鍵を渡す {
-            相手,
-            訳,
-            秒,
-            部屋,
+            相手, 訳, 秒, 部屋
         } => {
             let 待つ秒 = 秒.unwrap_or(既定の待ち秒).min(warifu_desk::札を待てる秒);
             // **部屋を指されたら、その部屋の鍵を渡す**（0.1.53）。主催していなければ、人に聞く前に断る
             let 部屋 = match 部屋.as_deref() {
                 Some(指定) => {
-                    match crate::主催している部屋を引く(&app.state::<Bridge>(), 指定).await {
+                    match crate::主催している部屋を引く(&app.state::<Bridge>(), 指定).await
+                    {
                         Ok(m) => Some(m),
                         Err(訳) => {
                             let 結果 = warifu_desk::手渡しの返り::渡せない { 訳 };
@@ -1038,15 +1050,9 @@ async fn 応じる(
                 }
                 None => None,
             };
-            let 結果 = crate::key_give::頼む(
-                app,
-                &相手,
-                &訳,
-                &呼び方(名乗り.as_deref()),
-                待つ秒,
-                部屋,
-            )
-            .await;
+            let 結果 =
+                crate::key_give::頼む(app, &相手, &訳, &呼び方(名乗り.as_deref()), 待つ秒, 部屋)
+                    .await;
             let _ = 口.送る(&FromDesk::手渡し { 結果 }.書く()).await;
             Ok(())
         }
@@ -1240,7 +1246,9 @@ async fn 応じる(
             Ok(())
         }
         // **札を道具の許可で出す**（0.1.55・`pass_take`）。画面の前に居ないときの承認を入れた機械だけ
-        ToDesk::札を取る { 動作, 取り消すまで } => {
+        ToDesk::札を取る {
+            動作, 取り消すまで
+        } => {
             let 誰 = 呼び方(名乗り.as_deref());
             let 返事 = crate::道具の許可で札を出す(app, &誰, &動作, 取り消すまで);
             記録!("{誰} が道具の許可で札 {動作} を頼みました: {返事:?}");
@@ -1355,7 +1363,7 @@ async fn 応じる(
         }
         // **画像そのものを返す**（0.1.43）。会話には札の 1 行しか流れないので
         ToDesk::画像を見る { id } => {
-            let 返り = 画像を返す(&直近の画像.lock().expect("毒されていない"), id);
+            let 返り = 画像を探して返す(app, id);
             let _ = 口.送る(&返り.書く()).await;
             Ok(())
         }
@@ -1562,7 +1570,8 @@ async fn 応じる(
                 }
             };
             let 名札 = crate::profile::エージェントの名札(&呼び方(名乗り.as_deref()));
-            if let Err(why) = crate::ink::書いた(app, 自分, 名札, 文書, 荷, 部屋).await {
+            if let Err(why) = crate::ink::書いた(app, 自分, 名札, 文書, 荷, 部屋).await
+            {
                 let _ = 口.送る(&FromDesk::Denied { why }.書く()).await;
             }
             Ok(())
@@ -1589,15 +1598,13 @@ async fn 応じる(
             // 指されなければ画面が見ているルーム（今までどおり）
             let 部屋 = match room.as_deref() {
                 // 戻る途中の部屋なら、戻るまで待ってから流す（`部屋を決める`・11-20）
-                Some(指定) => {
-                    match 部屋を決める(app, Some(指定)).await {
-                        Ok(m) => m,
-                        Err(why) => {
-                            let _ = 口.送る(&FromDesk::Denied { why }.書く()).await;
-                            return Ok(());
-                        }
+                Some(指定) => match 部屋を決める(app, Some(指定)).await {
+                    Ok(m) => m,
+                    Err(why) => {
+                        let _ = 口.送る(&FromDesk::Denied { why }.書く()).await;
+                        return Ok(());
                     }
-                }
+                },
                 None => None,
             };
             // **返信先の番号を、この機械の行の印に直す**（11-11）。部屋を指していなければ、返信先の部屋へ
@@ -1667,9 +1674,10 @@ async fn 客を外す(app: &AppHandle, 指定の部屋: &str, 指定の相手: &
         .keys()
         .map(ToString::to_string)
         .collect();
-    let 部屋 = match 部屋を引く(&候補, 指定の部屋)
-        .and_then(|id| id.parse::<MeetingId>().map_err(|_| format!("部屋の id が読めません（{id}）")))
-    {
+    let 部屋 = match 部屋を引く(&候補, 指定の部屋).and_then(|id| {
+        id.parse::<MeetingId>()
+            .map_err(|_| format!("部屋の id が読めません（{id}）"))
+    }) {
         Ok(m) => m,
         Err(why) => return 拒む(why),
     };
@@ -1678,7 +1686,12 @@ async fn 客を外す(app: &AppHandle, 指定の部屋: &str, 指定の相手: &
         .lock()
         .await
         .get(&部屋)
-        .map(|c| c.members().iter().map(|k| crate::key_to_string(*k)).collect())
+        .map(|c| {
+            c.members()
+                .iter()
+                .map(|k| crate::key_to_string(*k))
+                .collect()
+        })
         .unwrap_or_default();
     let 連絡先 = 連絡先の組();
     let 帳: Vec<(String, String)> = 面々
@@ -1695,7 +1708,11 @@ async fn 客を外す(app: &AppHandle, 指定の部屋: &str, 指定の相手: &
         Ok(鍵) => 鍵,
         Err(why) => return 拒む(why),
     };
-    let 名 = 帳.iter().find(|(k, _)| *k == 鍵).map(|(_, 名)| 名.clone()).unwrap_or_default();
+    let 名 = 帳
+        .iter()
+        .find(|(k, _)| *k == 鍵)
+        .map(|(_, 名)| 名.clone())
+        .unwrap_or_default();
     let 相手 = {
         use std::str::FromStr as _;
         match warifu_core::PublicKey::from_str(&鍵) {
@@ -1813,7 +1830,10 @@ async fn 呼んだ相手が居ないか(
         .map(|(id, c)| {
             (
                 id.to_string(),
-                c.members().iter().map(|k| crate::key_to_string(*k)).collect(),
+                c.members()
+                    .iter()
+                    .map(|k| crate::key_to_string(*k))
+                    .collect(),
             )
         })
         .collect();
@@ -1834,8 +1854,8 @@ async fn 部屋を決める(
     };
     // **戻る途中の部屋なら、断らずに戻るまで待つ**（11-20）。立ち上げ直した直後は、
     // 帰り道にある部屋へまだ戻れていない。そこへの発言を断ると、席は送り直すしかなかった
-    let 待つ限り = std::time::Instant::now()
-        + std::time::Duration::from_secs(crate::come_back::戻りを待つ秒);
+    let 待つ限り =
+        std::time::Instant::now() + std::time::Duration::from_secs(crate::come_back::戻りを待つ秒);
     let id = loop {
         let 候補: Vec<String> = bridge
             .conferences
@@ -2921,7 +2941,8 @@ const fn 自分あてか(出所: u64, 自分: u64) -> bool {
     出所 & !宛先の帯 == 自分
 }
 
-/// 直近の画像（番号・種類・中身）。**手元の記憶の中だけ**で、ファイルには書かない（0.1.43）。
+/// 直近の画像（番号・種類・中身）。記憶の中の速い控え（0.1.43）。
+/// **0.1.63 からは手元にも残す**（`image_keep`）。ここから押し出されても、番号で引ける。
 static 直近の画像: Mutex<VecDeque<(u64, String, Vec<u8>)>> = Mutex::new(VecDeque::new());
 
 /// **画像が来たことを行にし、画像そのものを番号で覚える**（0.1.43）。
@@ -2944,7 +2965,74 @@ pub fn 画像を聞いた(
         &mut 直近の画像.lock().expect("毒されていない"),
         (id, 種類.to_owned(), 中身.to_vec()),
     );
+    // **手元にも残す**（0.1.63）。記憶の 20 枚から押し出されても、立ち上げ直しても、番号で引ける
+    if let Some((置き場, 自分)) = 直近の置き場.get() {
+        match crate::image_keep::置く(置き場, *自分, id, 種類, 中身, いまの秒()) {
+            Ok(落とした) if !落とした.is_empty() => {
+                記録!(
+                    "届いた画像を {} 枚落としました（日数か合計の大きさの上限）",
+                    落とした.len()
+                );
+            }
+            Ok(_) => {}
+            Err(e) => 記録!("届いた画像を手元に残せませんでした（id {id}）: {e}"),
+        }
+    }
     行
+}
+
+/// いまの UNIX 秒。時計が 1970 年より前なら 0。
+fn いまの秒() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+/// UNIX 秒を、机の行の形（`MM-DD HH:MM`）にする。
+fn 秒を時刻に(秒: u64) -> String {
+    i64::try_from(秒)
+        .ok()
+        .and_then(|s| chrono::DateTime::from_timestamp(s, 0))
+        .map_or_else(
+            || 秒.to_string(),
+            |t| {
+                t.with_timezone(&chrono::Local)
+                    .format("%m-%d %H:%M")
+                    .to_string()
+            },
+        )
+}
+
+/// **画像を探して返す**（0.1.63）。記憶の中 → 手元の控え → 消えた控えの順に見る。
+/// **無いときは黙らない** —— いつ・なぜ消えたかを言う。
+fn 画像を探して返す(app: &AppHandle, id: u64) -> FromDesk {
+    let 記憶 = 画像を返す(&直近の画像.lock().expect("毒されていない"), id);
+    if matches!(記憶, FromDesk::画像 { .. }) {
+        return 記憶;
+    }
+    let Some((置き場, _)) = 直近の置き場.get() else {
+        return 記憶;
+    };
+    let 自分 = &app.state::<Bridge>().device;
+    match crate::image_keep::取る(置き場, 自分, id, いまの秒()) {
+        Ok(Some((種類, 中身))) => {
+            use base64::Engine as _;
+            FromDesk::画像 {
+                id,
+                種類,
+                中身: base64::engine::general_purpose::STANDARD.encode(中身),
+            }
+        }
+        Ok(None) => FromDesk::Denied {
+            why: warifu_desk::image_shelf::無い画像の言い方(
+                id,
+                crate::image_keep::消えた(置き場, id).map(|(秒, 訳)| (秒を時刻に(秒), 訳)),
+            ),
+        },
+        Err(e) => FromDesk::Denied {
+            why: format!("id {id} の画像を手元の控えから読めませんでした: {e}"),
+        },
+    }
 }
 
 /// 画像が来たことを、エージェントへ 1 行で言う形。**どうすれば見られるかも言う。**
@@ -2974,7 +3062,7 @@ fn 画像を返す(棚: &VecDeque<(u64, String, Vec<u8>)>, id: u64) -> FromDesk 
         },
         None => FromDesk::Denied {
             why: format!(
-                "id {id} の画像は、この機械にありません（覚えているのは直近の {} 枚だけ・画像でない発言の番号かもしれません）",
+                "id {id} の画像は、記憶の中の直近の {} 枚にありません（手元の控えの置き場が分からないので、ほかは見ていません・画像でない発言の番号かもしれません）",
                 warifu_desk::覚える画像
             ),
         },
@@ -3170,7 +3258,9 @@ fn 直近の控えを開く(app: &AppHandle) {
     let 置き場 = match warifu_vault::Vault::default_location() {
         Ok(v) => v.dir().to_path_buf(),
         Err(e) => {
-            記録!("直近の発言の置き場所が分かりません。立ち上げ直すと読んでいない発言は渡せません: {e}");
+            記録!(
+                "直近の発言の置き場所が分かりません。立ち上げ直すと読んでいない発言は渡せません: {e}"
+            );
             return;
         }
     };
@@ -3354,7 +3444,9 @@ fn 切れていた間の宛て(履歴: &[(u64, FromDesk)], から: u64, 名: &st
 }
 
 /// **つなぎ直した口へ言う 1 行**（0.1.61）。
-fn 切れ目の一言(切れていた秒: u64, 宛て: usize, 本体が止まった: bool) -> String {
+fn 切れ目の一言(
+    切れていた秒: u64, 宛て: usize, 本体が止まった: bool
+) -> String {
     let 分 = 切れていた秒 / 60;
     let いつ = if 分 == 0 {
         "1 分足らず".to_owned()
@@ -3848,8 +3940,14 @@ mod tests {
 
     #[test]
     fn 画像の型は中身の頭で決め_それ以外は断る() {
-        assert_eq!(super::画像の型(&[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 0]), Some("image/png"));
-        assert_eq!(super::画像の型(&[0xFF, 0xD8, 0xFF, 0xE0]), Some("image/jpeg"));
+        assert_eq!(
+            super::画像の型(&[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 0]),
+            Some("image/png")
+        );
+        assert_eq!(
+            super::画像の型(&[0xFF, 0xD8, 0xFF, 0xE0]),
+            Some("image/jpeg")
+        );
         assert_eq!(super::画像の型(b"RIFF\0\0\0\0WEBPVP8 "), Some("image/webp"));
         assert_eq!(super::画像の型(b"GIF89a......"), None);
         assert_eq!(super::画像の型(b"<svg></svg>"), None);
@@ -3871,7 +3969,10 @@ mod tests {
             中身: vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3],
         };
         let 番号 = 9_000_000_001;
-        assert!(super::返信先を引く(Some(番号), None).is_err(), "控える前は引けない");
+        assert!(
+            super::返信先を引く(Some(番号), None).is_err(),
+            "控える前は引けない"
+        );
         super::画像の番号を控える(番号, Some(&知らせ));
         let (引いた部屋, 印) = super::返信先を引く(Some(番号), None).expect("引ける");
         assert_eq!(引いた部屋, Some(部屋));
@@ -3891,7 +3992,11 @@ mod tests {
             ミリ秒を時刻に(ミリ秒).as_deref(),
             Some(時.format("%m-%d %H:%M").to_string().as_str())
         );
-        assert_eq!(ミリ秒を時刻に(u64::MAX), None, "読めない値は受けた時刻に倒す");
+        assert_eq!(
+            ミリ秒を時刻に(u64::MAX),
+            None,
+            "読めない値は受けた時刻に倒す"
+        );
     }
 
     /// **1 台の PC で何席も同時に動く**（11-11）。席 A の長い用事（`pass_wait` は最長 300 秒）の間も、
@@ -3900,7 +4005,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread")]
     async fn 席_a_が長く待っている間も_席_b_の呼びはすぐ返る() {
         use std::time::Duration;
-        use warifu_desk::{口, 受け口, 繋ぐ};
+        use warifu_desk::{受け口, 口, 繋ぐ};
         let 場所 = std::env::temp_dir().join(format!("wd-seats-{}.sock", std::process::id()));
         let 待ち = 受け口::開く(&場所).await.expect("受け口が開くこと");
         tokio::spawn(super::受け続ける(待ち, |一本| async move {
@@ -4183,7 +4288,10 @@ mod tests {
         let (尾の番号, 尾) = 本文(&出た[3]);
         assert_eq!(尾の番号, 0);
         assert!(尾.contains("ここまで"), "{尾}");
-        assert!(super::過去に見出しを付ける(Vec::new(), "x").is_empty(), "過去が無ければ何も足さない");
+        assert!(
+            super::過去に見出しを付ける(Vec::new(), "x").is_empty(),
+            "過去が無ければ何も足さない"
+        );
     }
 
     #[test]
@@ -4226,7 +4334,8 @@ mod tests {
     fn 立ち上げ直しても_読んでいない発言を_繋ぎ直した口へ渡せる() {
         // 0.1.44 へ上げたとき、エージェントが読む前の 2 行が、繋ぎ直しても渡らずに消えた
         let _順 = 発言も一つずつ();
-        let 置き場 = std::env::temp_dir().join(format!("warifu-desk-recent-{}", std::process::id()));
+        let 置き場 =
+            std::env::temp_dir().join(format!("warifu-desk-recent-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&置き場);
         let 私 = warifu_core::Seed::from_bytes([7; 32])
             .profile("Personal")
@@ -4372,7 +4481,10 @@ mod tests {
         let 帰り道 = vec!["4QNXPYQIHAYIAAAAAAAAAAAAAA".to_owned()];
         assert!(戻る途中か(&帰り道, "4QNX…"));
         assert!(戻る途中か(&帰り道, "4QNXPYQIHAYIAAAAAAAAAAAAAA"));
-        assert!(!戻る途中か(&帰り道, "ZZZZ"), "帰り道に無い部屋は待たずに断る");
+        assert!(
+            !戻る途中か(&帰り道, "ZZZZ"),
+            "帰り道に無い部屋は待たずに断る"
+        );
         assert!(!戻る途中か(&[], "4QNX"), "帰り道が読めなければ待たない");
         // 口は返事を 5 秒しか待たない。超えると二重に送られる
         const { assert!(crate::come_back::戻りを待つ秒 < 5) };
@@ -4663,7 +4775,8 @@ mod tests {
     /// 切れた口の控えが記憶の中にしか無く、本体の立ち上げ直しで消えていた。
     #[test]
     fn 本体の立ち上げ直しを挟んでも_読みを継ぎ_止まっていた間を言う() {
-        let 置き場 = std::env::temp_dir().join(format!("warifu-desk-mouths-{}", std::process::id()));
+        let 置き場 =
+            std::env::temp_dir().join(format!("warifu-desk-mouths-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&置き場);
         // 立ち上げ直す前：席「docs」がつながっていて、#4347 まで読んでいた。最新は #4350
         let mut 残す = crate::mouth_keep::残す形 {

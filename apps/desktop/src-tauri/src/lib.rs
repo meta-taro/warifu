@@ -120,6 +120,8 @@ mod open_link;
 mod postbox;
 mod peer_face;
 mod ink;
+/// 届いた画像を手元に残す（0.1.63）。
+mod image_keep;
 mod presence;
 mod profile;
 mod mouth_keep;
