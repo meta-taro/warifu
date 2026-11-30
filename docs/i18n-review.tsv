@@ -101,6 +101,15 @@ chat.placeholder.desk	Talk to an agent on this computer (Shift+Enter for a new l
 chat.placeholder.nobody	You can send once someone joins	入ってきたら送れます	有人进入后即可发送	누군가 들어오면 보낼 수 있습니다				
 chat.reach	Goes to {who}	届く先 {who}	送达 {who}	가는 곳 {who}				
 chat.reach.none	It goes nowhere yet. Someone coming into the room, or an agent on this computer, shows up here.	届く先はまだありません。ルームに人が入るか、この PC のエージェントがつながると出ます。	目前送不到任何人。有人进入房间，或这台电脑的代理到位后，就会显示在这里。	아직 갈 곳이 없습니다. 방에 사람이 들어오거나 이 PC 의 에이전트가 자리에 앉으면 여기에 나옵니다.				
+chat.react.add	Add a reaction	反応を付ける	添加回应	반응 달기				
+chat.react.done	Done	済みました	已完成	완료했습니다				
+chat.react.mine	Added by {who}. Press to remove	{who} が付けました。押すと外します	{who} 添加了。点击即可取消	{who} 님이 달았습니다. 누르면 뺍니다				
+chat.react.ok	Understood	承知しました	知道了	알겠습니다				
+chat.react.on_it	On it	取り掛かります	马上处理	착수하겠습니다				
+chat.react.thanks	Thank you	ありがとうございます	谢谢	감사합니다				
+chat.react.wait	Please wait a moment	少し待ってください	请稍等	잠시만 기다려 주세요				
+chat.react.who	Added by {who}	{who} が付けました	{who} 添加了	{who} 님이 달았습니다				
+chat.react.will_check	Will check	確認します	我来确认	확인하겠습니다				
 chat.reply	Reply	返信	回复	답장		発言ごとの小さなボタンの名前（字は出さず、読み上げと hover で出る）。押すと、その発言への返信を書き始める。		
 chat.reply.cancel	Cancel reply	返信をやめる	取消回复	답장 취소		返信をやめて、ふつうの発言に戻すボタンの名前。		
 chat.reply.gone	Reply to an earlier message (no longer on this screen)	前の発言への返信（この画面には残っていません）	回复较早的消息（此画面中已不存在）	이전 메시지에 대한 답장(이 화면에는 남아 있지 않음)		返信の吹き出しの上に出す。元の発言が古くて、この画面にはもう無いとき。		

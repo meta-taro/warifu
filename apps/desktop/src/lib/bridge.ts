@@ -25,6 +25,8 @@ export const EVENT_INTRODUCED = 'warifu://introduced';
 export const EVENT_TEXT = 'warifu://text';
 /** **メンションした行を相手が受けた**（D130）。`[部屋, 行の印, 誰, 受け方]`。 */
 export const EVENT_ACK = 'warifu://ack';
+/** **発言への反応が変わった**（0.1.63）。`[部屋, 行の印, 誰, 誰の印, 種, 付けた, この機械の人か]`。 */
+export const EVENT_REACT = 'warifu://react';
 /**
  * **この PC のこの機械から出た発言**（`[公開鍵, 中身, 時刻]`）。
  *
@@ -335,6 +337,9 @@ export const sendText = (
 
 /** **呼ばれた行に［受けました］を返す**（D130・0.1.44）。 */
 export const chatAck = (room: string, line: string) => invoke<void>('chat_ack', { room, line });
+/** **発言に反応を付ける・外す**（0.1.63）。返りは、いま付いているか。 */
+export const chatReact = (room: string, line: string, kind: string, on: boolean) =>
+  invoke<boolean>('chat_react', { room, line, kind, on });
 
 /**
  * **ルームの相手へ画像を送る。**画面で縮めてから渡す（`chat/image.ts`）。

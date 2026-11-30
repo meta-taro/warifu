@@ -2122,7 +2122,44 @@ impl Warifu {
         self.通すか尋ねる("chat.read").await?;
         let この機械 = self.この機械().await?;
         let 届き方 = この機械.届き方(args.id).await?;
-        Ok(届き方を言う(args.id, &届き方))
+        // **付いている反応も並べる**（0.1.63）。読んだ印を付けてもらったかを、送った側が見られる
+        let 反応 = この機械.反応たち(args.id).await;
+        Ok(crate::chat::反応も添える(
+            届き方を言う(args.id, &届き方),
+            &反応,
+        ))
+    }
+
+    /// **発言に反応を付ける・外す**（0.1.63）。
+    #[tool(
+        description = "会話の発言に反応を付ける・外す（Slack のリアクションのようなもの）。\
+                       id は chat_read / chat_wait に出る番号。kind は決まった組から選ぶ：\
+                       thanks（ありがとうございます）・ok（承知しました）・will_check（確認します）・\
+                       on_it（取り掛かります）・done（済みました）・wait（少し待ってください）。言い方そのままでも通る。\
+                       remove を true にすると外す（外せるのは自分の反応だけ）。\
+                       受け取った頼みに『読んだ・やる』を返す軽い印として使う。返事が要るなら chat_send で書く。\
+                       付いた反応は chat_status で見る。人やほかの席が付けた反応は chat_read に『反応: …』の行で出る（起こさない）。\
+                       札は chat.send。"
+    )]
+    pub async fn chat_react(
+        &self,
+        Parameters(args): Parameters<crate::tools::ReactArgs>,
+    ) -> Result<String, ErrorData> {
+        self.通すか尋ねる("chat.send").await?;
+        let Some(種) = warifu_desk::反応の種を引く(&args.kind) else {
+            return Err(crate::ToolError::BadArgs(format!(
+                "知らない反応です: {}。選べるのは {} です",
+                args.kind,
+                warifu_desk::反応の組
+                    .iter()
+                    .map(|(id, 言い方)| format!("{id}（{言い方}）"))
+                    .collect::<Vec<_>>()
+                    .join("・")
+            ))
+            .into());
+        };
+        let この機械 = self.この機械().await?;
+        Ok(この機械.反応する(args.id, 種, args.remove).await?)
     }
 
     /// **届いた画像そのものを見る**（0.1.43）。

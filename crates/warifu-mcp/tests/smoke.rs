@@ -264,6 +264,17 @@ fn 机を立てる(mut 待ち: 受け口) -> tokio::task::JoinHandle<Vec<String>
                 ToDesk::居場所を聞く | ToDesk::居場所 { .. } | ToDesk::書き込み { .. } => {
                     None
                 }
+                // 反応（0.1.63）
+                ToDesk::反応 { id, 種, 外す } => Some(FromDesk::反応した {
+                    id,
+                    種,
+                    付いている: !外す,
+                    渡した: 1,
+                }),
+                ToDesk::反応を見る { id } => Some(FromDesk::反応たち {
+                    id,
+                    並び: vec!["承知しました 1〔試験の相手〕".to_owned()],
+                }),
                 // 覚えている画像を返す（0.1.43）
                 ToDesk::画像を見る { id } => Some(FromDesk::画像 {
                     id,
@@ -374,6 +385,18 @@ async fn 口を全部_1回ずつ呼ぶ() {
         format!(
             "{:?}",
             口.chat_status(Parameters(StatusArgs { id: 1 })).await
+        ),
+    ));
+    結果.push((
+        "chat_react",
+        format!(
+            "{:?}",
+            口.chat_react(Parameters(warifu_mcp::ReactArgs {
+                id: 1,
+                kind: "承知しました".to_owned(),
+                remove: false,
+            }))
+            .await
         ),
     ));
     結果.push((

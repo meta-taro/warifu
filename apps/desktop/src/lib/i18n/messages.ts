@@ -107,6 +107,15 @@ export type MessageKey =
   | 'chat.ack.by'
   | 'chat.ack.waiting'
   | 'chat.ack.how'
+  | 'chat.react.add'
+  | 'chat.react.who'
+  | 'chat.react.mine'
+  | 'chat.react.thanks'
+  | 'chat.react.ok'
+  | 'chat.react.will_check'
+  | 'chat.react.on_it'
+  | 'chat.react.done'
+  | 'chat.react.wait'
   | 'chat.mention.pick'
   | 'cli.old'
   | 'cli.ahead'
@@ -799,6 +808,15 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.ack.by': '{who} が受けた',
     'chat.ack.waiting': 'まだ受けていない（{n} 分）',
     'chat.ack.how': '押した・返事を書いた・エージェントが読んだ、のどれかで返ります。画面に出ただけでは返りません（既読ではありません）',
+    'chat.react.add': '反応を付ける',
+    'chat.react.who': '{who} が付けました',
+    'chat.react.mine': '{who} が付けました。押すと外します',
+    'chat.react.thanks': 'ありがとうございます',
+    'chat.react.ok': '承知しました',
+    'chat.react.will_check': '確認します',
+    'chat.react.on_it': '取り掛かります',
+    'chat.react.done': '済みました',
+    'chat.react.wait': '少し待ってください',
     'chat.mention.pick': '呼ぶ相手を選ぶ（↑↓ で選び、Enter で入れる）',
     'cli.old': 'この PC の warifu コマンドが古いままです（{ver}）。{path} を消してから、新しいものを置いてください（上書きすると、起動しなくなることがあります）。画面だけ上げても、コマンドは上がりません。',
     'cli.ahead': 'この PC の warifu コマンド（{ver}）のほうが新しいです。画面を上げてください。{path}',
@@ -1398,6 +1416,15 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.ack.by': '{who} got it',
     'chat.ack.waiting': 'Not acknowledged yet ({n} min)',
     'chat.ack.how': 'Comes back when they press it, reply, or their agent reads it. Showing on their screen alone does not count (this is not a read receipt)',
+    'chat.react.add': 'Add a reaction',
+    'chat.react.who': 'Added by {who}',
+    'chat.react.mine': 'Added by {who}. Press to remove',
+    'chat.react.thanks': 'Thank you',
+    'chat.react.ok': 'Understood',
+    'chat.react.will_check': 'Will check',
+    'chat.react.on_it': 'On it',
+    'chat.react.done': 'Done',
+    'chat.react.wait': 'Please wait a moment',
     'chat.mention.pick': 'Pick who to mention (↑↓ to move, Enter to insert)',
     'cli.old': 'The warifu command on this PC is still old ({ver}). Delete {path}, then put the new one in place (overwriting it can leave a command that will not start). Updating the app does not update the command.',
     'cli.ahead': 'The warifu command on this PC ({ver}) is newer than the app. Update the app. {path}',
@@ -1995,6 +2022,15 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.ack.by': '{who} 已收到',
     'chat.ack.waiting': '尚未确认（{n} 分钟）',
     'chat.ack.how': '对方点击、回复或其代理读取后才会返回。仅显示在屏幕上不算（这不是已读回执）',
+    'chat.react.add': '添加回应',
+    'chat.react.who': '{who} 添加了',
+    'chat.react.mine': '{who} 添加了。点击即可取消',
+    'chat.react.thanks': '谢谢',
+    'chat.react.ok': '知道了',
+    'chat.react.will_check': '我来确认',
+    'chat.react.on_it': '马上处理',
+    'chat.react.done': '已完成',
+    'chat.react.wait': '请稍等',
     'chat.mention.pick': '选择要提及的人（↑↓ 选择，Enter 插入）',
     'cli.old': '这台电脑上的 warifu 命令还是旧版（{ver}）。请先删除 {path}，再放入新的（直接覆盖可能导致无法启动）。只更新界面不会更新命令。',
     'cli.ahead': '这台电脑上的 warifu 命令（{ver}）比界面更新。请更新界面。{path}',
@@ -2595,6 +2631,15 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.ack.by': '{who} 님이 확인함',
     'chat.ack.waiting': '아직 확인 안 함（{n}분）',
     'chat.ack.how': '상대가 누르거나 답하거나 에이전트가 읽었을 때만 돌아옵니다. 화면에 뜬 것만으로는 돌아오지 않습니다（읽음 표시가 아닙니다）',
+    'chat.react.add': '반응 달기',
+    'chat.react.who': '{who} 님이 달았습니다',
+    'chat.react.mine': '{who} 님이 달았습니다. 누르면 뺍니다',
+    'chat.react.thanks': '감사합니다',
+    'chat.react.ok': '알겠습니다',
+    'chat.react.will_check': '확인하겠습니다',
+    'chat.react.on_it': '착수하겠습니다',
+    'chat.react.done': '완료했습니다',
+    'chat.react.wait': '잠시만 기다려 주세요',
     'chat.mention.pick': '부를 상대 고르기 (↑↓ 로 고르고 Enter 로 넣기)',
     'cli.old': '이 PC 의 warifu 명령이 아직 옛 버전입니다({ver}). {path} 를 지운 뒤 새것을 놓아 주세요(덮어쓰면 실행되지 않을 수 있습니다). 화면만 올려도 명령은 올라가지 않습니다.',
     'cli.ahead': '이 PC 의 warifu 명령({ver})이 화면보다 새롭습니다. 화면을 올려 주세요. {path}',

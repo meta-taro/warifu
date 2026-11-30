@@ -1258,6 +1258,57 @@ impl Chat {
         }
     }
 
+    /// **発言に反応を付ける・外す**（0.1.63）。返りは人とエージェントが読む 1 行。
+    ///
+    /// # Errors
+    /// 知らない種・残っていない発言・名乗っていないとき、この機械が返事をしないとき。
+    pub async fn 反応する(
+        &self,
+        id: u64,
+        種: &str,
+        外す: bool,
+    ) -> Result<String, crate::ToolError> {
+        let 返事 = self
+            .頼んで待つ(
+                ToDesk::反応 {
+                    id,
+                    種: 種.to_owned(),
+                    外す,
+                },
+                反応の返事,
+                返事を待つ秒,
+            )
+            .await?;
+        match 返事 {
+            FromDesk::反応した {
+                id,
+                種,
+                付いている,
+                渡した,
+            } => Ok(反応したの言い方(id, &種, 付いている, 渡した)),
+            FromDesk::Denied { why } if why.contains("行の形") => {
+                Err(crate::ToolError::Unavailable(
+                    "この PC の割符の画面が古く、反応を知りません（0.1.63 から）".to_owned(),
+                ))
+            }
+            FromDesk::Denied { why } => Err(crate::ToolError::Unavailable(why)),
+            他 => Err(crate::ToolError::Unavailable(format!(
+                "この機械が想定しない返事をしました: {他:?}"
+            ))),
+        }
+    }
+
+    /// **その発言に付いている反応**（0.1.63）。古い机なら空で返す（届き方の答えを止めない）。
+    pub async fn 反応たち(&self, id: u64) -> Vec<String> {
+        match self
+            .頼んで待つ(ToDesk::反応を見る { id }, 反応の返事, 返事を待つ秒)
+            .await
+        {
+            Ok(FromDesk::反応たち { 並び, .. }) => 並び,
+            _ => Vec::new(),
+        }
+    }
+
     /// **自分のエージェントのプロフィールを書く。**書けたら、誰として書いたかを返す。
     ///
     /// **どのエージェントかは口で決まる。**引数に「誰の」は無い ——
@@ -1636,6 +1687,47 @@ pub fn 届き方を言う(id: u64, 届き方: &届き方) -> String {
     )
 }
 
+fn 反応の返事(中身: &FromDesk) -> bool {
+    matches!(
+        中身,
+        FromDesk::反応した { .. } | FromDesk::反応たち { .. } | FromDesk::Denied { .. }
+    )
+}
+
+/// `chat_react` の返り（0.1.63）。
+#[must_use]
+pub fn 反応したの言い方(
+    id: u64, 種: &str, 付いている: bool, 渡した: usize
+) -> String {
+    let 言い方 = warifu_desk::反応の言い方(種).unwrap_or(種);
+    let した = if 付いている {
+        "付けました"
+    } else {
+        "外しました"
+    };
+    let 先 = if 渡した == 0 {
+        "（この部屋に相手は居ません。この PC の画面にだけ出ます）".to_owned()
+    } else {
+        format!("（ルームの相手 {渡した} 人へ渡しました）")
+    };
+    format!("#{id} に「{言い方}」を{した}{先}")
+}
+
+/// **届き方の 1 行に、付いている反応を添える**（0.1.63）。付いていなければそのまま。
+#[must_use]
+pub fn 反応も添える(届き方: String, 反応: &[String]) -> String {
+    if 反応.is_empty() {
+        return 届き方;
+    }
+    format!("{届き方}\n反応: {}", 反応.join("／"))
+}
+
+/// **反応の知らせの行か**（0.1.63）。机が「割符」から流す「反応: …」の行。**起こさない。**
+#[must_use]
+pub fn 反応の知らせか(中身: &FromDesk) -> bool {
+    matches!(中身, FromDesk::Heard { from, body, .. } if from == "割符" && body.starts_with("反応: "))
+}
+
 fn 届き方の返事(中身: &FromDesk) -> bool {
     matches!(中身, FromDesk::Status { .. } | FromDesk::Denied { .. })
 }
@@ -1916,6 +2008,9 @@ fn 仕分ける(
             | FromDesk::入れ替え { .. }
             // **画像そのものも返事である**（0.1.43）。煙の試験が「返事をしません」で見つけた（同じ穴）
             | FromDesk::画像 { .. }
+            // **反応の返りも返事である**（0.1.63）。足し忘れると時間切れになる（同じ穴）
+            | FromDesk::反応した { .. }
+            | FromDesk::反応たち { .. }
     );
     // **種類の合わない返事は、その呼びのものではない**（時間切れの呼びの遅れた返事）。
     // 待っている人が居ないときと同じに扱う
@@ -2315,7 +2410,9 @@ pub fn 宛ても見て並べる(発言: &[FromDesk], 名前たち: &[String]) ->
             | FromDesk::画像 { .. }
             // **顔の欠片の途中の返りも会話の行ではない**（0.1.53）
             | FromDesk::顔の途中 { .. }
-            | FromDesk::画像の途中 { .. } => String::new(),
+            | FromDesk::画像の途中 { .. }
+            | FromDesk::反応した { .. }
+            | FromDesk::反応たち { .. } => String::new(),
             FromDesk::Nobody => "\t\t（まだ誰も居ません）".to_owned(),
             FromDesk::Denied { why } => format!("\t\t（断られました: {why}）"),
             FromDesk::Wrote { who } => format!("\t\t（{who} として書きました）"),
@@ -2431,6 +2528,55 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn 反応の返りと届き方への添え() {
+        assert_eq!(
+            反応したの言い方(4984, "ok", true, 3),
+            "#4984 に「承知しました」を付けました（ルームの相手 3 人へ渡しました）"
+        );
+        assert!(
+            反応したの言い方(1, "done", false, 0).contains("外しました（この部屋に相手は居ません")
+        );
+        assert_eq!(
+            反応も添える("#1 届いた 画面".to_owned(), &[]),
+            "#1 届いた 画面"
+        );
+        assert_eq!(
+            反応も添える(
+                "#1 届いた 画面".to_owned(),
+                &[
+                    "承知しました 2〔A・B〕".to_owned(),
+                    "確認します 1〔C〕".to_owned()
+                ]
+            ),
+            "#1 届いた 画面\n反応: 承知しました 2〔A・B〕／確認します 1〔C〕"
+        );
+    }
+
+    #[test]
+    fn 反応の行は_知らせに数えず起こさない() {
+        let 反応 = FromDesk::Heard {
+            id: 9,
+            from: "割符".to_owned(),
+            body: "反応: 山田さん が #4984 に「承知しました」を付けました".to_owned(),
+            at: "11:28".to_owned(),
+            room: None,
+            任された: false,
+        };
+        assert!(反応の知らせか(&反応));
+        assert!(!crate::push::知らせるか(&反応));
+        // 割符を名乗らない人の「反応: 」は、ふつうの発言として知らせる
+        let 人 = FromDesk::Heard {
+            id: 10,
+            from: "山田さん".to_owned(),
+            body: "反応: いいですね".to_owned(),
+            at: "11:28".to_owned(),
+            room: None,
+            任された: false,
+        };
+        assert!(crate::push::知らせるか(&人));
+    }
 
     #[test]
     fn 届き方は_まだ届いていない相手を_居るときだけ言う() {

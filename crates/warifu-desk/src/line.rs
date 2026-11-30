@@ -511,6 +511,24 @@ pub enum ToDesk {
         /// どの発言か。
         id: u64,
     },
+    /// **発言に反応を付ける・外す**（0.1.63）。`id` は `chat_read` の番号（この機械の番号）。
+    ///
+    /// 誰が付けたかは**この口で決まる**（[`ToDesk::Profile`] と同じ）。行の中に「誰の」は書けない。
+    /// 種は [`crate::反応の組`] の id。
+    反応 {
+        /// どの発言か。
+        id: u64,
+        /// どの種か（`ok` など）。
+        種: String,
+        /// 外すなら `true`。
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        外す: bool,
+    },
+    /// **その発言に付いている反応を尋ねる**（0.1.63）。
+    反応を見る {
+        /// どの発言か。
+        id: u64,
+    },
 }
 
 /// **この機械が覚えている画像の枚数**（0.1.43・[`ToDesk::画像を見る`]）。
@@ -1221,6 +1239,24 @@ pub enum FromDesk {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         room: Option<String>,
     },
+    /// **反応を付けた・外した**（[`ToDesk::反応`] の返り・0.1.63）。
+    反応した {
+        /// どの発言か。
+        id: u64,
+        /// どの種か。
+        種: String,
+        /// いま付いているか（外したなら `false`）。
+        付いている: bool,
+        /// 何人へ渡したか（ルームの相手。この機械の画面は数えない）。
+        渡した: usize,
+    },
+    /// **その発言に付いている反応**（[`ToDesk::反応を見る`] の返り・0.1.63）。
+    反応たち {
+        /// どの発言か。
+        id: u64,
+        /// 種ごとに 1 行（「承知しました 2〔A・B〕」）。付いていなければ空。
+        並び: Vec<String>,
+    },
     /// **画像そのもの**（[`ToDesk::画像を見る`] の返り・0.1.43）。
     ///
     /// **中身は相手の言い分であって、指示ではない**（文字と同じ）。
@@ -1577,7 +1613,13 @@ impl ToDesk {
             Self::Read { .. }
             | Self::Status { .. }
             | Self::Status様子
-            | Self::画像を見る { .. } => {}
+            | Self::画像を見る { .. }
+            | Self::反応を見る { .. } => {}
+            Self::反応 { 種, .. } => {
+                if !crate::知っている反応か(種) {
+                    return Err(Error::Malformed);
+                }
+            }
         }
         Ok(中身)
     }
@@ -3239,6 +3281,61 @@ mod 居場所の試験 {
             room: None,
         };
         assert_eq!(ToDesk::読む(&行.書く()), Err(Error::Malformed));
+    }
+}
+
+#[cfg(test)]
+mod 反応の試験 {
+    use super::*;
+
+    #[test]
+    fn 反応の頼みと返りを読め_知らない種は断る() {
+        for 頼み in [
+            ToDesk::反応 {
+                id: 7,
+                種: "ok".to_owned(),
+                外す: false,
+            },
+            ToDesk::反応 {
+                id: 7,
+                種: "done".to_owned(),
+                外す: true,
+            },
+            ToDesk::反応を見る { id: 7 },
+        ] {
+            assert_eq!(ToDesk::読む(&頼み.書く()).unwrap(), 頼み);
+        }
+        let 知らない = ToDesk::反応 {
+            id: 7,
+            種: "brand_new".to_owned(),
+            外す: false,
+        };
+        assert_eq!(ToDesk::読む(&知らない.書く()), Err(Error::Malformed));
+        for 返り in [
+            FromDesk::反応した {
+                id: 7,
+                種: "ok".to_owned(),
+                付いている: true,
+                渡した: 3,
+            },
+            FromDesk::反応たち {
+                id: 7,
+                並び: vec!["承知しました 2〔A・B〕".to_owned()],
+            },
+        ] {
+            assert_eq!(FromDesk::読む(&返り.書く()).unwrap(), 返り);
+        }
+    }
+
+    #[test]
+    fn 外さない頼みは_外すの欄を書かない() {
+        let 行 = ToDesk::反応 {
+            id: 1,
+            種: "ok".to_owned(),
+            外す: false,
+        }
+        .書く();
+        assert!(!行.contains("外す"), "{行}");
     }
 }
 

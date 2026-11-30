@@ -122,3 +122,4 @@ S09-11	1 行 1 KB・荷 900 バイト・1 秒 20 行まで。超えたら理由�
 S09-12	聞くと言っていない線には書き込みを流さない	L0	apps/desktop/src-tauri/src/ink.rs 書き込みも_聞くと言った線にだけ渡す	済
 S09-14	この機械の線へは線ごとの待ち行列で順に渡し、溢れたら落とした数を denied で言う	L0	apps/desktop/src-tauri/src/ink.rs この機械の線へは_まとめず順に_聞く線にだけ_出所には返さない・溢れたら落とした数を_次に言って黙らせない	済
 S09-13	古い版は書き込みの知らせを読み飛ばす	L0	crates/warifu-meeting/src/notice.rs 知らない meeting.* は NotMeeting（既存）	一部（古い版との実機は未）
+S02-31	発言に反応を付け外しでき、外せるのは自分の反応だけ。同じか古い知らせは捨て、知らない種は出さず、反応の行では席を起こさない	L0・L4	crates/warifu-meeting/tests/react.rs（5 本）／crates/warifu-desk/src/react.rs・line.rs 反応の試験／apps/desktop/src-tauri/src/react.rs tests（5 本：二本目の道と_古い知らせは捨てる ほか）／crates/warifu-mcp/src/chat.rs 反応の行は_知らせに数えず起こさない・反応の返りと届き方への添え／crates/warifu-mcp/tests/smoke.rs（chat_react）／apps/desktop/src/lib/chat/react.test.ts（6 本）／apps/desktop/src/lib/chat/ChatPanel.svelte.test.ts 付いている反応を吹き出しの下に数で出し…	一部（2 台の網での付け外しは未）

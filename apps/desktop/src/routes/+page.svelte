@@ -85,6 +85,7 @@
   } from '$lib/chat/rooms';
   import { どう送るか, 留守中の行 } from '$lib/chat/postbox';
   import { 受けたことにする, 受けたを足す, 返事で受けたことにする } from '$lib/chat/ack';
+  import { 反応を当てる } from '$lib/chat/react';
   import { 宛先の見出し } from '$lib/chat/destination';
   import { 残す形, 戻す, 送った時刻の欄 } from '$lib/chat/history';
   import { 映像を始めてよいか } from '$lib/meeting/stage-one';
@@ -165,6 +166,8 @@
     EVENT_TEXT,
     EVENT_ACK,
     chatAck,
+    EVENT_REACT,
+    chatReact,
     EVENT_DESK,
     EVENT_IMAGE,
     EVENT_DESK_SEATS,
@@ -2224,6 +2227,19 @@
         }),
       );
       unsubs.push(
+        // **発言への反応が変わった**（0.1.63）。その部屋の、印の合う行に当てる（自分の付けた分も本体から来る）
+        await onEvent<[string, string, string, string, string, boolean, boolean]>(
+          EVENT_REACT,
+          ([ルーム, 印, 誰, 誰の印, 種, 付ける, 自分]) => {
+            const 知 = { 種, 誰: 受けた人の名(誰, 画面での名), 鍵: 誰の印, 付ける, 自分 };
+            log(`反応: ${知.誰}（${種}・${付ける ? '付けた' : '外した'}）`);
+            let 次 = 反応を当てる(ルームの会話たち, ルーム, 印, 知);
+            次 = 反応を当てる(次, この機械のルーム(), 印, 知);
+            ルームの会話たち = 次;
+          },
+        ),
+      );
+      unsubs.push(
         // **相手から画像が届いた。**文字と同じ所へ積む（閉じれば消える）
         await onEvent<[string, string, number[], string?, (string | null)?]>(EVENT_IMAGE, ([key, 型, 中身, ルーム, 印]) => {
           log(`受信: 画像（${中身.length} バイト）from ${短く(key)}`);
@@ -2916,6 +2932,15 @@
         at: いま時刻(),
         届き: { 札: 札.札, 訳: 札.訳 },
       });
+    } catch (e) {
+      notice = 読める(e);
+    }
+  }
+
+  /** **発言に反応を付ける・外す**（0.1.63）。画面へは本体から変わり目が届く。付けられなかったら、そう言う */
+  async function 反応を送る(部屋: string, 印: string, 種: string, 付ける: boolean) {
+    try {
+      await chatReact(部屋, 印, 種, 付ける);
     } catch (e) {
       notice = 読める(e);
     }
@@ -4171,6 +4196,7 @@
       自分の呼ばれる名={自分の呼ばれる名}
       部屋={見ている}
       受ける={見ている ? (印, 時) => void 受けたと返す(見ている, 印, 時) : undefined}
+      反応する={見ている ? (印, 種, 付ける) => void 反応を送る(見ている, 印, 種, 付ける) : undefined}
       見出しの右={見ている ? 映像の押し所 : undefined}
       {locale}
       {会話}
@@ -4732,6 +4758,7 @@
         <ChatPanel {画面での名簿}
           部屋={見ている}
           受ける={見ている ? (印, 時) => void 受けたと返す(見ている, 印, 時) : undefined}
+      反応する={見ている ? (印, 種, 付ける) => void 反応を送る(見ている, 印, 種, 付ける) : undefined}
       自分の呼ばれる名={自分の呼ばれる名}
           {locale}
           {会話}

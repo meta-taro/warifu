@@ -75,7 +75,7 @@ pub use server::{
 pub use tools::{
     AskArgs, AvatarArgs, CallArgs, ChangesArgs, ContactAddArgs, ContactNameArgs, ImageArgs,
     ImageSendArgs, InviteArgs, JoinArgs, KeyGiveArgs, MailAccountAddArgs, MailAccountRemoveArgs,
-    MailSendArgs, OpenArgs, ProfileArgs, RoomCreateArgs, RoomKickArgs, RoomLeaveArgs,
+    MailSendArgs, OpenArgs, ProfileArgs, ReactArgs, RoomCreateArgs, RoomKickArgs, RoomLeaveArgs,
     RoomRenameArgs, SayArgs, ScreenArgs, SentOpenArgs, SlotsArgs, StatusArgs, TakePassArgs,
     ToolError, VoiceArgs, WaitArgs, WaitPassArgs, 会話の画像を読む, 顔の画像を読む,
 };

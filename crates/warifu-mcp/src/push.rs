@@ -150,6 +150,10 @@ impl 起こし方 {
 /// 知らせる出来事か。**発言と入退室だけ**（返事・名乗り・断りは知らせない）。
 #[must_use]
 pub fn 知らせるか(中身: &FromDesk) -> bool {
+    // **反応の行（「反応: …」）では起こさない**（0.1.63）。chat_read には出る
+    if crate::chat::反応の知らせか(中身) {
+        return false;
+    }
     matches!(
         中身,
         FromDesk::Heard { .. } | FromDesk::Joined { .. } | FromDesk::Left { .. }

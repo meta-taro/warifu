@@ -124,6 +124,7 @@ mod ink;
 mod image_keep;
 mod presence;
 mod profile;
+mod react;
 mod mouth_keep;
 mod recent_keep;
 mod redial;
@@ -3408,6 +3409,20 @@ fn 汲む(
                         ack::届いた(&app, peer, &notice, 主催).await;
                         continue;
                     }
+                    // **発言への反応**（0.1.63）。**名簿は動かさない。**差出人の確かめは文字と同じ。主催なら面々へ配る
+                    if let Notice::反応 { meeting, from, .. } = &notice {
+                        let 部屋の主催 = 主催たち.lock().await.get(meeting).copied();
+                        if !roster_sync::配られた発言を通すか(from, &peer, &me, 部屋の主催.as_ref()) {
+                            記録!("受信: 反応の差出人が経路の相手と違う。捨てた");
+                            continue;
+                        }
+                        if !conferences.lock().await.contains_key(meeting) {
+                            continue;
+                        }
+                        let 主催 = roster_sync::主催か(部屋の主催.as_ref(), &me);
+                        react::届いた(&app, peer, &notice, 主催).await;
+                        continue;
+                    }
                     // **返信の印**（11-11）。**名簿は動かさない。**差出人の確かめは文字と同じ。主催なら面々へ配る
                     if let Notice::返信 { meeting, from, .. } = &notice {
                         let 部屋の主催 = 主催たち.lock().await.get(meeting).copied();
@@ -4787,6 +4802,42 @@ async fn chat_ack(bridge: State<'_, Bridge>, room: String, line: String) -> Answ
     Ok(())
 }
 
+/// **人が発言に反応を付けた・外した**（0.1.63）。`on` が無ければ、いま付いていれば外し、無ければ付ける。
+#[tauri::command]
+async fn chat_react(
+    app: AppHandle,
+    bridge: State<'_, Bridge>,
+    room: String,
+    line: String,
+    kind: String,
+    on: Option<bool>,
+) -> Answer<bool> {
+    let 部屋 = bridge
+        .conferences
+        .lock()
+        .await
+        .keys()
+        .find(|m| m.to_string() == room)
+        .copied()
+        .ok_or_else(|| Failure {
+            message: "そのルームに居ません".into(),
+            code: Some("react.room".into()),
+        })?;
+    let 印 = ack::字を印に(&line).ok_or_else(|| Failure {
+        message: "どの行か読めません".into(),
+        code: Some("react.line".into()),
+    })?;
+    if !warifu_desk::知っている反応か(&kind) {
+        return Err(Failure {
+            message: format!("知らない反応です: {kind}"),
+            code: Some("react.kind".into()),
+        });
+    }
+    let 付ける = on.unwrap_or_else(|| !react::人が付けているか(&app, 部屋, &印, &kind));
+    react::送る(&app, 部屋, 印, None, &kind, 付ける).await;
+    Ok(付ける)
+}
+
 /// **ルームの相手へ、画像を送る**（チャット）。
 ///
 /// 画面で縮めてから渡してくる（長い辺 1600px・JPEG）。**ここは数えて運ぶだけ。**
@@ -5213,6 +5264,7 @@ fn 知らせの名(n: &Notice) -> &'static str {
         Notice::Presence { .. } => "居場所",
         Notice::書き込み { .. } => "書き込み",
         Notice::受けた { .. } => "受けた",
+        Notice::反応 { .. } => "反応",
         _ => "知らない知らせ",
     }
 }
@@ -5475,6 +5527,7 @@ pub fn run() {
             leave,
             send_text,
             chat_ack,
+            chat_react,
             send_image,
             save_image::save_image,
             open_link::open_link,
@@ -5762,6 +5815,15 @@ mod 知らせの名の試験 {
                 話し手: None,
                 行: [0; 32],
                 方: warifu_meeting::受け方::押した,
+            },
+            Notice::反応 {
+                meeting: 部屋,
+                from: 鍵(),
+                話し手: None,
+                行: [0; 32],
+                種: "ok".to_owned(),
+                付ける: true,
+                ミリ秒: 0,
             },
         ]
     }

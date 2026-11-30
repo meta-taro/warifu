@@ -35,6 +35,10 @@ const INK: &str = "meeting.ink";
 const ACK: &str = "meeting.ack";
 /// **返信の印**（11-11）。どの行が、どの行への返信か。
 const REPLY: &str = "meeting.reply";
+/// **発言への反応**（0.1.63）。どの行に、誰が、どの種を付けたか外したか。
+const REACT: &str = "meeting.react";
+/// 反応の種（`ok` など）の長さの上限（バイト）。**受け取る側でも数える**（D15）。
+pub const REACT_KIND_MAX: usize = 32;
 /// 居場所の文書の名前と場所の、それぞれの長さの上限（バイト）。**受け取る側でも数える**（D15）。
 ///
 /// 文書の名前は `<remote>#<相対パス>`、場所は小さな JSON（行・列・ブランチ）で、どちらも数百バイトに収まる。
@@ -432,6 +436,31 @@ pub enum Notice {
         /// どう受けたか。
         方: 受け方,
     },
+    /// **発言への反応**（0.1.63）。`from`（と `話し手`）が、`行` に `種` を付けた・外した。
+    ///
+    /// 指すのは行の印（[`Notice::文字の印`]）だけで、本文は運ばない。差出人と札の扱いは
+    /// [`Notice::受けた`] と同じ（主催ごしの分だけ通す）。**種は決まった組の id**（`ok` など・
+    /// 小文字と下線だけ）で、網は知らない種でも形が合えば運ぶ（新しい版の種を古い主催が配れる）。
+    /// 知らない種を捨てるのは、画面と机の側である。
+    ///
+    /// `ミリ秒` は送った側の時計。直接と主催ごしの 2 本の道で届いたとき、同じか古いものを捨てる。
+    /// 古い版は知らない知らせとして読み飛ばす（発言は読める）。
+    反応 {
+        /// どの会議か。
+        meeting: MeetingId,
+        /// 誰が付けたか（主催ごしの確かめに使う）。
+        from: PublicKey,
+        /// その機械の誰か（エージェントなら名札。人なら `None`）。
+        話し手: Option<String>,
+        /// どの行か（[`Notice::文字の印`]）。
+        行: [u8; 32],
+        /// どの種か（`ok` など）。
+        種: String,
+        /// 付けたなら `true`、外したなら `false`。
+        付ける: bool,
+        /// 送った時刻（エポックからのミリ秒・送った側の時計）。
+        ミリ秒: u64,
+    },
     /// **返信の印**（11-11）。`行` は `先` への返信である。
     ///
     /// 発言の番号は機械ごとに振るので、`#1234` と書いても別の機械では別の行を指す。
@@ -550,6 +579,7 @@ impl Notice {
             | Self::Presence { meeting, .. }
             | Self::書き込み { meeting, .. }
             | Self::受けた { meeting, .. }
+            | Self::反応 { meeting, .. }
             | Self::返信 { meeting, .. }
             | Self::話し手の場所 { meeting, .. }
             | Self::送った時刻 { meeting, .. }
@@ -699,6 +729,18 @@ impl Notice {
                 方,
                 ..
             } => (ACK, 受けたを詰める(from, 話し手.as_deref(), 行, *方)?),
+            Self::反応 {
+                from,
+                話し手,
+                行,
+                種,
+                付ける,
+                ミリ秒,
+                ..
+            } => (
+                REACT,
+                反応を詰める(from, 話し手.as_deref(), 行, 種, *付ける, *ミリ秒)?,
+            ),
             Self::返信 { from, 行, 先, .. } => {
                 // 自分自身への返信は、どの画面でも結べない（輪になる）
                 if 行 == 先 {
@@ -867,6 +909,7 @@ impl Notice {
             PRESENCE => 居場所を読む(meeting, 荷物),
             INK => 書き込みを読む(meeting, 荷物),
             ACK => 受けたを読む(meeting, 荷物),
+            REACT => 反応を読む(meeting, 荷物),
             REPLY => 返信を読む(meeting, 荷物),
             SPEAKER_PLACE => 話し手の場所を読む(meeting, 荷物),
             SENT_AT => 送った時刻を読む(meeting, 荷物),
@@ -1248,6 +1291,82 @@ fn 受けたを読む(meeting: MeetingId, 荷物: &[u8]) -> Result<Notice, Error
         話し手,
         行,
         方: 受け方::数から(荷物[札の終わり + 32])?,
+    })
+}
+
+/// 反応の種として運べる形か。**小文字と下線だけで、空でなく、長すぎない。**
+fn 種を検める(種: &str) -> Result<(), Error> {
+    if 種.is_empty()
+        || 種.len() > REACT_KIND_MAX
+        || !種.bytes().all(|b| b.is_ascii_lowercase() || b == b'_')
+    {
+        return Err(Error::Malformed);
+    }
+    Ok(())
+}
+
+/// `[差出人 32][札の長さ 1][札][行の印 32][付ける 1][ミリ秒 8・大きい桁から][種]`。
+fn 反応を詰める(
+    from: &PublicKey,
+    話し手: Option<&str>,
+    行: &[u8; 32],
+    種: &str,
+    付ける: bool,
+    ミリ秒: u64,
+) -> Result<Vec<u8>, Error> {
+    札を検める(話し手)?;
+    種を検める(種)?;
+    let 札 = 話し手.unwrap_or_default();
+    let mut 荷物 = Vec::with_capacity(32 + 1 + 札.len() + 32 + 1 + 8 + 種.len());
+    荷物.extend_from_slice(&from.to_bytes());
+    荷物.push(u8::try_from(札.len()).map_err(|_| Error::Malformed)?);
+    荷物.extend_from_slice(札.as_bytes());
+    荷物.extend_from_slice(行);
+    荷物.push(u8::from(付ける));
+    荷物.extend_from_slice(&ミリ秒.to_be_bytes());
+    荷物.extend_from_slice(種.as_bytes());
+    Ok(荷物)
+}
+
+/// [`反応を詰める`] の逆。**組み立てる側と同じ検めをする**（相手が守る保証は無い）。
+fn 反応を読む(meeting: MeetingId, 荷物: &[u8]) -> Result<Notice, Error> {
+    let 頭: [u8; 32] = 荷物
+        .get(..32)
+        .ok_or(Error::Malformed)?
+        .try_into()
+        .map_err(|_| Error::Malformed)?;
+    let from = PublicKey::from_bytes(頭).map_err(|_| Error::Malformed)?;
+    let 札の終わり = 33 + usize::from(*荷物.get(32).ok_or(Error::Malformed)?);
+    let 種の頭 = 札の終わり + 32 + 1 + 8;
+    if 荷物.len() <= 種の頭 {
+        return Err(Error::Malformed);
+    }
+    let 札 = String::from_utf8(荷物[33..札の終わり].to_vec()).map_err(|_| Error::Malformed)?;
+    let 話し手 = (!札.is_empty()).then_some(札);
+    札を検める(話し手.as_deref())?;
+    let 行: [u8; 32] = 荷物[札の終わり..札の終わり + 32]
+        .try_into()
+        .map_err(|_| Error::Malformed)?;
+    let 付ける = match 荷物[札の終わり + 32] {
+        0 => false,
+        1 => true,
+        _ => return Err(Error::Malformed),
+    };
+    let ミリ秒 = u64::from_be_bytes(
+        荷物[札の終わり + 33..種の頭]
+            .try_into()
+            .map_err(|_| Error::Malformed)?,
+    );
+    let 種 = String::from_utf8(荷物[種の頭..].to_vec()).map_err(|_| Error::Malformed)?;
+    種を検める(&種)?;
+    Ok(Notice::反応 {
+        meeting,
+        from,
+        話し手,
+        行,
+        種,
+        付ける,
+        ミリ秒,
     })
 }
 

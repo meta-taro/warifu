@@ -30,6 +30,7 @@
   import { 秘密らしいもの, 秘密を言う, type 秘密の種類 } from './secret';
   import { 写しか, 写しの名, 呼べる名に広げる, 候補を入れる, 候補を出す, 宛ての名, 宛てられたか, 頭の呼びを外す, 全員の呼び, type 打ちかけ } from './mention';
   import { 受けを見る, 受ける押し所を出すか } from './ack';
+  import { 反応の組, 反応をまとめる } from './react';
   import { 画像をまとめる } from './pic-run';
   import { 一度に描く行, 描く頭, 行が増えたときの描く数, 前を読んだ描く数, 含める描く数 } from './draw-window';
 
@@ -140,6 +141,11 @@
     自分の呼ばれる名?: readonly string[];
     /** **呼ばれた行に［受けました］を返す**（D130）。無ければ押し所を出さない。 */
     受ける?: (印: string, 時?: number) => void;
+    /**
+     * **発言に反応を付ける・外す**（0.1.63・`chat/react.ts`）。無ければ押し所を出さない
+     * （付いている反応の札は出す）。
+     */
+    反応する?: (印: string, 種: string, 付ける: boolean) => void;
     /** 会話の上に届く先を出すか。連絡帳はまんなかの欄に出すので出さない（0.1.36）。 */
     届く先を出す?: boolean;
   }
@@ -169,6 +175,7 @@
     届く先を出す = true,
     見出しの右,
     受ける,
+    反応する,
   }: Props = $props();
 
   const t = (key: MessageKey) => MESSAGES[locale][key];
@@ -184,6 +191,11 @@
   let 下書き = $state('');
   /** いま「コピーしました」を出している行（無ければ null）。 */
   let 写した行 = $state<number | null>(null);
+  /** **反応を選んでいる行**（0.1.63）。押し所を押すと、その行の下に組が並ぶ。 */
+  let 反応を選ぶ行 = $state<number | null>(null);
+  /** 反応の札の説明（付けた人と、自分の札なら外し方）。 */
+  const 反応の説明 = (誰たち: readonly string[], 自分が付けた: boolean) =>
+    format(t(自分が付けた ? 'chat.react.mine' : 'chat.react.who'), { who: 誰たち.map(見せる名).join('・') });
   /** 発言の本文だけを写す。**写せなければ印を出さない**（黙って「写した」と言わない）。 */
   async function 本文を写す(i: number, 本文: string) {
     try {
@@ -590,6 +602,7 @@
       {@const 写した = line.system ? [] : 写しの名(line.body, 見分ける名)}
       {@const 受け = 受けを見る(line, 呼んだ, 今)}
       {@const 押せる = 受ける !== undefined && 受ける押し所を出すか(line, 宛て)}
+      {@const 反応の札たち = 反応をまとめる(line)}
       {@const 長い = !line.system && 畳むか(line.body)}
       {@const 機械 = 機械の頭(line)}
       {@const 色合い = 機械 === null ? null : (機械の色.get(機械) ?? null)}
@@ -617,7 +630,7 @@
           data-mark={line.印}
         >
           <div class="head">
-            {#if 差出人の顔(line)}<Avatar 種={差出人の顔(line) ?? ''} 大きさ={14} 画像={行の顔の画(差出人の顔(line) ?? '', 顔の画, 話し手の場所.帳)} 名="" />{/if}
+            {#if 差出人の顔(line)}<Avatar 種={差出人の顔(line) ?? ''} 大きさ={28} 画像={行の顔の画(差出人の顔(line) ?? '', 顔の画, 話し手の場所.帳)} 名="" />{/if}
             <!-- 自分の行は右に寄っているので、名前を繰り返さない -->
             {#if !line.mine}<b>{見せる名(行の差出人名(line, 画面での名簿, t('contacts.noname')))}</b>{/if}
             <!-- **人か、エージェントか**を字で言う（色だけに頼らない） -->
@@ -652,6 +665,13 @@
                 title={t('chat.reply')}
                 aria-label={t('chat.reply')}
                 onclick={() => 返信を始める(line)}><Icon name="reply" size={12} /></button
+              >{/if}{#if line.印 && 反応する && !line.system}<button
+                type="button"
+                class="copy"
+                title={t('chat.react.add')}
+                aria-label={t('chat.react.add')}
+                aria-expanded={反応を選ぶ行 === i}
+                onclick={() => (反応を選ぶ行 = 反応を選ぶ行 === i ? null : i)}><Icon name="check" size={12} /></button
               >{/if}{#if 写した行 === i}<span class="copied" role="status">{t('chat.copied')}</span>{/if}
           </div>
           <!-- **吹き出しと「もっと見る」を 1 つの塊に**（0.1.48）。押し所は吹き出しの右下に付ける
@@ -725,6 +745,37 @@
             </div>
           {/if}
           </div>
+          {#if 反応の札たち.length > 0}
+            <!-- **付いている反応**（0.1.63）。数と、指を乗せると付けた人。自分の札は押すと外す -->
+            <div class="reacts">
+              {#each 反応の札たち as 札 (札.種)}
+                <button
+                  type="button"
+                  class="react"
+                  class:mine={札.自分が付けた}
+                  aria-pressed={札.自分が付けた}
+                  title={反応の説明(札.誰たち, 札.自分が付けた)}
+                  disabled={!反応する || !line.印}
+                  onclick={() => line.印 && 反応する?.(line.印, 札.種, !札.自分が付けた)}
+                  >{t(`chat.react.${札.種}` as MessageKey)} <b>{札.数}</b></button
+                >
+              {/each}
+            </div>
+          {/if}
+          {#if 反応を選ぶ行 === i && line.印 && 反応する}
+            <div class="react-pick" role="group" aria-label={t('chat.react.add')}>
+              {#each 反応の組 as 種 (種)}
+                <button
+                  type="button"
+                  class="react"
+                  onclick={() => {
+                    if (line.印) 反応する?.(line.印, 種, !反応の札たち.some((札) => 札.種 === 種 && 札.自分が付けた));
+                    反応を選ぶ行 = null;
+                  }}>{t(`chat.react.${種}` as MessageKey)}</button
+                >
+              {/each}
+            </div>
+          {/if}
           {#if 宛て || 写し || line.届き || 受け}
             <div class="foot">
               {#if 宛て}<span class="mark to-me-mark">{t('chat.mention.me')}</span>{/if}
@@ -1358,6 +1409,39 @@
   .foot {
     display: flex;
     gap: 4px;
+  }
+  /* **発言への反応**（0.1.63）。吹き出しの下に小さく並べる。自分が付けた札は字と枠の色で分ける */
+  .reacts,
+  .react-pick {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 2px;
+  }
+  .react {
+    padding: 0 8px;
+    font: inherit;
+    font-size: var(--text-2xs-size);
+    color: var(--text-secondary);
+    background: var(--bg-sunken);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-full);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .react b {
+    font-weight: 600;
+  }
+  .react:hover:not(:disabled) {
+    background: var(--bg-hover);
+  }
+  .react:disabled {
+    cursor: default;
+  }
+  .react.mine {
+    color: var(--accent);
+    background: var(--accent-subtle);
+    border-color: var(--accent-border);
   }
   .foot .mark {
     margin-left: 0;

@@ -396,3 +396,46 @@ describe('ChatPanel の画像（0.1.62）', () => {
     expect(送る).not.toHaveBeenCalled();
   });
 });
+
+describe('ChatPanel の反応と顔（0.1.63）', () => {
+  it('付いている反応を吹き出しの下に数で出し、自分の札は押すと外す。押し所から組を選んで付ける', async () => {
+    // 0.1.63、受け取った席が「読んだ・やる」を軽く返す道が無く、送った側は 1 時間止まった
+    const 反応する = vi.fn();
+    const 行: 会話行 = {
+      who: '山田さん',
+      body: '写真を 16 枚送ります',
+      mine: false,
+      印: 'a'.repeat(64),
+      反応: [
+        { 種: 'ok', 誰: '佐藤さん', 鍵: 'S:', 自分: false },
+        { 種: 'ok', 誰: 'わたし', 鍵: 'M:', 自分: true },
+        { 種: 'brand_new', 誰: '未来の版', 鍵: 'F:', 自分: false },
+      ],
+    };
+    const { container } = render(ChatPanel, { ...素, 会話: [行], 反応する });
+    const 札 = screen.getByRole('button', { name: /承知しました 2/ });
+    expect(札.getAttribute('aria-pressed')).toBe('true');
+    expect(札.getAttribute('title')).toContain('佐藤さん・わたし');
+    // 知らない種は出さない
+    expect(container.querySelectorAll('.reacts .react').length).toBe(1);
+    await fireEvent.click(札);
+    expect(反応する).toHaveBeenLastCalledWith('a'.repeat(64), 'ok', false);
+    // 押し所を開くと 6 つ並び、選ぶと付けて閉じる
+    await fireEvent.click(screen.getByRole('button', { name: ja['chat.react.add'] }));
+    const 組 = container.querySelectorAll('.react-pick .react');
+    expect(組.length).toBe(6);
+    await fireEvent.click(screen.getByRole('button', { name: ja['chat.react.on_it'] }));
+    expect(反応する).toHaveBeenLastCalledWith('a'.repeat(64), 'on_it', true);
+    expect(container.querySelector('.react-pick')).toBeNull();
+  });
+
+  it('差出人の顔は 28px で出す（小さくて見分けられなかった）', () => {
+    const { container } = render(ChatPanel, {
+      ...素,
+      会話: [{ who: '山田さん', 顔の種: 鍵('A'), body: 'こんにちは', mine: false }],
+    });
+    const 顔 = container.querySelector('.line .head .face') as HTMLElement | null;
+    expect(顔).not.toBeNull();
+    expect(顔?.getAttribute('width')).toBe('28');
+  });
+});
