@@ -27,6 +27,8 @@
   import { 口で絞る, 口に色を振る, 色の点を出すか, 未読の数 } from './accounts';
   import MailAddressNav from './MailAddressNav.svelte';
   import MailAccounts from './MailAccounts.svelte';
+  import MailWhy from './MailWhy.svelte';
+  import { 札の鍵 } from './labels';
 
   interface Props {
     locale: Locale;
@@ -101,17 +103,7 @@
     void 読み直す();
   }
 
-  const 札の名: Record<string, MessageKey> = {
-    なりすまし疑い: 'mail.tag.spoof',
-    迷惑: 'mail.tag.spam',
-    請求: 'mail.tag.billing',
-    受注: 'mail.tag.order',
-    問い合わせ: 'mail.tag.inquiry',
-    知らせ: 'mail.tag.notice',
-    広告: 'mail.tag.ad',
-    未分類: 'mail.tag.unsorted'
-  };
-  const 札を言う = (札: string) => t(札の名[札] ?? 'mail.tag.unsorted');
+  const 札を言う = (札: string) => t(札の鍵(札));
 
   async function 読み直す() {
     読んでいる = true;
@@ -291,16 +283,8 @@
           <h3 class="subject-big">{選んだ.件名 || t('mail.noSubject')}</h3>
           <p class="from">{選んだ.名 ? `${選んだ.名} <${選んだ.差出人}>` : 選んだ.差出人}<span class="at">{時刻(選んだ.届いた)}</span></p>
           {#if 点を出す}<p class="from">{format(t('mail.dot'), { address: 選んだ.user })}</p>{/if}
-          <div class="why" class:spoof={選んだ.札 === 'なりすまし疑い'}>
-            <span class="tag" data-tag={選んだ.札}>{札を言う(選んだ.札)}</span>
-            {#if 選んだ.理由.length > 0}
-              <ul>
-                {#each 選んだ.理由 as r (r)}<li>{r}</li>{/each}
-              </ul>
-            {:else}
-              <span class="hint">{t('mail.noRule')}</span>
-            {/if}
-          </div>
+          <!-- **なぜこの仕分けか**（0.1.64）。機械の判定と、エージェントの判定（あれば）を冒頭に並べる -->
+          <MailWhy {locale} 札={選んだ.札} 理由={選んだ.理由} 判定={選んだ.判定 ?? null} />
           {#if 開いている}
             <p class="hint">{t('mail.opening')}</p>
           {:else if 開けない}
@@ -523,24 +507,6 @@
     margin: 0;
     font-size: var(--text-xs-size);
     color: var(--text-secondary);
-  }
-  .why {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 6px;
-    padding: 6px 8px;
-    font-size: var(--text-xs-size);
-    background: var(--bg-subtle);
-    border-radius: var(--radius-md);
-  }
-  .why.spoof {
-    background: var(--danger-bg);
-  }
-  .why ul {
-    margin: 0;
-    padding-left: 1em;
-    list-style: disc;
   }
   .note {
     margin: 0;

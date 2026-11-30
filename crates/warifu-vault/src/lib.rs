@@ -40,6 +40,8 @@ mod avatar;
 mod contacts;
 mod delegate;
 mod error;
+mod mail_judgments;
+pub use mail_judgments::{JUDGE_REASON_MAX, MailJudgment};
 mod mail_senders;
 pub use mail_senders::MAIL_SENDERS_MAX;
 mod profile;

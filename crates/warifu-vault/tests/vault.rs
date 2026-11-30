@@ -2397,3 +2397,69 @@ fn 送れる差出人を口ごとに足し_外し_口の控えとは別に残す
             .expect("書ける")
     );
 }
+
+/// **エージェントの判定**（0.1.64）。Message-ID ごとに 1 つ。同じ通への 2 度目は置き換え、
+/// 立ち上げ直しても残る。書けない形（改行入りの理由・空の印・長すぎる理由）は断る。
+#[test]
+fn メールのエージェント判定を印ごとに残し_置き換え_書けない形は断る() {
+    use warifu_vault::{JUDGE_REASON_MAX, MailJudgment};
+    let vault = Vault::at(仮の置き場("mail-judgments"));
+    std::fs::create_dir_all(vault.dir()).expect("作れる");
+    assert!(vault.mail_judgments().expect("読める").is_empty());
+    let 判 = |印: &str, 札: &str, 理由: &str, 時: u64| MailJudgment {
+        id: 印.to_owned(),
+        label: 札.to_owned(),
+        reason: 理由.to_owned(),
+        who: "受付の席".to_owned(),
+        at: 時,
+    };
+    vault
+        .set_mail_judgment(&判(
+            "<a@example.com>",
+            "問い合わせ",
+            "本文に見積もりの依頼",
+            10,
+        ))
+        .expect("書ける");
+    vault
+        .set_mail_judgment(&判("<b@example.com>", "迷惑", "本文がリンクだけ", 11))
+        .expect("書ける");
+    // 同じ通は置き換える
+    vault
+        .set_mail_judgment(&判("<a@example.com>", "受注", "本文に注文の数量", 12))
+        .expect("書ける");
+    let 全部 = Vault::at(vault.dir()).mail_judgments().expect("読める");
+    assert_eq!(全部.len(), 2);
+    let a = 全部
+        .iter()
+        .find(|j| j.id == "<a@example.com>")
+        .expect("在る");
+    assert_eq!(
+        (a.label.as_str(), a.reason.as_str(), a.at),
+        ("受注", "本文に注文の数量", 12)
+    );
+    assert_eq!(a.who, "受付の席");
+    // 書けない形
+    assert!(vault.set_mail_judgment(&判("", "迷惑", "x", 1)).is_err());
+    assert!(
+        vault
+            .set_mail_judgment(&判("<c@example.com>", "迷惑", "1 行目\n2 行目", 1))
+            .is_err()
+    );
+    assert!(
+        vault
+            .set_mail_judgment(&判("<c@example.com>", "迷惑", "", 1))
+            .is_err()
+    );
+    let 長い = "あ".repeat(JUDGE_REASON_MAX + 1);
+    assert!(
+        vault
+            .set_mail_judgment(&判("<c@example.com>", "迷惑", &長い, 1))
+            .is_err()
+    );
+    assert!(
+        vault
+            .set_mail_judgment(&判("<c@ex ample.com>", "迷惑", "x", 1))
+            .is_err()
+    );
+}

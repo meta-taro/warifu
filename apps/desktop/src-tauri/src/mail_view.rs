@@ -26,6 +26,31 @@ pub(crate) struct メールの行 {
     既読: bool,
     札: &'static str,
     理由: Vec<String>,
+    /// **エージェントの判定**（0.1.64・`mail_judge`）。機械の札と理由（上の 2 つ）は消さずに並べる。
+    判定: Option<判定の行>,
+}
+
+/// 画面へ返す、エージェントの判定（本文を読んだ席が書いた札と理由）。
+#[derive(Debug, Serialize, PartialEq, Eq)]
+pub(crate) struct 判定の行 {
+    札: String,
+    理由: String,
+    誰: String,
+    時: u64,
+}
+
+/// 一覧の 1 通（`Message-ID`）に、エージェントの判定を結ぶ（純粋）。印の無い通には結ばない。
+fn 判定を結ぶ(
+    印: Option<&str>,
+    判定たち: &[warifu_vault::MailJudgment],
+) -> Option<判定の行> {
+    let 印 = 印?;
+    判定たち.iter().find(|j| j.id == 印).map(|j| 判定の行 {
+        札: j.label.clone(),
+        理由: j.reason.clone(),
+        誰: j.who.clone(),
+        時: j.at,
+    })
 }
 
 /// 一覧の答え。**落ちた受信箱は黙って外さず、理由を返す。**
@@ -70,7 +95,10 @@ async fn 開く(c: &MailAccount) -> Result<warifu_imap::Mailbox<warifu_imap::Str
         .map_err(|e| e.to_string())
 }
 
-async fn 一つの一覧(c: &MailAccount) -> Result<Vec<メールの行>, String> {
+async fn 一つの一覧(
+    c: &MailAccount,
+    判定たち: &[warifu_vault::MailJudgment],
+) -> Result<Vec<メールの行>, String> {
     let mut 箱 = 開く(c).await?;
     let 見出し = 箱.一覧(一覧の数).await.map_err(|e| e.to_string())?;
     let _ = 箱.logout().await;
@@ -79,6 +107,7 @@ async fn 一つの一覧(c: &MailAccount) -> Result<Vec<メールの行>, String
         .into_iter()
         .map(|h| {
             let 分 = warifu_read::仕分ける(&h.手がかり, 受け手);
+            let 判定 = 判定を結ぶ(h.印.as_deref(), 判定たち);
             メールの行 {
                 user: c.user.clone(),
                 uid: h.uid,
@@ -89,6 +118,7 @@ async fn 一つの一覧(c: &MailAccount) -> Result<Vec<メールの行>, String
                 既読: h.既読,
                 札: 分.札.名(),
                 理由: 分.理由,
+                判定,
             }
         })
         .collect())
@@ -100,10 +130,17 @@ pub(crate) async fn mail_list() -> Answer<受信箱> {
     let 控え = Vault::default_location()
         .and_then(|v| v.inboxes())
         .map_err(|e| 失敗(format!("メールの控えを読めません: {e}")))?;
+    // **エージェントの判定**（0.1.64）。読めなくても一覧は出す（機械の仕分けだけになる）
+    let 判定たち = Vault::default_location()
+        .and_then(|v| v.mail_judgments())
+        .unwrap_or_else(|e| {
+            記録!("受信箱の画面: エージェントの判定を読めませんでした（{e}）");
+            Vec::new()
+        });
     let mut 行たち = Vec::new();
     let mut 落ちた = Vec::new();
     for c in &控え {
-        match 一つの一覧(c).await {
+        match 一つの一覧(c, &判定たち).await {
             Ok(mut 分) => 行たち.append(&mut 分),
             Err(e) => {
                 記録!("受信箱の画面: {} を読めませんでした（{e}）", c.user);
@@ -161,9 +198,14 @@ pub(crate) fn mail_accounts() -> Answer<Vec<控えた口>> {
     Ok(控え
         .into_iter()
         .map(|c| 控えた口 {
-            秘密がある: warifu_imap::keychain::入っているか(c.kind.secret_service(), &c.user),
+            秘密がある: warifu_imap::keychain::入っているか(
+                c.kind.secret_service(),
+                &c.user,
+            ),
             // 読めなければ空で出す（送るときは机がもう一度読み、読めなければ送らずに言う）
-            送れる差出人: Vault::default_location().and_then(|v| v.mail_senders(&c.user)).unwrap_or_default(),
+            送れる差出人: Vault::default_location()
+                .and_then(|v| v.mail_senders(&c.user))
+                .unwrap_or_default(),
             kind: c.kind.name(),
             繋ぎ先: format!("{}:{}", c.host, c.port),
             読む: c.kind.reads(),
@@ -190,9 +232,39 @@ pub(crate) fn mail_secret_set(user: String, secret: String) -> Answer<()> {
         warifu_vault::MailKind::Resend => "warifu 送る口（Resend）",
         _ => "warifu メール（IMAP）",
     };
-    let 置けた = warifu_imap::keychain::字から置く(c.kind.secret_service(), &c.user, 名札, &secret);
+    let 置けた =
+        warifu_imap::keychain::字から置く(c.kind.secret_service(), &c.user, 名札, &secret);
     drop(secret);
     置けた.map_err(|e| 失敗(e.to_string()))?;
-    記録!("メールの口: {} の秘密をキーチェーンに置きました（字は記録しない）", c.kind.name());
+    記録!(
+        "メールの口: {} の秘密をキーチェーンに置きました（字は記録しない）",
+        c.kind.name()
+    );
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn 判(印: &str) -> warifu_vault::MailJudgment {
+        warifu_vault::MailJudgment {
+            id: 印.to_owned(),
+            label: "問い合わせ".to_owned(),
+            reason: "本文に見積もりの依頼".to_owned(),
+            who: "受付".to_owned(),
+            at: 7,
+        }
+    }
+
+    /// エージェントの判定は Message-ID で結ぶ。印の無い通・判定の無い通には結ばない（0.1.64）。
+    #[test]
+    fn 判定は印で結び_印の無い通には結ばない() {
+        let 全部 = vec![判("<a@example.com>"), 判("<b@example.com>")];
+        let 結んだ = 判定を結ぶ(Some("<b@example.com>"), &全部).expect("結ぶ");
+        assert_eq!(結んだ.札, "問い合わせ");
+        assert_eq!(結んだ.誰, "受付");
+        assert_eq!(判定を結ぶ(Some("<c@example.com>"), &全部), None);
+        assert_eq!(判定を結ぶ(None, &全部), None);
+    }
 }

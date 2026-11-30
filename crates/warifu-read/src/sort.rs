@@ -28,6 +28,25 @@ pub enum 札 {
 }
 
 impl 札 {
+    /// 札の全部（画面とエージェントが同じ組を使う）。
+    pub const 全部: [札; 8] = [
+        Self::なりすまし疑い,
+        Self::迷惑,
+        Self::請求,
+        Self::受注,
+        Self::問い合わせ,
+        Self::知らせ,
+        Self::広告,
+        Self::未分類,
+    ];
+
+    /// 名前から札を引く（0.1.64・エージェントの判定）。知らない名は `None`。
+    #[must_use]
+    pub fn 名から(名: &str) -> Option<Self> {
+        let 名 = 名.trim();
+        Self::全部.into_iter().find(|札| 札.名() == 名)
+    }
+
     /// 口や記録に出す名前。
     #[must_use]
     pub const fn 名(self) -> &'static str {
@@ -68,6 +87,9 @@ pub struct 手がかり {
     pub 優先: Option<String>,
     /// `X-Spam-Flag` の値。
     pub 迷惑の印: Option<String>,
+    /// `ARC-Authentication-Results` を**上から順に**（0.1.64）。転送の途中の中継が記した認証の結果で、
+    /// **受け手が ARC を確かめて通した（`arc=pass`）ときだけ**読む。
+    pub 転送の認証: Vec<String>,
 }
 
 /// 仕分けた結果。理由は人が読める短い文。
@@ -90,13 +112,23 @@ pub fn 仕分ける(手: &手がかり, 受け手: Option<&str>) -> 仕分け {
     {
         return 決める(札::迷惑, vec!["受け取ったサーバが迷惑の印を付けた".into()]);
     }
-    let mut 疑い = 認証を見る(&手.認証, 受け手);
+    let 見立て = 認証を見る(&手.認証, &手.転送の認証, 受け手);
+    let mut 疑い = 見立て.疑い;
     if let Some(r) = 表示名で別の番地を名乗るか(手) {
         疑い.push(r);
     }
     if !疑い.is_empty() {
         return 決める(札::なりすまし疑い, 疑い);
     }
+    let mut 分 = 札を決める(手);
+    if let Some(添え) = 見立て.添え {
+        分.理由.push(添え);
+    }
+    分
+}
+
+/// なりすまし疑い・迷惑でないと決まった通に、件名の語と自動の印から札を付ける。
+fn 札を決める(手: &手がかり) -> 仕分け {
     let 自動 = 自動で送ったか(手);
     let 件名 = 手.件名.to_lowercase();
     if let Some(語) = 当たる語(
@@ -184,10 +216,58 @@ fn 表示名で別の番地を名乗るか(手: &手がかり) -> Option<String>
         .then(|| "表示名で別のメール番地を名乗っている".to_owned())
 }
 
+/// 認証の結果の見立て。
+#[derive(Default)]
+struct 認証の見立て {
+    /// なりすまし疑いの理由（空なら認証からは疑わない）。
+    疑い: Vec<String>,
+    /// 疑いにはしないが、人に添える一言（転送を ARC で確かめた、など）。
+    添え: Option<String>,
+}
+
+/// `方式=値` の値を、`;`・空白・括弧で区切った片から拾う（小文字にそろえる）。
+fn 結果を拾う(文: &str, 方式: &str) -> Option<String> {
+    let 頭 = format!("{方式}=");
+    文.split([';', ' ', '\t', '\n', '\r', '(', ')'])
+        .find_map(|片| {
+            片.trim()
+                .strip_prefix(頭.as_str())
+                .map(str::to_ascii_lowercase)
+        })
+}
+
+/// `ARC-Authentication-Results` のうち、**最初の中継（いちばん小さい `i=`）**の記し。
+fn 最初の中継の記し(転送の認証: &[String]) -> Option<&str> {
+    転送の認証
+        .iter()
+        .filter_map(|記し| {
+            let i = 記し
+                .split(';')
+                .next()?
+                .trim()
+                .strip_prefix("i=")?
+                .trim()
+                .parse::<u32>()
+                .ok()?;
+            Some((i, 記し.as_str()))
+        })
+        .min_by_key(|(i, _)| *i)
+        .map(|(_, 記し)| 記し)
+}
+
 /// **受け取ったサーバが付けた認証の結果**から、落ちたものを理由にする。
-fn 認証を見る(認証: &[String], 受け手: Option<&str>) -> Vec<String> {
+///
+/// **転送を挟んだ通**（0.1.64）：メーリングリストなどが本文や件名を書き換えると DKIM が壊れ、受け手は
+/// DMARC を fail と書く。受け手が ARC を確かめて通し（`arc=pass`）、最初の中継（`i=1`）の記しで
+/// 元の認証（DMARC か、SPF・DKIM のどちらか）が通っていれば、認証の結果を疑いにしない。
+/// 中継の記しは中継が書いた文なので、**受け手が `arc=pass` と書いたときだけ**信じる。
+fn 認証を見る(
+    認証: &[String],
+    転送の認証: &[String],
+    受け手: Option<&str>,
+) -> 認証の見立て {
     let (Some(受け手), Some(上)) = (受け手, 認証.first()) else {
-        return Vec::new();
+        return 認証の見立て::default();
     };
     // `mx.google.com; dkim=pass ...` —— 最初の `;` の前が付けたサーバの名（後ろに版の数字が付くことがある）
     let 名 = 上
@@ -198,26 +278,69 @@ fn 認証を見る(認証: &[String], 受け手: Option<&str>) -> Vec<String> {
         .next()
         .unwrap_or("");
     if !名.eq_ignore_ascii_case(受け手) {
-        return Vec::new();
+        return 認証の見立て::default();
     }
-    let 結果 = |方式: &str| -> Option<String> {
-        let 頭 = format!("{方式}=");
-        上.split([';', ' ', '\t', '\n', '\r']).find_map(|片| {
-            片.trim()
-                .strip_prefix(頭.as_str())
-                .map(str::to_ascii_lowercase)
-        })
-    };
+    // arc= の括弧の中（`arc=pass (i=1 spf=pass …)`）は拾わない。受け手自身の結果だけを読む
+    let 受け手の文 = 上.split('(').next().unwrap_or("");
+    let 結果 = |方式: &str| 結果を拾う(受け手の文, 方式);
     let (dmarc, spf, dkim) = (結果("dmarc"), 結果("spf"), 結果("dkim"));
+    let 疑い = 落ちた理由(dmarc.as_deref(), spf.as_deref(), dkim.as_deref());
+    if 疑い.is_empty() {
+        return 認証の見立て::default();
+    }
+    let arc = 結果("arc");
+    let 転送あり = arc.is_some() || !転送の認証.is_empty();
+    if !転送あり {
+        return 認証の見立て {
+            疑い, 添え: None
+        };
+    }
+    if arc.as_deref() == Some("pass")
+        && let Some(記し) = 最初の中継の記し(転送の認証)
+    {
+        let 元 = |方式: &str| 結果を拾う(記し, 方式);
+        // DMARC が pass なら、それだけで元の認証は通っている（SPF か DKIM が揃って通った印）
+        let 元が通っていた = 元("dmarc").as_deref() == Some("pass")
+            || 落ちた理由(
+                元("dmarc").as_deref(),
+                元("spf").as_deref(),
+                元("dkim").as_deref(),
+            )
+            .is_empty();
+        if 元が通っていた {
+            return 認証の見立て {
+                疑い: Vec::new(),
+                添え: Some(
+                    "転送を挟んでいる。受け手が ARC を確かめ、最初の中継で元の認証は通っていた"
+                        .to_owned(),
+                ),
+            };
+        }
+        return 認証の見立て {
+            疑い, 添え: None
+        };
+    }
+    let mut 疑い = 疑い;
+    疑い.push(format!(
+        "転送を挟んでいる（ARC あり）が、受け手の確かめ（arc: {}）は通っていない",
+        arc.as_deref().unwrap_or("無し")
+    ));
+    認証の見立て {
+        疑い, 添え: None
+    }
+}
+
+/// DMARC・SPF・DKIM の結果から、落ちたものを理由にする。
+fn 落ちた理由(dmarc: Option<&str>, spf: Option<&str>, dkim: Option<&str>) -> Vec<String> {
     let mut 理由 = Vec::new();
-    if dmarc.as_deref() == Some("fail") {
+    if dmarc == Some("fail") {
         理由.push("差出人のドメインの認証（DMARC）に落ちた".to_owned());
     }
-    if spf.as_deref() != Some("pass") && dkim.as_deref() != Some("pass") {
+    if spf != Some("pass") && dkim != Some("pass") {
         理由.push(format!(
             "送ったサーバの確かめ（SPF: {}・DKIM: {}）がどちらも通っていない",
-            spf.as_deref().unwrap_or("無し"),
-            dkim.as_deref().unwrap_or("無し")
+            spf.unwrap_or("無し"),
+            dkim.unwrap_or("無し")
         ));
     }
     理由
@@ -269,6 +392,72 @@ mod tests {
                 .iter()
                 .any(|r| r.contains("SPF: softfail・DKIM: 無し"))
         );
+    }
+
+    /// 転送（メーリングリスト）を挟むと本文が書き換わって DKIM が壊れ、受け手は DMARC を fail と書く。
+    /// 受け手が ARC を確かめて通し（`arc=pass`）、最初の中継（i=1）が元の認証を pass と記していれば、
+    /// 認証の結果を疑いにしない（0.1.64）。
+    #[test]
+    fn 転送を挟んでも_受け手が_arc_を通し元の認証が通っていれば_なりすまし疑いにしない() {
+        let mut 手 = 人から("alice@example.com", "来週の打ち合わせ");
+        手.認証 = vec!["mx.google.com; dkim=fail header.i=@example.com; spf=pass smtp.mailfrom=list@example.org; dmarc=fail header.from=example.com; arc=pass (i=1 spf=pass dkim=pass dmarc=pass fromdomain=example.com)".into()];
+        手.転送の認証 = vec!["i=1; mx.example.org; dkim=pass header.i=@example.com; spf=pass smtp.mailfrom=alice@example.com; dmarc=pass header.from=example.com".into()];
+        let 分 = 仕分ける(&手, GMAIL);
+        assert_eq!(分.札, 札::未分類, "{分:?}");
+        assert!(
+            分.理由
+                .iter()
+                .any(|r| r.contains("転送") && r.contains("ARC")),
+            "{分:?}"
+        );
+    }
+
+    #[test]
+    fn arc_を受け手が通していなければ_転送の記しを信じず_理由に添える() {
+        let mut 手 = 人から("alice@example.com", "来週の打ち合わせ");
+        手.認証 = vec!["mx.google.com; dkim=fail header.i=@example.com; spf=pass smtp.mailfrom=list@example.org; dmarc=fail header.from=example.com; arc=fail".into()];
+        手.転送の認証 = vec!["i=1; mx.example.org; dkim=pass header.i=@example.com; dmarc=pass header.from=example.com".into()];
+        let 分 = 仕分ける(&手, GMAIL);
+        assert_eq!(分.札, 札::なりすまし疑い);
+        assert!(分.理由.iter().any(|r| r.contains("DMARC")), "{分:?}");
+        assert!(
+            分.理由
+                .iter()
+                .any(|r| r.contains("転送") && r.contains("通っていない")),
+            "{分:?}"
+        );
+    }
+
+    #[test]
+    fn arc_が通っても_最初の中継で元の認証が落ちていれば_なりすまし疑いのまま() {
+        let mut 手 = 人から("ceo@example.com", "振込先の変更");
+        手.認証 = vec!["mx.google.com; dmarc=fail header.from=example.com; arc=pass".into()];
+        手.転送の認証 = vec![
+            "i=2; mx.example.net; dmarc=pass header.from=example.com".into(),
+            "i=1; mx.example.org; spf=fail smtp.mailfrom=x@example.net; dkim=none; dmarc=fail header.from=example.com".into(),
+        ];
+        assert_eq!(仕分ける(&手, GMAIL).札, 札::なりすまし疑い);
+    }
+
+    #[test]
+    fn 表示名の食い違いは_arc_が通っても疑いのまま() {
+        let mut 手 = 人から("x@example.net", "請求書");
+        手.名 = Some("boss@example.com".into());
+        手.認証 = vec!["mx.google.com; dmarc=fail header.from=example.net; arc=pass".into()];
+        手.転送の認証 = vec!["i=1; mx.example.org; dmarc=pass header.from=example.net".into()];
+        let 分 = 仕分ける(&手, GMAIL);
+        assert_eq!(分.札, 札::なりすまし疑い);
+        assert!(分.理由.iter().any(|r| r.contains("表示名")));
+        assert!(!分.理由.iter().any(|r| r.contains("DMARC")), "{分:?}");
+    }
+
+    #[test]
+    fn 札は名前から引け_知らない名は引けない() {
+        for 札 in 札::全部 {
+            assert_eq!(札::名から(札.名()), Some(札));
+        }
+        assert_eq!(札::名から(" 受注 "), Some(札::受注));
+        assert_eq!(札::名から("大事"), None);
     }
 
     #[test]

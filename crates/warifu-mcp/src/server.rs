@@ -74,6 +74,8 @@ pub struct Warifu {
     送信済み: Arc<Mutex<Vec<送信済みの通>>>,
     /// **メールの口の控え**（0.1.45）。この層は置き場所を知らないので、外から渡す。
     メールの控え: Option<Arc<dyn メールの控え>>,
+    /// **エージェントの判定の控え**（0.1.64・`mail_judge`）。置き場所は外から渡す。
+    判定の控え: Option<Arc<dyn crate::mail_judge::判定の控え>>,
     /// **画面に控えてある、このエージェントの名乗り**を読む手（0.1.46）。繋ぐたびに呼ばれる名へ足す。
     控えた名を読む: Option<Arc<dyn Fn() -> Vec<String> + Send + Sync>>,
     /// **いま走っている呼びの数**（2026-10-07・#50）。
@@ -139,6 +141,7 @@ impl Warifu {
             二重送信を見る: None,
             送信済み: Arc::default(),
             メールの控え: None,
+            判定の控え: None,
             控えた名を読む: None,
             呼び: Arc::default(),
             inner: Arc::new(Mutex::new(Inner {
@@ -258,6 +261,16 @@ impl Warifu {
     #[must_use]
     pub fn メールの控えを渡す(mut self, 控え: Arc<dyn メールの控え>) -> Self {
         self.メールの控え = Some(控え);
+        self
+    }
+
+    /// **エージェントの判定の控えを渡す**（0.1.64・`mail_judge`）。
+    #[must_use]
+    pub fn 判定の控えを渡す(
+        mut self,
+        控え: Arc<dyn crate::mail_judge::判定の控え>,
+    ) -> Self {
+        self.判定の控え = Some(控え);
         self
     }
 
@@ -997,7 +1010,7 @@ impl Warifu {
 
     /// 受信箱を metadata だけで並べる。**本文は 1 文字も返らない。**
     #[tool(
-        description = "受信箱を metadata だけで並べる。本文は返らない。末尾の列「仕分け」はヘッダだけから付けた札（画面の受信箱と同じ）で、種別・優先度は承認した規則から付く。"
+        description = "受信箱を metadata だけで並べる。本文は返らない。末尾の列「仕分け」はヘッダだけから付けた札（画面の受信箱と同じ）で、エージェントの判定（mail_judge）があればそれを出し、機械と違えば「機械は ◯◯」と並べる。種別・優先度は承認した規則から付く。"
     )]
     pub async fn inbox_list(&self) -> Result<String, ErrorData> {
         self.通すか尋ねる("inbox.list").await?;
@@ -1015,8 +1028,20 @@ impl Warifu {
         // 決まり（本文が入る場所を作らない）。ただ原文を読める席には隠す意味が無く、件名が無いと依頼のメールを
         // 探すのに 1 通ずつ開くしかなかった。**ここでは尋ねない**（一覧のたびに窓を出さない）
         let 件名を出す = self.通るか("inbox.open.raw").is_ok();
+        // **エージェントの判定**（0.1.64）。読めなくても一覧は出す（読めなかったと添える）
+        let (判定たち, 判定を読めなかった) = match self.判定の控え.as_ref().map(|c| c.読む())
+        {
+            Some(Ok(全部)) => (全部, None),
+            Some(Err(訳)) => (Vec::new(), Some(訳)),
+            None => (Vec::new(), None),
+        };
         let inner = self.inner.lock().expect("毒されていない");
         let mut 行 = Vec::new();
+        if let Some(訳) = 判定を読めなかった {
+            行.push(format!(
+                "（エージェントの判定を読めませんでした：{訳}。機械の仕分けだけを出します）"
+            ));
+        }
         if let Some(訳) = 汲めなかった {
             行.push(format!(
                 "（受信箱を汲み直せませんでした：{訳}。前に汲んだ分を出します）"
@@ -1034,7 +1059,13 @@ impl Warifu {
         let mut 規則なし = false;
         for (i, 一通) in inner.messages.iter().enumerate() {
             // **段は上げない。**View::Metadata には本文が入る場所が無い
-            let 札 = 一通.仕分け().map_or("", |s| s.札.名());
+            let 機械 = 一通.仕分け().map_or("", |s| s.札.名());
+            let 判定 = 一通
+                .claims()
+                .get("Message-ID")
+                .and_then(crate::mail_judge::印にそろえる)
+                .and_then(|印| 判定たち.iter().find(|j| j.印 == 印));
+            let 札 = crate::mail_judge::仕分けの列(機械, 判定);
             let m = inner.reader.read(一通);
             let m = m.metadata();
             let 種別 = 種別の言い方(m.kind());
@@ -1194,6 +1225,69 @@ impl Warifu {
         .await
         .map_err(|_| "30 秒で読み終わりませんでした".to_owned())??;
         Ok(crate::dup_send::見立てる(&遡り, 口, 宛先, 件名, 今))
+    }
+
+    /// **1 通にエージェントの判定を書く**（0.1.64）。本文を読める席だけ。
+    #[tool(
+        description = "受信箱の 1 通に、本文まで見たうえでの判定（札と理由 1 行）を書く。番号は inbox_list のもの。\
+                       札はなりすまし疑い・迷惑・請求・受注・問い合わせ・知らせ・広告・未分類のどれか。理由は 140 字まで。\
+                       機械の仕分け（ヘッダだけ）は消えず、人の画面ではメールの冒頭に両方の理由が並ぶ。\
+                       同じ通にもう一度書くと置き換わる。本文を読む札（inbox.open.raw）を持つ席だけが書ける。"
+    )]
+    pub async fn mail_judge(
+        &self,
+        Parameters(args): Parameters<crate::tools::JudgeArgs>,
+    ) -> Result<String, ErrorData> {
+        // 判定は本文を読んで書くもの。本文を読めない席に札だけ付けさせない
+        self.通すか尋ねる("inbox.open.raw").await?;
+        let (札, 理由) =
+            crate::mail_judge::検める(&args.label, &args.reason).map_err(ToolError::BadArgs)?;
+        let 控え = self.判定の控え.clone().ok_or_else(|| {
+            ToolError::Unavailable(
+                "この口には判定の置き場がありません（版が古い見込み）".to_owned(),
+            )
+        })?;
+        let (印, 機械) = {
+            let inner = self.inner.lock().expect("毒されていない");
+            let 一通 = inner.messages.get(args.index).ok_or_else(|| {
+                ToolError::BadArgs(format!(
+                    "{} 通目はありません（inbox_list で番号を確かめてください）",
+                    args.index
+                ))
+            })?;
+            let 印 = 一通
+                .claims()
+                .get("Message-ID")
+                .and_then(crate::mail_judge::印にそろえる)
+                .ok_or_else(|| {
+                    ToolError::Unavailable(
+                        "この通には Message-ID が無いので、判定を結び付けられません".to_owned(),
+                    )
+                })?;
+            (印, 一通.仕分け().map_or("", |s| s.札.名()).to_owned())
+        };
+        let 誰 = self
+            .名乗り
+            .clone()
+            .unwrap_or_else(|| "名乗りのないエージェント".to_owned());
+        let 時 = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        let 判定 = crate::mail_judge::エージェントの判定 {
+            印,
+            札: 札.to_owned(),
+            理由,
+            誰,
+            時,
+        };
+        控え.書く(&判定).map_err(ToolError::Unavailable)?;
+        Ok(format!(
+            "{} 通目を「{}」と判定しました（{}）。機械の仕分けは「{}」で、人の画面ではメールの冒頭に両方の理由が並びます。",
+            args.index,
+            判定.札,
+            判定.理由,
+            if 機械.is_empty() { "無し" } else { &機械 }
+        ))
     }
 
     /// 1 通の段を上げて読む。**段ごとに別の札が要る。**

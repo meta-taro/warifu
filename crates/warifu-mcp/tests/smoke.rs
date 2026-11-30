@@ -704,6 +704,8 @@ async fn 口を全部_1回ずつ呼ぶ() {
     let 外す: std::collections::BTreeSet<&str> = [
         // 受信箱の中身に依る（**段ごとの試験が `gate.rs` に在る**）
         "inbox_open",
+        // 受信箱の中身（Message-ID）と判定の置き場に依る（**`gate.rs` に在る**・0.1.64）
+        "mail_judge",
         // 送信済みの中身に依る（**`gate.rs` に在る**）
         "sent_open",
         // 予定表の窓に依る（**`gate.rs` に在る**）

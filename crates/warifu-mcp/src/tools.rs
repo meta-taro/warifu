@@ -15,6 +15,17 @@ pub struct OpenArgs {
     pub level: String,
 }
 
+/// [`crate::Warifu::mail_judge`] の引数（0.1.64）。
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct JudgeArgs {
+    /// 何通目か（`inbox_list` が返す番号。0 から数える）。
+    pub index: usize,
+    /// 札。なりすまし疑い・迷惑・請求・受注・問い合わせ・知らせ・広告・未分類 のどれか。
+    pub label: String,
+    /// なぜその札か。1 行・140 字まで。人の画面でメールの冒頭に出る。
+    pub reason: String,
+}
+
 /// [`crate::Warifu::sent_open`] の引数（0.1.59）。
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct SentOpenArgs {

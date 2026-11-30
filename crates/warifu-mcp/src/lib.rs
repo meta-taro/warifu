@@ -48,6 +48,7 @@ mod heard;
 /// 届いた画像をファイルに書き出す（0.1.63・`chat_image` の `save_to`）。
 pub mod image_save;
 mod inflight;
+pub mod mail_judge;
 mod mail_reply;
 pub mod push;
 mod reading;
@@ -74,10 +75,11 @@ pub use server::{
 };
 pub use tools::{
     AskArgs, AvatarArgs, CallArgs, ChangesArgs, ContactAddArgs, ContactNameArgs, ImageArgs,
-    ImageSendArgs, InviteArgs, JoinArgs, KeyGiveArgs, MailAccountAddArgs, MailAccountRemoveArgs,
-    MailSendArgs, OpenArgs, ProfileArgs, ReactArgs, RoomCreateArgs, RoomKickArgs, RoomLeaveArgs,
-    RoomRenameArgs, SayArgs, ScreenArgs, SentOpenArgs, SlotsArgs, StatusArgs, TakePassArgs,
-    ToolError, VoiceArgs, WaitArgs, WaitPassArgs, 会話の画像を読む, 顔の画像を読む,
+    ImageSendArgs, InviteArgs, JoinArgs, JudgeArgs, KeyGiveArgs, MailAccountAddArgs,
+    MailAccountRemoveArgs, MailSendArgs, OpenArgs, ProfileArgs, ReactArgs, RoomCreateArgs,
+    RoomKickArgs, RoomLeaveArgs, RoomRenameArgs, SayArgs, ScreenArgs, SentOpenArgs, SlotsArgs,
+    StatusArgs, TakePassArgs, ToolError, VoiceArgs, WaitArgs, WaitPassArgs, 会話の画像を読む,
+    顔の画像を読む,
 };
 
 #[cfg(test)]

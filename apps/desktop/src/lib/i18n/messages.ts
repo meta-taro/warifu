@@ -198,6 +198,10 @@ export type MessageKey =
   | 'mail.attachments'
   | 'mail.noSubject'
   | 'mail.noRule'
+  | 'mail.why.title'
+  | 'mail.why.machine'
+  | 'mail.why.agent'
+  | 'mail.why.differs'
   | 'mail.tag.spoof'
   | 'mail.tag.spam'
   | 'mail.tag.billing'
@@ -908,6 +912,10 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'mail.attachments': '添付: {names}',
     'mail.noSubject': '（件名なし）',
     'mail.noRule': 'どの規則にも当たりませんでした。',
+    'mail.why.title': 'なぜこの仕分けか',
+    'mail.why.machine': '機械の判定（ヘッダだけ）',
+    'mail.why.agent': '{who} の判定（本文まで読んだ・{at}）',
+    'mail.why.differs': '機械と違う',
     'mail.tag.spoof': 'なりすまし疑い',
     'mail.tag.spam': '迷惑',
     'mail.tag.billing': '請求',
@@ -1525,6 +1533,10 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'mail.attachments': 'Attachments: {names}',
     'mail.noSubject': '(no subject)',
     'mail.noRule': 'No rule matched.',
+    'mail.why.title': 'Why it was sorted this way',
+    'mail.why.machine': 'Machine (headers only)',
+    'mail.why.agent': 'Judged by {who} (read the body, {at})',
+    'mail.why.differs': 'Differs from the machine',
     'mail.tag.spoof': 'Possible spoofing',
     'mail.tag.spam': 'Spam',
     'mail.tag.billing': 'Billing',
@@ -2140,6 +2152,10 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'mail.attachments': '附件：{names}',
     'mail.noSubject': '（无主题）',
     'mail.noRule': '没有匹配的规则。',
+    'mail.why.title': '为什么这样分类',
+    'mail.why.machine': '机器判定（仅邮件头）',
+    'mail.why.agent': '{who} 的判定（已读正文，{at}）',
+    'mail.why.differs': '与机器判定不同',
     'mail.tag.spoof': '疑似冒充',
     'mail.tag.spam': '垃圾邮件',
     'mail.tag.billing': '账单',
@@ -2758,6 +2774,10 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'mail.attachments': '첨부: {names}',
     'mail.noSubject': '(제목 없음)',
     'mail.noRule': '해당하는 규칙이 없습니다.',
+    'mail.why.title': '왜 이렇게 분류했는지',
+    'mail.why.machine': '기계 판정(헤더만)',
+    'mail.why.agent': '{who}의 판정(본문까지 읽음, {at})',
+    'mail.why.differs': '기계 판정과 다름',
     'mail.tag.spoof': '사칭 의심',
     'mail.tag.spam': '스팸',
     'mail.tag.billing': '청구',

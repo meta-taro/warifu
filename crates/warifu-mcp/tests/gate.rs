@@ -351,6 +351,8 @@ fn 出している口を_数えて名前で押さえる() {
     // 0.1.56 に chat_image_send を足した —— **札は chat_send と同じ chat.send**（会話へ流す）。
     // 0.1.63 に chat_react を足した —— **札は chat_send と同じ chat.send**（会話へ印を付ける。
     // 本文は流さず、決まった組の種だけを運ぶ）。付いた反応を見るのは chat_status（chat.read）。
+    // 0.1.64 に mail_judge を足した —— **札は inbox.open.raw**。判定は本文を読んで書くもの。
+    // 本文を読めない席に札だけ付けさせない（書けるのは決まった札の組と 1 行の理由だけ）。
     // 0.1.43 に chat_image を足した —— **札は chat.read**。会話に届いた画像を見るだけで、
     // chat_read で読める札の行の中身そのものである（新しく読めるものの種類は増えない）。
     // 0.1.55 に pass_take / update_install を足した —— **札は要らない**（札を出す口・入れ替える口）。
@@ -385,6 +387,7 @@ fn 出している口を_数えて名前で押さえる() {
             "mail_account_add",
             "mail_account_list",
             "mail_account_remove",
+            "mail_judge",
             "mail_pending",
             "mail_send",
             "pass_ask",
@@ -1258,6 +1261,7 @@ fn 外へ出る引数名は_asciiだけ() {
         &schemars::schema_for!(warifu_mcp::StatusArgs),
     );
     名を検める("inbox_open", &schemars::schema_for!(warifu_mcp::OpenArgs));
+    名を検める("mail_judge", &schemars::schema_for!(warifu_mcp::JudgeArgs));
     名を検める(
         "sent_open",
         &schemars::schema_for!(warifu_mcp::SentOpenArgs),
@@ -1739,4 +1743,87 @@ async fn 送信済みの一覧は_読めなかった口と訳を名指しで言�
 async fn 全部読めた送信済みの一覧には_読めなかった注が出ない() {
     let 一覧 = 送信済みの口(&["inbox.list"]).sent_list().await.unwrap();
     assert!(!一覧.contains("読めなかった"), "{一覧}");
+}
+
+/// 判定の控え（試験用・記憶の中）。
+#[derive(Default)]
+struct 記憶の判定(std::sync::Mutex<Vec<warifu_mcp::mail_judge::エージェントの判定>>);
+
+impl warifu_mcp::mail_judge::判定の控え for 記憶の判定 {
+    fn 読む(&self) -> Result<Vec<warifu_mcp::mail_judge::エージェントの判定>, String> {
+        Ok(self.0.lock().unwrap().clone())
+    }
+    fn 書く(
+        &self, 判定: &warifu_mcp::mail_judge::エージェントの判定
+    ) -> Result<(), String> {
+        let mut 棚 = self.0.lock().unwrap();
+        棚.retain(|j| j.印 != 判定.印);
+        棚.push(判定.clone());
+        Ok(())
+    }
+}
+
+/// **エージェントの判定**（0.1.64）。本文を読む札が無ければ書けない。書いた判定は inbox_list の
+/// 仕分けの列に出て、機械の仕分けと違えば並べる。Message-ID の無い通・知らない札は断る。
+#[tokio::test]
+async fn 本文を読める席だけが判定を書け_一覧に機械の仕分けと並んで出る() {
+    use rmcp::handler::server::wrapper::Parameters;
+    use warifu_mcp::JudgeArgs;
+    let 通 = || {
+        受信箱()
+            .into_iter()
+            .map(|r| {
+                r.with_claims(warifu_read::Claims::new().with("Message-ID", "abc.1@example.com"))
+            })
+            .collect::<Vec<_>>()
+    };
+    let 判 = |label: &str| {
+        Parameters(JudgeArgs {
+            index: 0,
+            label: label.to_owned(),
+            reason: "本文に見積もりの依頼".to_owned(),
+        })
+    };
+    let 控え = std::sync::Arc::new(記憶の判定::default());
+    let 読めない = Warifu::new(
+        通(),
+        RuleStore::new(),
+        札を出す(&["inbox.list"]),
+        1_756_000_000,
+    )
+    .判定の控えを渡す(控え.clone());
+    assert!(読めない.mail_judge(判("問い合わせ")).await.is_err());
+    assert!(控え.0.lock().unwrap().is_empty());
+
+    let 読める = Warifu::new(
+        通(),
+        RuleStore::new(),
+        札を出す(&["inbox.list", "inbox.open.raw"]),
+        1_756_000_000,
+    )
+    .判定の控えを渡す(控え.clone());
+    let 断り = 読める.mail_judge(判("大事")).await.unwrap_err();
+    assert!(format!("{断り:?}").contains("知らない札"), "{断り:?}");
+    let 返り = 読める.mail_judge(判("問い合わせ")).await.unwrap();
+    assert!(
+        返り.contains("問い合わせ") && 返り.contains("冒頭"),
+        "{返り}"
+    );
+    let 書いた = 控え.0.lock().unwrap().clone();
+    assert_eq!(書いた.len(), 1);
+    assert_eq!(書いた[0].印, "<abc.1@example.com>");
+    let 一覧 = 読める.inbox_list().await.unwrap();
+    assert!(一覧.contains("問い合わせ（"), "{一覧}");
+    assert!(一覧.contains("の判定"), "{一覧}");
+
+    // Message-ID の無い通には書けない
+    let 印なし = Warifu::new(
+        受信箱(),
+        RuleStore::new(),
+        札を出す(&["inbox.list", "inbox.open.raw"]),
+        1_756_000_000,
+    )
+    .判定の控えを渡す(控え.clone());
+    let 断り = 印なし.mail_judge(判("問い合わせ")).await.unwrap_err();
+    assert!(format!("{断り:?}").contains("Message-ID"), "{断り:?}");
 }

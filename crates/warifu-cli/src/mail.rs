@@ -438,6 +438,42 @@ pub async fn 行う(設: &設定) -> Result<(), Box<dyn std::error::Error>> {
     }
 }
 
+/// **MCP の口へ渡す、エージェントの判定の控え**（0.1.64・`mail_judge`）。置き場所から読み書きする。
+pub struct 判定の手;
+
+impl warifu_mcp::mail_judge::判定の控え for 判定の手 {
+    fn 読む(&self) -> Result<Vec<warifu_mcp::mail_judge::エージェントの判定>, String> {
+        let vault = Vault::default_location().map_err(|e| e.to_string())?;
+        Ok(vault
+            .mail_judgments()
+            .map_err(|e| e.to_string())?
+            .into_iter()
+            .map(|j| warifu_mcp::mail_judge::エージェントの判定 {
+                印: j.id,
+                札: j.label,
+                理由: j.reason,
+                誰: j.who,
+                時: j.at,
+            })
+            .collect())
+    }
+
+    fn 書く(
+        &self, 判定: &warifu_mcp::mail_judge::エージェントの判定
+    ) -> Result<(), String> {
+        let vault = Vault::default_location().map_err(|e| e.to_string())?;
+        vault
+            .set_mail_judgment(&warifu_vault::MailJudgment {
+                id: 判定.印.clone(),
+                label: 判定.札.clone(),
+                reason: 判定.理由.clone(),
+                who: 判定.誰.clone(),
+                at: 判定.時,
+            })
+            .map_err(|e| e.to_string())
+    }
+}
+
 /// **MCP の口へ渡す、メールの口の控え**（0.1.45）。置き場所とキーチェーンから読み書きする。秘密は扱わない。
 pub struct 控えの手;
 

@@ -331,6 +331,7 @@ pub async fn 出す(設: &設定) -> Result<(), Box<dyn std::error::Error>> {
             Box::pin(crate::mail::二重送信のために遡る(いつから))
         }))
         .メールの控えを渡す(std::sync::Arc::new(crate::mail::控えの手))
+        .判定の控えを渡す(std::sync::Arc::new(crate::mail::判定の手))
         // **繋ぐたびに、画面に控えた名乗りを呼ばれる名へ足す**（0.1.46）
         .控えた名を読むには({
             let 名乗り = 設.名乗り.clone();

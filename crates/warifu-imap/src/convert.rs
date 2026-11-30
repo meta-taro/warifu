@@ -130,6 +130,8 @@ pub struct 見出し {
     pub 既読: bool,
     /// **仕分けの手がかり**（0.1.45）。ヘッダだけから拾う。本文は入らない。
     pub 手がかり: warifu_read::手がかり,
+    /// `Message-ID`（`<…>` 込み・0.1.64）。エージェントの判定と結び付ける印。無い通は `None`。
+    pub 印: Option<String>,
 }
 
 /// 認証の結果（`Authentication-Results`）を付けたと信じるサーバの名を、IMAP の繋ぎ先から推す（0.1.45）。
@@ -158,6 +160,7 @@ fn 手がかりを拾う(
         let 値 = 値.split_whitespace().collect::<Vec<_>>().join(" ");
         match 名前.to_ascii_lowercase().as_str() {
             "authentication-results" => 手.認証.push(値),
+            "arc-authentication-results" => 手.転送の認証.push(値),
             "list-unsubscribe" => 手.配信停止 = true,
             "precedence" => 手.優先 = Some(値),
             "x-spam-flag" => 手.迷惑の印 = Some(値),
@@ -189,6 +192,7 @@ pub fn 見出しにする(
         .filter(|s| !s.trim().is_empty());
     let 件名 = msg.subject().unwrap_or_default().to_owned();
     let 手がかり = 手がかりを拾う(&msg, &差出人, 名.as_deref(), &件名);
+    let 印 = msg.message_id().map(|id| format!("<{id}>"));
     Ok(見出し {
         uid,
         差出人,
@@ -197,6 +201,7 @@ pub fn 見出しにする(
         届いた,
         既読,
         手がかり,
+        印,
     })
 }
 
@@ -365,6 +370,28 @@ From: a@example.com\r\nSubject: s\r\n\r\n";
             warifu_read::札::なりすまし疑い
         );
         assert_eq!(受け手を推す("imap.example.com"), None);
+    }
+
+    /// 転送の途中の認証（ARC）と、判定を結び付ける印（Message-ID）を拾う（0.1.64）。
+    #[test]
+    fn 転送の認証と_message_id_を拾う() {
+        let h = b"ARC-Authentication-Results: i=1; mx.example.org;\r\n       dmarc=pass header.from=example.com\r\n\
+Authentication-Results: mx.google.com; dmarc=fail header.from=example.com; arc=pass\r\n\
+Message-ID: <abc.123@example.com>\r\n\
+From: a@example.com\r\nSubject: s\r\n\r\n";
+        let 行 = 見出しにする(1, h, None, false).unwrap();
+        assert_eq!(行.印.as_deref(), Some("<abc.123@example.com>"));
+        assert_eq!(
+            行.手がかり.転送の認証,
+            vec!["i=1; mx.example.org; dmarc=pass header.from=example.com".to_owned()]
+        );
+        assert_eq!(
+            warifu_read::仕分ける(&行.手がかり, 受け手を推す("imap.gmail.com")).札,
+            warifu_read::札::未分類
+        );
+        // Message-ID の無い通は印が無い
+        let 無し = 見出しにする(2, b"From: a@example.com\r\n\r\n", None, false).unwrap();
+        assert_eq!(無し.印, None);
     }
 
     #[test]
