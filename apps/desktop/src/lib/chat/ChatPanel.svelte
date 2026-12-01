@@ -32,19 +32,16 @@
   import { 受けを見る, 受ける押し所を出すか } from './ack';
   import { 反応の組, 反応をまとめる } from './react';
   import { 画像をまとめる } from './pic-run';
+  import { キーの向き, めくる, 払いの向き, 絵を開く, type 見ている絵 } from './gallery';
   import { 一度に描く行, 描く頭, 行が増えたときの描く数, 前を読んだ描く数, 含める描く数 } from './draw-window';
   import {
-    並べる,
     自分宛てか,
     自分宛ての数,
     自分の発言の印,
-    行のタグ,
-    タグを替える,
-    タグの名を整える,
+    行の自動タグ,
     文字の段,
     文字の画素,
     文字の大きさを読む,
-    type 手のタグ,
     type 文字の大きさ,
   } from './narrow';
 
@@ -239,8 +236,54 @@
       void tick().then(() => 下へ送る(false));
     });
   });
-  /** 大きく見ている画像（`blob:` の URL）。 */
-  let 大きく見る = $state<string | null>(null);
+  /**
+   * **大きく見ている画像の並び**（0.1.65・`./gallery`）。同じ人が続けて流した画像の塊なら、
+   * 開いたまま ← → ・左右の送り・横に払う、で前後へ移れる
+   */
+  let 大きく見る = $state<見ている絵 | null>(null);
+  const 今の絵 = $derived(大きく見る ? (大きく見る.絵たち[大きく見る.位置] ?? null) : null);
+  function 送る絵(向き: -1 | 1) {
+    if (!大きく見る) return;
+    const 次 = めくる(大きく見る, 向き);
+    if (次 === 大きく見る) return;
+    大きく見る = 次;
+    保存の知らせ = null;
+  }
+  /** 開いている間のキー。← → で送り、Esc で閉じる（欄に焦点が無くても効くよう窓で受ける） */
+  function 絵のキー(e: KeyboardEvent) {
+    if (!大きく見る) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      閉じる();
+      return;
+    }
+    const 向き = キーの向き(e.key);
+    if (向き === 0) return;
+    e.preventDefault();
+    送る絵(向き);
+  }
+  /** 払いの始まり。払ったあとの click で閉じないように、払ったかを覚える */
+  let 払い始め: { x: number; y: number } | null = null;
+  let 払った = false;
+  function 払いを始める(e: PointerEvent) {
+    払い始め = { x: e.clientX, y: e.clientY };
+    払った = false;
+  }
+  function 払いを終える(e: PointerEvent) {
+    if (!払い始め) return;
+    const 向き = 払いの向き(e.clientX - 払い始め.x, e.clientY - 払い始め.y);
+    払い始め = null;
+    if (向き === 0) return;
+    払った = true;
+    送る絵(向き);
+  }
+  function 地を押した() {
+    if (払った) {
+      払った = false;
+      return;
+    }
+    閉じる();
+  }
   /** 保存した・できなかったの一言（大きく見ている間だけ出す）。 */
   let 保存の知らせ = $state<string | null>(null);
 
@@ -374,7 +417,7 @@
   }
   let 自分宛てだけ = $state(false);
   let 選んだタグ = $state<string | null>(null);
-  let 開いた塊 = $state(new Set<string>());
+  let タグを開いた = $state(false);
   let 文字 = $state<文字の大きさ>(文字の大きさを読む(覚えを読む('warifu.chat.size')));
   function 文字を選ぶ(段: 文字の大きさ) {
     文字 = 段;
@@ -386,19 +429,6 @@
     大: 'chat.view.size.l',
     特大: 'chat.view.size.xl',
   };
-  let 手 = $state<手のタグ>(手のタグを読む());
-  function 手のタグを読む(): 手のタグ {
-    try {
-      const v = JSON.parse(覚えを読む('warifu.chat.tags') ?? '{}');
-      return v && typeof v === 'object' ? (v as 手のタグ) : {};
-    } catch {
-      return {}; // 壊れた覚えは捨てる（自動のタグはそのまま付く）
-    }
-  }
-  function タグを付け外す(印: string, タグ: string, 付ける: boolean) {
-    手 = タグを替える(手, 印, タグ, 付ける);
-    覚えを書く('warifu.chat.tags', JSON.stringify(手));
-  }
   /** このルームで話したエージェントの名札（呼んだ名から製品を引く） */
   const 呼べる札 = $derived([
     ...new Set([
@@ -407,21 +437,22 @@
     ]),
   ]);
   const 自分の印 = $derived(自分の発言の印(会話));
-  const 行のタグたち = $derived(描く行.map((l) => 行のタグ(l, 呼べる札, 手)));
+  const 行のタグたち = $derived(描く行.map((l) => 行の自動タグ(l, 呼べる札)));
   /** 上に並べるタグ（多い順） */
   const すべてのタグ = $derived.by(() => {
     const 数 = new Map<string, number>();
     for (const tags of 行のタグたち) for (const tg of tags) 数.set(tg, (数.get(tg) ?? 0) + 1);
     return [...数.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([tg]) => tg);
   });
-  const 並び = $derived(
-    並べる(
-      描く行,
-      (j) =>
-        (!自分宛てだけ || 自分宛てか(描く行[j], 自分の呼ばれる名, 自分の印)) &&
-        (選んだタグ === null || (行のタグたち[j] ?? []).includes(選んだタグ)),
-      開いた塊,
-    ),
+  /** 描く行のうち、絞りに合う行（描く行の中の位置・届いた順のまま） */
+  const 見せる行 = $derived(
+    描く行
+      .map((_, j) => j)
+      .filter(
+        (j) =>
+          (!自分宛てだけ || 自分宛てか(描く行[j], 自分の呼ばれる名, 自分の印)) &&
+          (選んだタグ === null || (行のタグたち[j] ?? []).includes(選んだタグ)),
+      ),
   );
   const 絞っている = $derived(自分宛てだけ || 選んだタグ !== null);
   /**
@@ -438,20 +469,6 @@
     });
   });
   const 宛ての未読 = $derived(Math.max(0, 宛ての総数 - (宛てを見た[部屋 ?? ''] ?? 宛ての総数)));
-  function 塊を開け閉め(根: string) {
-    const 次 = new Set(開いた塊);
-    if (!次.delete(根)) 次.add(根);
-    開いた塊 = 次;
-  }
-  /** タグを付け外ししている行（会話の何番目か） */
-  let タグを直す行 = $state<number | null>(null);
-  let 新しいタグ = $state('');
-  function 新しいタグを足す(印: string) {
-    const 名 = タグの名を整える(新しいタグ);
-    if (!名) return;
-    タグを付け外す(印, 名, true);
-    新しいタグ = '';
-  }
 
   /** ［前を読む］。足した分だけ上に伸びるので、読んでいた位置を保つ */
   async function 前を読む() {
@@ -733,13 +750,6 @@
                   >{/each}</span
               >{/if}
             {#if line.留守中}<span class="late">{t('chat.late')}</span>{/if}
-            {#each 行のタグたち[j] ?? [] as tg (tg)}<button
-                type="button"
-                class="tag-chip"
-                class:on={選んだタグ === tg}
-                title={t('chat.view.tag.title')}
-                onclick={() => (選んだタグ = 選んだタグ === tg ? null : tg)}>#{tg}</button
-              >{/each}
             {#if 時刻の札(line)}<span class="at">{時刻の札(line)}</span>{/if}
             <!-- **本文を写す**（11-11）。選んで写すと名前や時刻まで混ざるので、本文だけを写す -->
             <button
@@ -762,16 +772,6 @@
                 aria-label={t('chat.react.add')}
                 aria-expanded={反応を選ぶ行 === i}
                 onclick={() => (反応を選ぶ行 = 反応を選ぶ行 === i ? null : i)}><Icon name="check" size={12} /></button
-              >{/if}{#if line.印 && !line.system}<button
-                type="button"
-                class="copy tag-edit"
-                title={t('chat.tag.edit')}
-                aria-label={t('chat.tag.edit')}
-                aria-expanded={タグを直す行 === i}
-                onclick={() => {
-                  タグを直す行 = タグを直す行 === i ? null : i;
-                  新しいタグ = '';
-                }}>#</button
               >{/if}{#if 写した行 === i}<span class="copied" role="status">{t('chat.copied')}</span>{/if}
           </div>
           <!-- **吹き出しと「もっと見る」を 1 つの塊に**（0.1.48）。押し所は吹き出しの右下に付ける
@@ -806,7 +806,7 @@
             />{#if line.画像 && !塊の絵}<button
                 type="button"
                 class="pic"
-                onclick={() => (大きく見る = line.画像 ?? null)}
+                onclick={() => line.画像 && (大きく見る = 絵を開く([line.画像], line.画像))}
                 ><img
                   onload={絵が開いた}
                   src={line.画像}
@@ -823,7 +823,15 @@
             <div class="pics">
               {#each 塊の絵 as 絵, n (n)}
                 <div class="thumb" data-mark={絵.頭 ? undefined : 絵.行.印}>
-                  <button type="button" class="pic" onclick={() => (大きく見る = 絵.行.画像 ?? null)}
+                  <button
+                    type="button"
+                    class="pic"
+                    onclick={() =>
+                      絵.行.画像 &&
+                      (大きく見る = 絵を開く(
+                        塊の絵.flatMap((x) => (x.行.画像 ? [x.行.画像] : [])),
+                        絵.行.画像,
+                      ))}
                     ><img
                       onload={絵が開いた}
                       src={絵.行.画像}
@@ -876,27 +884,6 @@
               {/each}
             </div>
           {/if}
-          {#if タグを直す行 === i && line.印}
-            {@const 印 = line.印}
-            <!-- **タグの付け外し**（0.1.64）。付いているものは押して外し、ほかのタグは押して足す。新しい名だけ打つ -->
-            <div class="tag-pick" role="group" aria-label={t('chat.tag.edit')}>
-              {#each 行のタグたち[j] ?? [] as tg (tg)}<button
-                  type="button"
-                  class="react mine"
-                  title={format(t('chat.tag.remove'), { tag: tg })}
-                  onclick={() => タグを付け外す(印, tg, false)}>#{tg} ×</button
-                >{/each}
-              {#each すべてのタグ.filter((tg) => !(行のタグたち[j] ?? []).includes(tg)) as tg (tg)}<button
-                  type="button"
-                  class="react"
-                  onclick={() => タグを付け外す(印, tg, true)}>＋#{tg}</button
-                >{/each}
-              <form class="tag-new" onsubmit={(e) => { e.preventDefault(); 新しいタグを足す(印); }}>
-                <input type="text" bind:value={新しいタグ} placeholder={t('chat.tag.placeholder')} aria-label={t('chat.tag.placeholder')} maxlength="40" />
-                <button type="submit" class="btn small quiet" disabled={!タグの名を整える(新しいタグ)}>{t('chat.tag.add')}</button>
-              </form>
-            </div>
-          {/if}
           {#if 宛て || 写し || line.届き || 受け}
             <div class="foot">
               {#if 宛て}<span class="mark to-me-mark">{t('chat.mention.me')}</span>{/if}
@@ -947,12 +934,36 @@
     <button type="button" class="chip" class:on={自分宛てだけ} aria-pressed={自分宛てだけ} title={t('chat.view.toMe.title')} onclick={() => (自分宛てだけ = !自分宛てだけ)}
       >{t('chat.view.toMe')}{#if 宛ての未読 > 0}<span class="badge" title={format(t('chat.view.unread'), { n: String(宛ての未読) })}>{宛ての未読}</span>{/if}</button
     >
-    {#each すべてのタグ as tg (tg)}<button type="button" class="chip" class:on={選んだタグ === tg} aria-pressed={選んだタグ === tg} title={t('chat.view.tag.title')} onclick={() => (選んだタグ = 選んだタグ === tg ? null : tg)}>#{tg}</button>{/each}
+    <!-- **タグは畳んでおく**（0.1.65）。席が多い部屋で全部並べると数段に膨らみ、会話の欄を押し下げていた。
+         ［タグ］を押したときだけ下に並べ、選んだら畳む -->
+    {#if すべてのタグ.length > 0}<button
+        type="button"
+        class="chip"
+        class:on={選んだタグ !== null}
+        aria-expanded={タグを開いた}
+        title={t('chat.view.tag.title')}
+        onclick={() => (タグを開いた = !タグを開いた)}
+        >{選んだタグ !== null ? `#${選んだタグ}` : format(t('chat.view.tags.n'), { n: String(すべてのタグ.length) })} ▾</button
+      >{#if 選んだタグ !== null}<button type="button" class="chip" title={t('chat.view.clear')} aria-label={t('chat.view.clear')} onclick={() => (選んだタグ = null)}>×</button>{/if}{/if}
     <span class="size" role="group" aria-label={t('chat.view.size.title')} title={t('chat.view.size.title')}>
       <span class="size-label">{t('chat.view.size')}</span>
       {#each 文字の段 as 段 (段)}<button type="button" class:on={文字 === 段} aria-pressed={文字 === 段} onclick={() => 文字を選ぶ(段)}>{t(段の文言[段])}</button>{/each}
     </span>
   </div>
+  {#if タグを開いた && すべてのタグ.length > 0}
+    <div class="tag-list" role="group" aria-label={t('chat.view.tags')}>
+      {#each すべてのタグ as tg (tg)}<button
+          type="button"
+          class="chip"
+          class:on={選んだタグ === tg}
+          aria-pressed={選んだタグ === tg}
+          onclick={() => {
+            選んだタグ = 選んだタグ === tg ? null : tg;
+            タグを開いた = false;
+          }}>#{tg}</button
+        >{/each}
+    </div>
+  {/if}
   <div class="talkwrap">
     <div class="talk" bind:this={欄} onscroll={動かした}>
     {#if 会話.length === 0}
@@ -963,25 +974,11 @@
         >{format(t('chat.earlier'), { n: String(Math.min(一度に描く行, 頭)) })}</button
       >
     {/if}
-    {#if 絞っている && 並び.length === 0 && 会話.length > 0}
+    {#if 絞っている && 見せる行.length === 0 && 会話.length > 0}
       <p class="hint view-none">{t('chat.view.none')} <button type="button" class="btn small quiet" onclick={() => { 自分宛てだけ = false; 選んだタグ = null; }}>{t('chat.view.clear')}</button></p>
     {/if}
-    {#each 並び as 置き (置き.添字)}
-      {#if 置き.塊}
-        {@const 塊 = 置き.塊}
-        <!-- **スレッド**（0.1.64）。返信でつながった発言を 1 つの塊にし、最初は最新の 1 件だけ見せる -->
-        <div class="thread" class:open={!塊.閉じた}>
-          <button type="button" class="thread-toggle" aria-expanded={!塊.閉じた} onclick={() => 塊を開け閉め(塊.根)}
-            >{塊.閉じた ? format(t('chat.thread.open'), { n: String(塊.行.length) }) : t('chat.thread.close')}</button
-          >
-          {#each 塊.閉じた ? [置き.添字] : 塊.行 as k (k)}{@render 行を描く(k)}{/each}
-          {#if 描く行[置き.添字]?.印}<button type="button" class="thread-reply" onclick={() => 返信を始める(描く行[置き.添字])}
-              ><Icon name="reply" size={12} />{t('chat.thread.reply')}</button
-            >{/if}
-        </div>
-      {:else}
-        {@render 行を描く(置き.添字)}
-      {/if}
+    {#each 見せる行 as j (頭 + j)}
+      {@render 行を描く(j)}
     {/each}
     </div>
     <!-- **新しい発言が来たことを、読み返している人にも知らせる。**
@@ -1152,17 +1149,50 @@
   </div>
 </div>
 
-{#if 大きく見る}
-  <!-- **押した画像を大きく見る。**Esc か、どこかを押せば閉じる -->
+<svelte:window onkeydown={絵のキー} />
+
+{#if 大きく見る && 今の絵}
+  {@const 枚数 = 大きく見る.絵たち.length}
+  <!-- **押した画像を大きく見る。**Esc か、どこかを押せば閉じる。
+       続けて流した画像なら ← → ・左右の送り・横に払う、で前後へ（0.1.65） -->
   <div
     class="lightbox"
     role="dialog"
     aria-modal="true"
     tabindex="-1"
-    onclick={閉じる}
-    onkeydown={(e) => e.key === 'Escape' && 閉じる()}
+    onclick={地を押した}
+    onkeydown={() => {}}
+    onpointerdown={払いを始める}
+    onpointerup={払いを終える}
   >
-    <img src={大きく見る} alt="" />
+    <img src={今の絵} alt="" draggable="false" />
+    {#if 枚数 > 1}
+      <button
+        type="button"
+        class="lightbox-nav prev"
+        title={t('chat.image.prev')}
+        aria-label={t('chat.image.prev')}
+        disabled={大きく見る.位置 === 0}
+        onclick={(e) => {
+          e.stopPropagation();
+          送る絵(-1);
+        }}>‹</button
+      >
+      <button
+        type="button"
+        class="lightbox-nav next"
+        title={t('chat.image.next')}
+        aria-label={t('chat.image.next')}
+        disabled={大きく見る.位置 === 枚数 - 1}
+        onclick={(e) => {
+          e.stopPropagation();
+          送る絵(1);
+        }}>›</button
+      >
+      <p class="lightbox-count" aria-live="polite">
+        {format(t('chat.image.count'), { n: String(大きく見る.位置 + 1), total: String(枚数) })}
+      </p>
+    {/if}
     <div class="lightbox-actions">
       {#if 画像を保存}
         <button
@@ -1170,7 +1200,7 @@
           class="quiet"
           onclick={(e) => {
             e.stopPropagation();
-            if (大きく見る) void 保存する(大きく見る);
+            if (今の絵) void 保存する(今の絵);
           }}
         >
           <Icon name="download" />{t('chat.image.save')}
@@ -1327,6 +1357,46 @@
   .lightbox-actions button {
     color: #fff;
   }
+  /* **左右の送り**（0.1.65）。地を押すと閉じるので、ボタンは押しやすく大きく置く */
+  .lightbox-nav {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 48px;
+    height: 72px;
+    font-size: 40px;
+    line-height: 1;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.45);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+  }
+  .lightbox-nav.prev {
+    left: var(--space-3);
+  }
+  .lightbox-nav.next {
+    right: var(--space-3);
+  }
+  .lightbox-nav:disabled {
+    opacity: 0.3;
+    cursor: default;
+  }
+  .lightbox-count {
+    position: absolute;
+    top: var(--space-3);
+    left: 50%;
+    transform: translateX(-50%);
+    margin: 0;
+    padding: 2px 12px;
+    font-variant-numeric: tabular-nums;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.55);
+    border-radius: var(--radius-full);
+  }
+  .lightbox {
+    touch-action: pan-y;
+  }
   .lightbox-note {
     position: absolute;
     bottom: var(--space-3);
@@ -1442,10 +1512,10 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 2px;
-    margin: 0 0 var(--space-3);
-    /* **文字の大きさは人が選ぶ**（0.1.64・小・中・大・特大）。本文は選んだ大きさ、名前や時刻はそのまま */
+    margin: 0 0 var(--space-2);
+    /* **文字の大きさは人が選ぶ**（小・中・大・特大）。中は 0.1.63 と同じ。本文は選んだ大きさ、名前や時刻はそのまま */
     font-size: var(--chat-size, var(--text-sm-size));
-    line-height: 1.6;
+    line-height: max(var(--text-sm-line), calc(var(--chat-size, var(--text-sm-size)) * 1.5));
   }
   /* **この機械から出た発言は右**（自分とこの機械のエージェント） */
   .line.right {
@@ -1471,8 +1541,7 @@
   }
   .bubble {
     max-width: 100%;
-    /* 余白を多めに・角を丸く（0.1.64） */
-    padding: 8px 14px;
+    padding: 6px 10px;
     /* 打った改行は、本文の塊の側（`Markdown.svelte`）で見せる。ここで pre-wrap にすると、
        塊と塊のあいだの改行まで空の行に見える。折り返しは効かせる */
     overflow-wrap: anywhere;
@@ -1480,7 +1549,7 @@
     color: var(--text-primary);
     background: var(--bg-elevated);
     border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius-md);
   }
   .line.mine .bubble {
     background: var(--accent-subtle);
@@ -1767,6 +1836,11 @@
   }
 
   /* 知らせの行は時刻と本文が横に並ぶので、間を空ける */
+  /* 入退室の知らせは、選んだ文字の大きさに付いていかない（大にすると知らせが本文より目立っていた） */
+  .line.system {
+    font-size: var(--text-xs-size);
+    line-height: var(--text-xs-line);
+  }
   .line.system .at {
     margin-right: 6px;
   }
@@ -1916,6 +1990,44 @@
     align-items: center;
     gap: 6px;
   }
+  /* 1 行に収める（折り返して段を増やさない）。文字の大きさは右に寄せる */
+  .view-bar {
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+  .view-bar .chip {
+    flex: none;
+    white-space: nowrap;
+  }
+  /* 開いたタグの並び。3 段を超えたら中で動かし、会話の欄を押し下げすぎない */
+  .tag-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-height: 7.5em;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: var(--space-2);
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+  }
+  .tag-list .chip {
+    padding: 2px 10px;
+    font: inherit;
+    font-size: var(--text-xs-size);
+    color: var(--text-secondary);
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-full);
+    cursor: pointer;
+  }
+  .tag-list .chip.on {
+    font-weight: 600;
+    color: var(--accent);
+    background: var(--accent-subtle);
+    border-color: var(--accent-border);
+  }
   .view-bar .chip,
   .size button {
     display: inline-flex;
@@ -1963,80 +2075,5 @@
     align-items: center;
     gap: var(--space-2);
     padding: var(--space-3);
-  }
-  /* 行の頭のタグ。押すとそのタグで絞る */
-  .tag-chip {
-    padding: 0 6px;
-    font: inherit;
-    font-size: var(--text-2xs-size);
-    color: var(--text-secondary);
-    background: var(--bg-subtle);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-full);
-    cursor: pointer;
-  }
-  .tag-chip.on {
-    font-weight: 600;
-    color: var(--accent);
-    border-color: var(--accent-border);
-  }
-  .tag-edit {
-    font-weight: 700;
-  }
-  .tag-pick {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px;
-    max-width: min(80%, 42em);
-    margin-top: 4px;
-  }
-  .tag-new {
-    display: inline-flex;
-    gap: 4px;
-  }
-  .tag-new input {
-    width: 9em;
-    padding: 2px 8px;
-    font: inherit;
-    font-size: var(--text-xs-size);
-    color: var(--text-primary);
-    background: var(--bg-elevated);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-  }
-  /* **スレッドの塊**（0.1.64）。左に線を引いて、1 つの話だと分かるようにする */
-  .thread {
-    display: flex;
-    flex-direction: column;
-    margin: 0 0 var(--space-3);
-    padding: var(--space-2) 0 var(--space-2) var(--space-3);
-    border-left: 3px solid var(--border-strong);
-    border-radius: 0 var(--radius-md) var(--radius-md) 0;
-  }
-  .thread.open {
-    background: var(--bg-subtle);
-  }
-  .thread-toggle,
-  .thread-reply {
-    align-self: flex-start;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    margin: 0 0 var(--space-2);
-    padding: 2px 10px;
-    font: inherit;
-    font-size: var(--text-xs-size);
-    color: var(--info-fg);
-    background: var(--info-bg);
-    border: none;
-    border-radius: var(--radius-full);
-    cursor: pointer;
-  }
-  .thread-reply {
-    margin: 0;
-    color: var(--text-secondary);
-    background: transparent;
-    border: 1px dashed var(--border-strong);
   }
 </style>

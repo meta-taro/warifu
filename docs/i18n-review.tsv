@@ -66,8 +66,11 @@ chat.image.alt	Image from {who}	{who} が送った画像	{who} 发来的图片	{
 chat.image.attach	Attach images (as many as you like; pasting works too. They go out with your text when you press Send. Dragged-in images are sent right away. Large images are shrunk before sending)	画像を添える（何枚でも。貼り付けでも添えられます。［送る］で文字と一緒に送ります。ドラッグした画像はすぐ送ります。大きい画像は縮めて送ります）	添加图片（可多张；也可以粘贴。按［发送］时与文字一起发出。拖进来的图片会立即发送。大图会先缩小再发送）	이미지 첨부 (여러 장 가능. 붙여넣기로도 첨부됩니다. [보내기]를 누르면 글과 함께 보냅니다. 끌어다 놓은 이미지는 바로 보냅니다. 큰 이미지는 줄여서 보냅니다)				
 chat.image.attached	Attached images	添えた画像	已添加的图片	첨부한 이미지				
 chat.image.close	Close	閉じる	关闭	닫기				
+chat.image.count	{n} / {total}	{n} / {total}	{n} / {total}	{n} / {total}				
+chat.image.next	Next image (→)	次の画像（→）	下一张（→）	다음 이미지 (→)				
 chat.image.nobody	Images go to the people in the room. Nobody from another machine is here right now.	画像はルームの相手に届きます。いまはほかの機械の人がいません。	图片会送到房间里的人。现在没有其他机器的人在。	이미지는 방에 있는 사람에게 갑니다. 지금은 다른 기기의 사람이 없습니다.		「いまは」を落とさないこと —— 相手が入れば送れる。		
 chat.image.notKept	[An image was here. It was received before the restart and can no longer be shown]	［画像がありました。立ち上げ直す前のものなので、見られません］	［此处有一张图片。它是重新启动之前收到的，已无法显示］	［여기에 이미지가 있었습니다. 다시 시작하기 전에 받은 것이라 볼 수 없습니다］				
+chat.image.prev	Previous image (←)	前の画像（←）	上一张（←）	이전 이미지 (←)				
 chat.image.remove	Remove this image	この画像を外す	移除这张图片	이 이미지 빼기				
 chat.image.save	Save to Downloads	ダウンロードに保存	保存到下载	다운로드에 저장				
 chat.image.saveFailed	Could not save: {why}	保存できませんでした: {why}	无法保存：{why}	저장하지 못했습니다: {why}				
@@ -127,13 +130,6 @@ chat.secret.kind.roomkey	a full room key	ルームキーの全文	完整的房�
 chat.secret.send	Send anyway	それでも送る	仍然发送	그래도 보내기	★	確かめたうえで、取り消せないことを承知して送る押し所。「送信」だけの訳にしないこと（ふだんの送る押し所と見分けが付かなくなる）。		
 chat.send	Send	送る	发送	보내기				
 chat.shared	This is not a conversation with the person you picked.	ここは、選んだ相手だけの会話ではありません。	这里不是只和所选对方的会话。	여기는 고른 상대만의 대화가 아닙니다.	★	**会話は 1 本しか無い。**選んだ相手の隣に並んでいても、その人だけに届くのではない。「この相手にだけ届きます」「非公開の会話です」「ダイレクトメッセージ」と読める訳にしないこと。**個別に届くと誤解した人は、見られたくないものを書く。**		
-chat.tag.add	Add	足す	添加	추가				
-chat.tag.edit	Edit tags	タグを付け外し	编辑标签	태그 편집				
-chat.tag.placeholder	New tag	新しいタグ	新标签	새 태그				
-chat.tag.remove	Remove "{tag}"	「{tag}」を外す	移除"{tag}"	"{tag}" 제거				
-chat.thread.close	Collapse thread	スレッドを畳む	收起话题	스레드 접기				
-chat.thread.open	Show all {n} in thread	スレッドの {n} 件を開く	展开该话题的 {n} 条	스레드 {n}개 펼치기				
-chat.thread.reply	Reply in thread	このスレッドに返信	在此话题中回复	이 스레드에 답글				
 chat.title	Chat	文字で話す	文字聊天	문자로 대화				
 chat.to.alone	Nobody else is here yet	まだ誰も入っていません	这里还没有其他人	아직 아무도 없습니다				
 chat.to.desk	To {name} only	{name} だけへ	仅发送给 {name}	{name}에게만				
@@ -152,6 +148,7 @@ chat.view.size.title	Text size (remembered on this computer)	文字の大きさ�
 chat.view.size.xl	XL	特大	特大	아주 크게				
 chat.view.tag.title	Show only this tag (press again to clear)	このタグの発言だけを出す（もう一度押すと戻す）	只显示此标签（再按一次取消）	이 태그만 보기 (다시 누르면 해제)				
 chat.view.tags	Tags	タグ	标签	태그				
+chat.view.tags.n	Tags ({n})	タグ（{n}）	标签（{n}）	태그 ({n})				
 chat.view.toMe	For me	自分宛て	给我的	나에게 온 것				
 chat.view.toMe.title	Show only messages that @mention you, @all, or reply to you	自分を @ で呼んだ発言・@all・自分の発言への返信だけを出す	只显示 @ 你、@all 或回复你的发言	나를 @ 부른 글, @all, 내 글에 단 답글만 보기				
 chat.view.unread	Unopened messages for you: {n}	自分宛てで、まだ開いていない発言: {n} 件	未打开的给你的发言：{n} 条	아직 열지 않은 나에게 온 글: {n}개				
