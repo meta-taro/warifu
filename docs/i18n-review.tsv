@@ -127,6 +127,13 @@ chat.secret.kind.roomkey	a full room key	ルームキーの全文	完整的房�
 chat.secret.send	Send anyway	それでも送る	仍然发送	그래도 보내기	★	確かめたうえで、取り消せないことを承知して送る押し所。「送信」だけの訳にしないこと（ふだんの送る押し所と見分けが付かなくなる）。		
 chat.send	Send	送る	发送	보내기				
 chat.shared	This is not a conversation with the person you picked.	ここは、選んだ相手だけの会話ではありません。	这里不是只和所选对方的会话。	여기는 고른 상대만의 대화가 아닙니다.	★	**会話は 1 本しか無い。**選んだ相手の隣に並んでいても、その人だけに届くのではない。「この相手にだけ届きます」「非公開の会話です」「ダイレクトメッセージ」と読める訳にしないこと。**個別に届くと誤解した人は、見られたくないものを書く。**		
+chat.tag.add	Add	足す	添加	추가				
+chat.tag.edit	Edit tags	タグを付け外し	编辑标签	태그 편집				
+chat.tag.placeholder	New tag	新しいタグ	新标签	새 태그				
+chat.tag.remove	Remove "{tag}"	「{tag}」を外す	移除"{tag}"	"{tag}" 제거				
+chat.thread.close	Collapse thread	スレッドを畳む	收起话题	스레드 접기				
+chat.thread.open	Show all {n} in thread	スレッドの {n} 件を開く	展开该话题的 {n} 条	스레드 {n}개 펼치기				
+chat.thread.reply	Reply in thread	このスレッドに返信	在此话题中回复	이 스레드에 답글				
 chat.title	Chat	文字で話す	文字聊天	문자로 대화				
 chat.to.alone	Nobody else is here yet	まだ誰も入っていません	这里还没有其他人	아직 아무도 없습니다				
 chat.to.desk	To {name} only	{name} だけへ	仅发送给 {name}	{name}에게만				
@@ -134,6 +141,20 @@ chat.to.none	Cannot send right now	いま送れません	现在无法发送	지�
 chat.to.room	To {name} ({n} people)	{name}（{n} 人）へ	发送给 {name}（{n} 人）	{name}（{n}명）에게				
 chat.to.room.nth	To room {nth} ({n} people)	ルーム {nth}（{n} 人）へ	发送给 房间 {nth}（{n} 人）	룸 {nth}（{n}명）에게				
 chat.to.sealed	To {name} only (held for while they are away)	{name} だけへ（留守中の受け取りに預けます）	仅发送给 {name}（对方不在时代为保管）	{name}에게만 (자리를 비운 동안 맡아 둡니다)				
+chat.view.clear	Clear filters	絞りを外す	清除筛选	필터 해제				
+chat.view.label	Filters	絞り込み	筛选	필터				
+chat.view.none	No messages match these filters	絞った条件に合う発言はありません	没有符合筛选条件的发言	필터에 맞는 글이 없습니다				
+chat.view.size	Text	文字	字号	글자				
+chat.view.size.l	L	大	大	크게				
+chat.view.size.m	M	中	中	보통				
+chat.view.size.s	S	小	小	작게				
+chat.view.size.title	Text size (remembered on this computer)	文字の大きさ（この機械で覚えます）	字号（在这台电脑上记住）	글자 크기 (이 컴퓨터에서 기억)				
+chat.view.size.xl	XL	特大	特大	아주 크게				
+chat.view.tag.title	Show only this tag (press again to clear)	このタグの発言だけを出す（もう一度押すと戻す）	只显示此标签（再按一次取消）	이 태그만 보기 (다시 누르면 해제)				
+chat.view.tags	Tags	タグ	标签	태그				
+chat.view.toMe	For me	自分宛て	给我的	나에게 온 것				
+chat.view.toMe.title	Show only messages that @mention you, @all, or reply to you	自分を @ で呼んだ発言・@all・自分の発言への返信だけを出す	只显示 @ 你、@all 或回复你的发言	나를 @ 부른 글, @all, 내 글에 단 답글만 보기				
+chat.view.unread	Unopened messages for you: {n}	自分宛てで、まだ開いていない発言: {n} 件	未打开的给你的发言：{n} 条	아직 열지 않은 나에게 온 글: {n}개				
 cli.ahead	The warifu command on this PC ({ver}) is newer than the app. Update the app. {path}	この PC の warifu コマンド（{ver}）のほうが新しいです。画面を上げてください。{path}	这台电脑上的 warifu 命令（{ver}）比界面更新。请更新界面。{path}	이 PC 의 warifu 명령({ver})이 화면보다 새롭습니다. 화면을 올려 주세요. {path}				
 cli.bundleStale	The warifu command inside the app is still old ({ver}, {path}). An agent was using it during the update, so it could not be replaced. Close every agent, then install this version again. After that, run warifu setup once: agents will use a copy outside the app, and future updates will not get stuck.	画面の中の warifu コマンドが古いまま残っています（{ver}・{path}）。更新のとき、エージェントが使っていて書き換えられませんでした。エージェントをすべて閉じてから、この版をもう一度入れてください。そのあと warifu setup を 1 回打つと、エージェントは画面の外に写したコマンドを使うようになり、次からは止まりません。	界面内的 warifu 命令仍是旧版（{ver}・{path}）。更新时代理正在使用它，所以无法替换。请关闭所有代理，然后重新安装此版本。之后运行一次 warifu setup，代理将使用复制到界面外的命令，以后更新不会再卡住。	화면 안의 warifu 명령이 아직 옛 버전입니다({ver}・{path}). 업데이트할 때 에이전트가 사용 중이어서 바꾸지 못했습니다. 에이전트를 모두 닫은 뒤 이 버전을 다시 설치해 주세요. 그다음 warifu setup 을 한 번 실행하면 에이전트가 화면 밖으로 복사한 명령을 쓰게 되어, 다음부터는 멈추지 않습니다.				
 cli.old	The warifu command on this PC is still old ({ver}). Delete {path}, then put the new one in place (overwriting it can leave a command that will not start). Updating the app does not update the command.	この PC の warifu コマンドが古いままです（{ver}）。{path} を消してから、新しいものを置いてください（上書きすると、起動しなくなることがあります）。画面だけ上げても、コマンドは上がりません。	这台电脑上的 warifu 命令还是旧版（{ver}）。请先删除 {path}，再放入新的（直接覆盖可能导致无法启动）。只更新界面不会更新命令。	이 PC 의 warifu 명령이 아직 옛 버전입니다({ver}). {path} 를 지운 뒤 새것을 놓아 주세요(덮어쓰면 실행되지 않을 수 있습니다). 화면만 올려도 명령은 올라가지 않습니다.				

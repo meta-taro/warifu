@@ -108,6 +108,27 @@ export type MessageKey =
   | 'chat.ack.waiting'
   | 'chat.ack.how'
   | 'chat.react.add'
+  | 'chat.view.label'
+  | 'chat.view.toMe'
+  | 'chat.view.toMe.title'
+  | 'chat.view.unread'
+  | 'chat.view.tags'
+  | 'chat.view.tag.title'
+  | 'chat.view.size'
+  | 'chat.view.size.s'
+  | 'chat.view.size.m'
+  | 'chat.view.size.l'
+  | 'chat.view.size.xl'
+  | 'chat.view.size.title'
+  | 'chat.view.none'
+  | 'chat.view.clear'
+  | 'chat.thread.open'
+  | 'chat.thread.close'
+  | 'chat.thread.reply'
+  | 'chat.tag.edit'
+  | 'chat.tag.add'
+  | 'chat.tag.placeholder'
+  | 'chat.tag.remove'
   | 'chat.react.who'
   | 'chat.react.mine'
   | 'chat.react.thanks'
@@ -822,6 +843,27 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.ack.waiting': 'まだ受けていない（{n} 分）',
     'chat.ack.how': '押した・返事を書いた・エージェントが読んだ、のどれかで返ります。画面に出ただけでは返りません（既読ではありません）',
     'chat.react.add': '反応を付ける',
+    'chat.view.label': '絞り込み',
+    'chat.view.toMe': '自分宛て',
+    'chat.view.toMe.title': '自分を @ で呼んだ発言・@all・自分の発言への返信だけを出す',
+    'chat.view.unread': '自分宛てで、まだ開いていない発言: {n} 件',
+    'chat.view.tags': 'タグ',
+    'chat.view.tag.title': 'このタグの発言だけを出す（もう一度押すと戻す）',
+    'chat.view.size': '文字',
+    'chat.view.size.s': '小',
+    'chat.view.size.m': '中',
+    'chat.view.size.l': '大',
+    'chat.view.size.xl': '特大',
+    'chat.view.size.title': '文字の大きさ（この機械で覚えます）',
+    'chat.view.none': '絞った条件に合う発言はありません',
+    'chat.view.clear': '絞りを外す',
+    'chat.thread.open': 'スレッドの {n} 件を開く',
+    'chat.thread.close': 'スレッドを畳む',
+    'chat.thread.reply': 'このスレッドに返信',
+    'chat.tag.edit': 'タグを付け外し',
+    'chat.tag.add': '足す',
+    'chat.tag.placeholder': '新しいタグ',
+    'chat.tag.remove': '「{tag}」を外す',
     'chat.react.who': '{who} が付けました',
     'chat.react.mine': '{who} が付けました。押すと外します',
     'chat.react.thanks': 'ありがとうございます',
@@ -1443,6 +1485,27 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.ack.waiting': 'Not acknowledged yet ({n} min)',
     'chat.ack.how': 'Comes back when they press it, reply, or their agent reads it. Showing on their screen alone does not count (this is not a read receipt)',
     'chat.react.add': 'Add a reaction',
+    'chat.view.label': 'Filters',
+    'chat.view.toMe': 'For me',
+    'chat.view.toMe.title': 'Show only messages that @mention you, @all, or reply to you',
+    'chat.view.unread': 'Unopened messages for you: {n}',
+    'chat.view.tags': 'Tags',
+    'chat.view.tag.title': 'Show only this tag (press again to clear)',
+    'chat.view.size': 'Text',
+    'chat.view.size.s': 'S',
+    'chat.view.size.m': 'M',
+    'chat.view.size.l': 'L',
+    'chat.view.size.xl': 'XL',
+    'chat.view.size.title': 'Text size (remembered on this computer)',
+    'chat.view.none': 'No messages match these filters',
+    'chat.view.clear': 'Clear filters',
+    'chat.thread.open': 'Show all {n} in thread',
+    'chat.thread.close': 'Collapse thread',
+    'chat.thread.reply': 'Reply in thread',
+    'chat.tag.edit': 'Edit tags',
+    'chat.tag.add': 'Add',
+    'chat.tag.placeholder': 'New tag',
+    'chat.tag.remove': 'Remove "{tag}"',
     'chat.react.who': 'Added by {who}',
     'chat.react.mine': 'Added by {who}. Press to remove',
     'chat.react.thanks': 'Thank you',
@@ -2062,6 +2125,27 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.ack.waiting': '尚未确认（{n} 分钟）',
     'chat.ack.how': '对方点击、回复或其代理读取后才会返回。仅显示在屏幕上不算（这不是已读回执）',
     'chat.react.add': '添加回应',
+    'chat.view.label': '筛选',
+    'chat.view.toMe': '给我的',
+    'chat.view.toMe.title': '只显示 @ 你、@all 或回复你的发言',
+    'chat.view.unread': '未打开的给你的发言：{n} 条',
+    'chat.view.tags': '标签',
+    'chat.view.tag.title': '只显示此标签（再按一次取消）',
+    'chat.view.size': '字号',
+    'chat.view.size.s': '小',
+    'chat.view.size.m': '中',
+    'chat.view.size.l': '大',
+    'chat.view.size.xl': '特大',
+    'chat.view.size.title': '字号（在这台电脑上记住）',
+    'chat.view.none': '没有符合筛选条件的发言',
+    'chat.view.clear': '清除筛选',
+    'chat.thread.open': '展开该话题的 {n} 条',
+    'chat.thread.close': '收起话题',
+    'chat.thread.reply': '在此话题中回复',
+    'chat.tag.edit': '编辑标签',
+    'chat.tag.add': '添加',
+    'chat.tag.placeholder': '新标签',
+    'chat.tag.remove': '移除"{tag}"',
     'chat.react.who': '{who} 添加了',
     'chat.react.mine': '{who} 添加了。点击即可取消',
     'chat.react.thanks': '谢谢',
@@ -2684,6 +2768,27 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.ack.waiting': '아직 확인 안 함（{n}분）',
     'chat.ack.how': '상대가 누르거나 답하거나 에이전트가 읽었을 때만 돌아옵니다. 화면에 뜬 것만으로는 돌아오지 않습니다（읽음 표시가 아닙니다）',
     'chat.react.add': '반응 달기',
+    'chat.view.label': '필터',
+    'chat.view.toMe': '나에게 온 것',
+    'chat.view.toMe.title': '나를 @ 부른 글, @all, 내 글에 단 답글만 보기',
+    'chat.view.unread': '아직 열지 않은 나에게 온 글: {n}개',
+    'chat.view.tags': '태그',
+    'chat.view.tag.title': '이 태그만 보기 (다시 누르면 해제)',
+    'chat.view.size': '글자',
+    'chat.view.size.s': '작게',
+    'chat.view.size.m': '보통',
+    'chat.view.size.l': '크게',
+    'chat.view.size.xl': '아주 크게',
+    'chat.view.size.title': '글자 크기 (이 컴퓨터에서 기억)',
+    'chat.view.none': '필터에 맞는 글이 없습니다',
+    'chat.view.clear': '필터 해제',
+    'chat.thread.open': '스레드 {n}개 펼치기',
+    'chat.thread.close': '스레드 접기',
+    'chat.thread.reply': '이 스레드에 답글',
+    'chat.tag.edit': '태그 편집',
+    'chat.tag.add': '추가',
+    'chat.tag.placeholder': '새 태그',
+    'chat.tag.remove': '"{tag}" 제거',
     'chat.react.who': '{who} 님이 달았습니다',
     'chat.react.mine': '{who} 님이 달았습니다. 누르면 뺍니다',
     'chat.react.thanks': '감사합니다',
