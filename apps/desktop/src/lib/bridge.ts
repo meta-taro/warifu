@@ -832,6 +832,16 @@ export const mailList = () => invoke<受信箱の答え>('mail_list');
 export type 開いたメール = { 本文: string; 外の画像: number; 添付: string[] };
 export const mailOpen = (user: string, uid: number) => invoke<開いたメール>('mail_open', { user, uid });
 
+/** 送信済みの一覧（0.1.66・ヘッダだけ・読むだけ）。読めなかった口は `落ちた` に「口: 訳」で入る。 */
+export type 送信済みの答え = {
+  行たち: import('$lib/mail/sent').送った行[];
+  落ちた: string[];
+  控え無し: boolean;
+};
+export const mailSentList = () => invoke<送信済みの答え>('mail_sent_list');
+/** 送信済みの 1 通を開く（0.1.66・文字だけ・読むだけ）。 */
+export const mailSentOpen = (user: string, uid: number) => invoke<開いたメール>('mail_sent_open', { user, uid });
+
 /** 控えたメールの口（0.1.45・秘密は入っているかだけ）。 */
 export type 控えた口 = {
   user: string;

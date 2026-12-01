@@ -338,6 +338,16 @@ mail.senders.hint	Add only aliases you approved as a send-as address in Gmail. G
 mail.senders.placeholder	Alias address	別名のアドレス	别名地址	별칭 주소				
 mail.senders.remove	Remove {who}	{who} を外す	移除 {who}	{who} 빼기				
 mail.senders.title	Can send as	送れる差出人	可用的发件人	보낼 수 있는 발신자				
+mail.sent	Sent	送信済み	已发送	보낸 메일				
+mail.sent.all	All sent mail	すべての送信済み	全部已发送	모든 보낸 메일				
+mail.sent.empty	No sent mail.	送信済みに通がありません。	没有已发送的邮件。	보낸 메일이 없습니다.				
+mail.sent.failed	Could not read sent mail for: {list}	送信済みを読めなかった口: {list}	无法读取已发送邮件的账户：{list}	보낸 메일을 읽지 못한 계정: {list}				
+mail.sent.from	Sent from: {address}	送った口: {address}	发件账户：{address}	보낸 계정: {address}				
+mail.sent.more	+{n} more	ほか {n}	等 {n} 人	외 {n}				
+mail.sent.noTo	(no recipients)	（宛先なし）	（无收件人）	(받는 사람 없음)				
+mail.sent.pick	Pick a message on the left to read what was sent, as plain text.	左の一覧から 1 通選ぶと、送った本文を文字だけで出します。	从左侧列表选择一封，以纯文本显示发送的正文。	왼쪽 목록에서 한 통을 고르면 보낸 본문을 글자로만 보여 줍니다.				
+mail.sent.readonly	Read-only. Nothing in the sent folder is changed.	読むだけです。送信済みの箱は何も書き換えません。	只读。不会更改已发送文件夹中的任何内容。	읽기만 합니다. 보낸 메일함은 아무것도 바꾸지 않습니다.				
+mail.sent.to	To: {to}	宛先: {to}	收件人：{to}	받는 사람: {to}				
 mail.soon	Coming	これから	即将推出	예정				
 mail.soon.connector	Gateway to ordinary mail	ふつうのメールへ出す口	通往普通邮件的出口	일반 메일로 내보내는 출구				
 mail.soon.connector.desc	Carries mail between a P2P address and ordinary mail. Sending uses the SMTP of your own address. Not available yet.	P2P のアドレスとふつうのメールを行き来させます。送るときは、あなたのアドレスの SMTP を使います。まだ使えません。	在 P2P 地址与普通邮件之间往来。发送时使用你自己地址的 SMTP。暂不可用。	P2P 주소와 일반 메일 사이를 오가게 합니다. 보낼 때는 내 주소의 SMTP를 씁니다. 아직 쓸 수 없습니다.				

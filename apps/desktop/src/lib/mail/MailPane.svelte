@@ -12,6 +12,8 @@
     mailAccounts,
     mailList,
     mailOpen,
+    mailSentList,
+    mailSentOpen,
     standingPasses,
     allowUntilRevoked,
     revokePass,
@@ -29,6 +31,7 @@
   import MailAccounts from './MailAccounts.svelte';
   import MailWhy from './MailWhy.svelte';
   import { 札の鍵 } from './labels';
+  import { 宛先の言い方, 送信済みを絞る, type 送った行 } from './sent';
 
   interface Props {
     locale: Locale;
@@ -55,6 +58,65 @@
   let 見ている = $state<'受信箱' | '口'>('受信箱');
 
   const 組たち = $derived(並べる(口で絞る(行たち, 選んだ口)));
+
+  // **送信済み**（0.1.66）。送った通は前はエージェントの口（sent_list）からしか見られなかった。
+  // 箱を選んだときに初めて読む（受信箱を開くたびに送信済みの箱まで繋がない）。読むだけ
+  let 箱 = $state<'受信箱' | '送信済み'>('受信箱');
+  let 送った行たち = $state<送った行[]>([]);
+  let 送信済みの落ちた = $state<string[]>([]);
+  let 送信済みを読んだ = $state(false);
+  let 送信済みを読んでいる = $state(false);
+  let 送信済みが読めない = $state<string | null>(null);
+  let 選んだ送った = $state<送った行 | null>(null);
+  const 送った並び = $derived(送信済みを絞る(送った行たち, 選んだ口));
+  /** 開いて見せる通。口で絞って一覧から外れた通は出さない（一覧に無い通の本文が残って見えていた） */
+  const 見せる送った = $derived(
+    選んだ送った && 送った並び.some((r) => r.user === 選んだ送った?.user && r.uid === 選んだ送った?.uid) ? 選んだ送った : null,
+  );
+  /** 読めなかった口の知らせ。口で絞っているときは、その口の分だけ */
+  const 見せる落ちた = $derived.by(() => {
+    const 口 = 選んだ口;
+    if (口 === null) return 送信済みの落ちた;
+    return 送信済みの落ちた.filter((l) => l.toLowerCase().startsWith(`${口.toLowerCase()}:`));
+  });
+  const 宛先を言う = (宛先: readonly string[]) =>
+    宛先の言い方(宛先, (n) => format(t('mail.sent.more'), { n: String(n) })) || t('mail.sent.noTo');
+
+  async function 送信済みを読み直す() {
+    送信済みを読んでいる = true;
+    送信済みが読めない = null;
+    try {
+      const 答え = await mailSentList();
+      送った行たち = 答え?.行たち ?? [];
+      送信済みの落ちた = 答え?.落ちた ?? [];
+      送信済みを読んだ = true;
+    } catch (e) {
+      送信済みが読めない = String((e as { message?: string })?.message ?? e);
+    } finally {
+      送信済みを読んでいる = false;
+    }
+  }
+
+  function 箱を選ぶ(次: '受信箱' | '送信済み') {
+    箱 = 次;
+    if (次 === '送信済み' && !送信済みを読んだ && !送信済みを読んでいる) void 送信済みを読み直す();
+  }
+
+  async function 送ったのを選ぶ(行: 送った行) {
+    選んだ送った = 行;
+    // 本文の欄は受信箱と分け合うので、もう片方の選びは外す（前の箱の本文を出さない）
+    選んだ = null;
+    中身 = null;
+    開けない = null;
+    開いている = true;
+    try {
+      中身 = await mailSentOpen(行.user, 行.uid);
+    } catch (e) {
+      開けない = String((e as { message?: string })?.message ?? e);
+    } finally {
+      開いている = false;
+    }
+  }
 
   // **控えた口**（0.1.45）。秘密は入っているかだけを見る。入れるのは人が［アドレスとコネクタ］で打つ
   let 口たち = $state<控えた口[]>([]);
@@ -122,6 +184,7 @@
 
   async function 選ぶ(行: メールの行) {
     選んだ = 行;
+    選んだ送った = null;
     中身 = null;
     開けない = null;
     開いている = true;
@@ -170,7 +233,7 @@
 <div class="mail">
   <!-- **上の帯**（0.1.63）。エージェントに読ませているかを、今の状態として常に出す -->
   <header class="band">
-    <h2><Icon name="mail" size={18} />{t(見ている === '口' ? 'mail.manage' : 'mail.title')}</h2>
+    <h2><Icon name="mail" size={18} />{t(見ている === '口' ? 'mail.manage' : 箱 === '送信済み' ? 'mail.sent' : 'mail.title')}</h2>
     {#if 口たち.length > 0}
       <span class="counts">{format(t('mail.counts'), { n: String(口たち.length), unread: String(未読の数(行たち)) })}</span>
     {/if}
@@ -192,8 +255,9 @@
       onclick={() => {
         void 読み直す();
         void 口を読み直す();
+        if (箱 === '送信済み') void 送信済みを読み直す();
       }}
-      disabled={読んでいる}>{t('mail.reload')}</button
+      disabled={読んでいる || 送信済みを読んでいる}>{t('mail.reload')}</button
     >
     {#if 見ている === '受信箱'}
       <button type="button" class="btn" onclick={() => (見ている = '口')}>{t('mail.manage')}</button>
@@ -216,7 +280,73 @@
           選んだ口 = user;
         }}
         開く={() => (見ている = '口')}
+        {箱}
+        {箱を選ぶ}
       />
+
+      {#if 箱 === '送信済み'}
+        <!-- **送信済み**（0.1.66・読むだけ）。口をまたいで新しい順。読めなかった口は名指しで出す -->
+        <section class="list card" aria-label={t('mail.sent')}>
+          <h3 class="list-title" title={選んだ口 ?? t('mail.sent.all')}>{選んだ口 ? `${t('mail.sent')}・${選んだ口}` : t('mail.sent.all')}</h3>
+          <p class="hint">{t('mail.sent.readonly')}</p>
+          {#if 送信済みを読んでいる}
+            <p class="hint">{t('mail.loading')}</p>
+          {:else if 送信済みが読めない}
+            <p class="warn" role="alert">{送信済みが読めない}</p>
+          {:else}
+            {#if 見せる落ちた.length > 0}
+              <p class="warn" role="alert">{format(t('mail.sent.failed'), { list: 見せる落ちた.join('／') })}</p>
+            {/if}
+            {#if 送った並び.length === 0}
+              <p class="hint">{t('mail.sent.empty')}</p>
+            {/if}
+            <ul>
+              {#each 送った並び as 行 (行.user + 行.uid)}
+                <li>
+                  <button
+                    type="button"
+                    class="row"
+                    class:on={選んだ送った?.uid === 行.uid && 選んだ送った?.user === 行.user}
+                    onclick={() => void 送ったのを選ぶ(行)}
+                  >
+                    <span class="who-line">
+                      {#if 点を出す}<span
+                          class="dot"
+                          style={`--mail-hue: ${口の色.get(行.user) ?? 0}`}
+                          title={format(t('mail.dot'), { address: 行.user })}
+                          aria-label={format(t('mail.dot'), { address: 行.user })}
+                          role="img"
+                        ></span>{/if}
+                      <span class="who" title={行.宛先.join(', ')}>{宛先を言う(行.宛先)}</span>
+                    </span>
+                    <span class="at">{時刻(行.送った)}</span>
+                    <span class="subject" title={行.件名}>{行.件名 || t('mail.noSubject')}</span>
+                  </button>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        </section>
+
+        <section class="read card" aria-live="polite">
+          {#if !見せる送った}
+            <p class="hint">{t('mail.sent.pick')}</p>
+          {:else}
+            <h3 class="subject-big">{見せる送った.件名 || t('mail.noSubject')}</h3>
+            <p class="from">{format(t('mail.sent.to'), { to: 見せる送った.宛先.join(', ') || t('mail.sent.noTo') })}<span class="at">{時刻(見せる送った.送った)}</span></p>
+            <p class="from">{format(t('mail.sent.from'), { address: 見せる送った.user })}</p>
+            {#if 開いている}
+              <p class="hint">{t('mail.opening')}</p>
+            {:else if 開けない}
+              <p class="warn" role="alert">{開けない}</p>
+            {:else if 中身}
+              {#if 中身.外の画像 > 0}<p class="note">{format(t('mail.images'), { n: String(中身.外の画像) })}</p>{/if}
+              {#if 中身.添付.length > 0}<p class="note">{format(t('mail.attachments'), { names: 中身.添付.join('・') })}</p>{/if}
+              <pre class="body">{本文を見やすく(中身.本文)}</pre>
+            {/if}
+          {/if}
+        </section>
+      {:else}
 
       <section class="list card" aria-label={t('mail.title')}>
         <h3 class="list-title" title={選んだ口 ?? t('mail.all')}>{選んだ口 ?? t('mail.all')}</h3>
@@ -296,6 +426,7 @@
           {/if}
         {/if}
       </section>
+      {/if}
     </div>
   {/if}
 </div>

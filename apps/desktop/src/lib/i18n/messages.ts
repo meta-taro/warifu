@@ -165,6 +165,16 @@ export type MessageKey =
   | 'pane.schedule'
   | 'mail.accounts.title'
   | 'mail.all'
+  | 'mail.sent'
+  | 'mail.sent.all'
+  | 'mail.sent.empty'
+  | 'mail.sent.pick'
+  | 'mail.sent.readonly'
+  | 'mail.sent.to'
+  | 'mail.sent.more'
+  | 'mail.sent.noTo'
+  | 'mail.sent.failed'
+  | 'mail.sent.from'
   | 'mail.addresses'
   | 'mail.manage'
   | 'mail.back'
@@ -897,6 +907,16 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'pane.schedule': '予定',
     'mail.accounts.title': 'いまのアドレス',
     'mail.all': 'すべての受信箱',
+    'mail.sent': '送信済み',
+    'mail.sent.all': 'すべての送信済み',
+    'mail.sent.empty': '送信済みに通がありません。',
+    'mail.sent.pick': '左の一覧から 1 通選ぶと、送った本文を文字だけで出します。',
+    'mail.sent.readonly': '読むだけです。送信済みの箱は何も書き換えません。',
+    'mail.sent.to': '宛先: {to}',
+    'mail.sent.more': 'ほか {n}',
+    'mail.sent.noTo': '（宛先なし）',
+    'mail.sent.failed': '送信済みを読めなかった口: {list}',
+    'mail.sent.from': '送った口: {address}',
     'mail.addresses': 'アドレス',
     'mail.manage': 'アドレスとコネクタ',
     'mail.back': '受信箱へ戻る',
@@ -1536,6 +1556,16 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'pane.schedule': 'Schedule',
     'mail.accounts.title': 'Current addresses',
     'mail.all': 'All inboxes',
+    'mail.sent': 'Sent',
+    'mail.sent.all': 'All sent mail',
+    'mail.sent.empty': 'No sent mail.',
+    'mail.sent.pick': 'Pick a message on the left to read what was sent, as plain text.',
+    'mail.sent.readonly': 'Read-only. Nothing in the sent folder is changed.',
+    'mail.sent.to': 'To: {to}',
+    'mail.sent.more': '+{n} more',
+    'mail.sent.noTo': '(no recipients)',
+    'mail.sent.failed': 'Could not read sent mail for: {list}',
+    'mail.sent.from': 'Sent from: {address}',
     'mail.addresses': 'Addresses',
     'mail.manage': 'Addresses and connectors',
     'mail.back': 'Back to the inbox',
@@ -2173,6 +2203,16 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'pane.schedule': '日程',
     'mail.accounts.title': '已登记的邮箱',
     'mail.all': '所有收件箱',
+    'mail.sent': '已发送',
+    'mail.sent.all': '全部已发送',
+    'mail.sent.empty': '没有已发送的邮件。',
+    'mail.sent.pick': '从左侧列表选择一封，以纯文本显示发送的正文。',
+    'mail.sent.readonly': '只读。不会更改已发送文件夹中的任何内容。',
+    'mail.sent.to': '收件人：{to}',
+    'mail.sent.more': '等 {n} 人',
+    'mail.sent.noTo': '（无收件人）',
+    'mail.sent.failed': '无法读取已发送邮件的账户：{list}',
+    'mail.sent.from': '发件账户：{address}',
     'mail.addresses': '地址',
     'mail.manage': '地址与连接器',
     'mail.back': '返回收件箱',
@@ -2813,6 +2853,16 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'pane.schedule': '일정',
     'mail.accounts.title': '등록한 메일',
     'mail.all': '모든 받은편지함',
+    'mail.sent': '보낸 메일',
+    'mail.sent.all': '모든 보낸 메일',
+    'mail.sent.empty': '보낸 메일이 없습니다.',
+    'mail.sent.pick': '왼쪽 목록에서 한 통을 고르면 보낸 본문을 글자로만 보여 줍니다.',
+    'mail.sent.readonly': '읽기만 합니다. 보낸 메일함은 아무것도 바꾸지 않습니다.',
+    'mail.sent.to': '받는 사람: {to}',
+    'mail.sent.more': '외 {n}',
+    'mail.sent.noTo': '(받는 사람 없음)',
+    'mail.sent.failed': '보낸 메일을 읽지 못한 계정: {list}',
+    'mail.sent.from': '보낸 계정: {address}',
     'mail.addresses': '주소',
     'mail.manage': '주소와 커넥터',
     'mail.back': '받은편지함으로 돌아가기',

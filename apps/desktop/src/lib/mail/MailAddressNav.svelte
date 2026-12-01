@@ -1,7 +1,8 @@
 <script lang="ts">
   // **アドレスの列**（0.1.63）。複数のアドレスを 1 つのメーラーとして置く。
   //
-  // 上に「すべての受信箱」、その下にアドレスを控えた順に並べる。
+  // 上に「すべての受信箱」と「送信済み」（0.1.66）、その下にアドレスを控えた順に並べる。
+  // アドレスは、いま見ている箱（受信箱か送信済み）をその口に絞る。
   // 色の点は口が 2 つ以上のときだけ（一覧の行の点と同じ色）。色だけでは言わない —— 字でアドレスを出す。
 
   import type { 控えた口 } from '$lib/bridge';
@@ -20,8 +21,11 @@
     選ぶ: (user: string | null) => void;
     /** ［アドレスとコネクタ］を開く。 */
     開く: () => void;
+    /** **見ている箱**（0.1.66）。受信箱か送信済み。 */
+    箱?: '受信箱' | '送信済み';
+    箱を選ぶ?: (箱: '受信箱' | '送信済み') => void;
   }
-  const { locale, 口たち, 行たち, 選んだ口, 選ぶ, 開く }: Props = $props();
+  const { locale, 口たち, 行たち, 選んだ口, 選ぶ, 開く, 箱 = '受信箱', 箱を選ぶ }: Props = $props();
   const t = (key: MessageKey) => MESSAGES[locale][key];
 
   const 色 = $derived(口に色を振る(口たち.map((口) => 口.user)));
@@ -30,11 +34,36 @@
 </script>
 
 <nav class="addresses" aria-label={t('mail.addresses')}>
-  <button type="button" class="acct all" class:on={選んだ口 === null} aria-pressed={選んだ口 === null} onclick={() => 選ぶ(null)}>
+  <button
+    type="button"
+    class="acct all"
+    class:on={箱 === '受信箱' && 選んだ口 === null}
+    aria-pressed={箱 === '受信箱' && 選んだ口 === null}
+    onclick={() => {
+      箱を選ぶ?.('受信箱');
+      選ぶ(null);
+    }}
+  >
     <Icon name="mail" size={16} />
     <span class="name">{t('mail.all')}</span>
     {#if 全部の未読 > 0}<span class="unread">{全部の未読}</span>{/if}
   </button>
+  <!-- **送信済み**（0.1.66）。送った通は前はエージェントの口からしか見られなかった。下のアドレスで口に絞る -->
+  {#if 箱を選ぶ}
+    <button
+      type="button"
+      class="acct all"
+      class:on={箱 === '送信済み' && 選んだ口 === null}
+      aria-pressed={箱 === '送信済み' && 選んだ口 === null}
+      onclick={() => {
+        箱を選ぶ('送信済み');
+        選ぶ(null);
+      }}
+    >
+      <Icon name="enter" size={16} />
+      <span class="name">{t('mail.sent')}</span>
+    </button>
+  {/if}
 
   <p class="label">{t('mail.addresses')}</p>
   {#each 口たち as 口 (口.user)}

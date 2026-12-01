@@ -81,4 +81,25 @@ describe('MailAddressNav', () => {
     await fireEvent.click(screen.getByRole('button', { name: /アドレスとコネクタ/ }));
     expect(開く).toHaveBeenCalledOnce();
   });
+
+  it('［送信済み］を押すと送信済みの箱を渡し、押している箱だけが押された形になる（0.1.66）', async () => {
+    const 箱を選ぶ = vi.fn();
+    render(MailAddressNav, {
+      locale: 'ja',
+      口たち: [口('a@example.com', 'gmail')],
+      行たち: [],
+      選んだ口: null,
+      箱: '送信済み',
+      箱を選ぶ,
+      選ぶ: () => {},
+      開く: () => {},
+    });
+    const 送信済み = screen.getByRole('button', { name: /^送信済み$/ });
+    expect(送信済み.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: /すべての受信箱/ }).getAttribute('aria-pressed')).toBe('false');
+    await fireEvent.click(screen.getByRole('button', { name: /すべての受信箱/ }));
+    expect(箱を選ぶ).toHaveBeenLastCalledWith('受信箱');
+    await fireEvent.click(送信済み);
+    expect(箱を選ぶ).toHaveBeenLastCalledWith('送信済み');
+  });
 });
