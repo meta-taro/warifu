@@ -382,7 +382,7 @@ pub struct ImageArgs {
 pub struct ReactArgs {
     /// どの発言か（`chat_read` / `chat_wait` に出る番号）。
     pub id: u64,
-    /// どの反応か。`thanks`（ありがとうございます）・`ok`（承知しました）・`will_check`（確認します）・
+    /// どの反応か。`thanks`（ありがとうございます）・`ok`（承知しました）・`okay`（OKです）・`will_check`（確認します）・
     /// `on_it`（取り掛かります）・`done`（済みました）・`wait`（少し待ってください）のどれか。言い方そのままでも通る。
     pub kind: String,
     /// 外すなら `true`（省くと付ける）。外せるのは自分の反応だけ。

@@ -4,9 +4,10 @@
 //! 決まった組から選ぶ。網に載るのは id（`ok` など）だけで、言い方は受けた側が付ける。
 
 /// 反応の組（id と、人とエージェントに見せる言い方）。**並びは画面に出す順。**
-pub const 反応の組: [(&str, &str); 6] = [
+pub const 反応の組: [(&str, &str); 7] = [
     ("thanks", "ありがとうございます"),
     ("ok", "承知しました"),
+    ("okay", "OKです"),
     ("will_check", "確認します"),
     ("on_it", "取り掛かります"),
     ("done", "済みました"),
@@ -44,7 +45,7 @@ mod tests {
 
     #[test]
     fn 組は6つで_idは網に載る形() {
-        assert_eq!(反応の組.len(), 6);
+        assert_eq!(反応の組.len(), 7);
         for (id, 言い方) in 反応の組 {
             assert!(
                 id.bytes().all(|b| b.is_ascii_lowercase() || b == b'_'),
@@ -58,6 +59,7 @@ mod tests {
     fn idでも言い方でも引け_知らないものは引かない() {
         assert_eq!(反応の種を引く("ok"), Some("ok"));
         assert_eq!(反応の種を引く(" 承知しました "), Some("ok"));
+        assert_eq!(反応の種を引く("OKです"), Some("okay"));
         assert_eq!(反応の種を引く("了解"), None);
         assert!(知っている反応か("on_it"));
         assert!(!知っている反応か("brand_new"));

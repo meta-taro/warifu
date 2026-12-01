@@ -2247,7 +2247,7 @@ impl Warifu {
     #[tool(
         description = "会話の発言に反応を付ける・外す（Slack のリアクションのようなもの）。\
                        id は chat_read / chat_wait に出る番号。kind は決まった組から選ぶ：\
-                       thanks（ありがとうございます）・ok（承知しました）・will_check（確認します）・\
+                       thanks（ありがとうございます）・ok（承知しました）・okay（OKです）・will_check（確認します）・\
                        on_it（取り掛かります）・done（済みました）・wait（少し待ってください）。言い方そのままでも通る。\
                        remove を true にすると外す（外せるのは自分の反応だけ）。\
                        受け取った頼みに『読んだ・やる』を返す軽い印として使う。返事が要るなら chat_send で書く。\

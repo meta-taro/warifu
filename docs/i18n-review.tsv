@@ -108,6 +108,7 @@ chat.react.add	Add a reaction	反応を付ける	添加回应	반응 달기
 chat.react.done	Done	済みました	已完成	완료했습니다				
 chat.react.mine	Added by {who}. Press to remove	{who} が付けました。押すと外します	{who} 添加了。点击即可取消	{who} 님이 달았습니다. 누르면 뺍니다				
 chat.react.ok	Understood	承知しました	知道了	알겠습니다				
+chat.react.okay	OK	OKです	好的	좋습니다				
 chat.react.on_it	On it	取り掛かります	马上处理	착수하겠습니다				
 chat.react.thanks	Thank you	ありがとうございます	谢谢	감사합니다				
 chat.react.wait	Please wait a moment	少し待ってください	请稍等	잠시만 기다려 주세요				

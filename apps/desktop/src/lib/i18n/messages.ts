@@ -130,6 +130,7 @@ export type MessageKey =
   | 'chat.react.mine'
   | 'chat.react.thanks'
   | 'chat.react.ok'
+  | 'chat.react.okay'
   | 'chat.react.will_check'
   | 'chat.react.on_it'
   | 'chat.react.done'
@@ -872,6 +873,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.react.mine': '{who} が付けました。押すと外します',
     'chat.react.thanks': 'ありがとうございます',
     'chat.react.ok': '承知しました',
+    'chat.react.okay': 'OKです',
     'chat.react.will_check': '確認します',
     'chat.react.on_it': '取り掛かります',
     'chat.react.done': '済みました',
@@ -1521,6 +1523,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.react.mine': 'Added by {who}. Press to remove',
     'chat.react.thanks': 'Thank you',
     'chat.react.ok': 'Understood',
+    'chat.react.okay': 'OK',
     'chat.react.will_check': 'Will check',
     'chat.react.on_it': 'On it',
     'chat.react.done': 'Done',
@@ -2168,6 +2171,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.react.mine': '{who} 添加了。点击即可取消',
     'chat.react.thanks': '谢谢',
     'chat.react.ok': '知道了',
+    'chat.react.okay': '好的',
     'chat.react.will_check': '我来确认',
     'chat.react.on_it': '马上处理',
     'chat.react.done': '已完成',
@@ -2818,6 +2822,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.react.mine': '{who} 님이 달았습니다. 누르면 뺍니다',
     'chat.react.thanks': '감사합니다',
     'chat.react.ok': '알겠습니다',
+    'chat.react.okay': '좋습니다',
     'chat.react.will_check': '확인하겠습니다',
     'chat.react.on_it': '착수하겠습니다',
     'chat.react.done': '완료했습니다',

@@ -7,8 +7,8 @@ import type { ルームの会話 } from './rooms';
 const 行 = (印: string, 追加: Partial<会話行> = {}): 会話行 => ({ who: 'A', body: '写真を送ります', mine: false, 印, ...追加 });
 
 describe('反応の組', () => {
-  it('6 つで、本体（Rust）の組と同じ並び', () => {
-    expect(反応の組).toEqual(['thanks', 'ok', 'will_check', 'on_it', 'done', 'wait']);
+  it('7 つで、本体（Rust）の組と同じ並び', () => {
+    expect(反応の組).toEqual(['thanks', 'ok', 'okay', 'will_check', 'on_it', 'done', 'wait']);
     // **組は 2 か所にある**（画面と本体）。片方だけ足すと、もう片方が「知らない種」で捨てる
     const 本体 = readFileSync(new URL('../../../../../crates/warifu-desk/src/react.rs', import.meta.url), 'utf-8');
     const 本体の組 = [...本体.matchAll(/^\s+\("([a-z_]+)", "/gm)].map((m) => m[1]);

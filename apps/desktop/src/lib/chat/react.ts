@@ -11,7 +11,7 @@ import type { 会話行 } from '$lib/meeting/announce';
 import type { ルームの会話 } from './rooms';
 
 /** 反応の組（画面に出す順）。 */
-export const 反応の組 = ['thanks', 'ok', 'will_check', 'on_it', 'done', 'wait'] as const;
+export const 反応の組 = ['thanks', 'ok', 'okay', 'will_check', 'on_it', 'done', 'wait'] as const;
 
 /** 反応の種。 */
 export type 反応の種 = (typeof 反応の組)[number];

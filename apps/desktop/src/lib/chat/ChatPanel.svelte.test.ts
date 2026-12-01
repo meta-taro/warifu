@@ -423,7 +423,7 @@ describe('ChatPanel の反応と顔（0.1.63）', () => {
     // 押し所を開くと 6 つ並び、選ぶと付けて閉じる
     await fireEvent.click(screen.getByRole('button', { name: ja['chat.react.add'] }));
     const 組 = container.querySelectorAll('.react-pick .react');
-    expect(組.length).toBe(6);
+    expect(組.length).toBe(7);
     await fireEvent.click(screen.getByRole('button', { name: ja['chat.react.on_it'] }));
     expect(反応する).toHaveBeenLastCalledWith('a'.repeat(64), 'on_it', true);
     expect(container.querySelector('.react-pick')).toBeNull();
