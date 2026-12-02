@@ -72,6 +72,12 @@ const ROOM_SECRET: &str = "meeting.roomsecret";
 const ROOM_NAME: &str = "meeting.roomname";
 /// ルームの名前の長さ（バイト）。**画面の 1 行に収まる長さ**（名乗りの名前と同じ）。
 pub const ROOM_NAME_MAX: usize = 128;
+/// **部屋の組**（0.1.67・`@男子` のような組での呼び）。誰が決めてもよく、主催が配る。
+const ROOM_GROUP: &str = "meeting.group";
+/// 組の名前の長さ（バイト）。`@` のあとに打つ名前なので短く。
+pub const GROUP_NAME_MAX: usize = 64;
+/// 組に入れられる名前の数。**部屋の定員の上限より多くは要らない**（席の名で入れるので少し多めに）。
+pub const GROUP_MEMBERS_MAX: usize = 64;
 /// **ルームでのエージェントの扱い**（0.1.52）。主催が決め、居る人みんなで同じ扱いを持つ。
 const ROOM_RULE: &str = "meeting.roomrule";
 /// **話し手の場所**（0.1.52）。エージェントの名札と、起動した場所（机に名乗った名）を結ぶ。
@@ -350,6 +356,25 @@ pub enum Notice {
         /// 名前。[`ROOM_NAME_MAX`] まで。
         名前: String,
     },
+    /// **部屋の組**（0.1.67）。`@男子` と書けば、組に入れた名前の人と席が呼ばれる（メーリングリストの宛名のように）。
+    ///
+    /// 名前を付けるのと同じく、**誰が決めてもよい。主催が配り、いちばん新しいものが勝つ。**
+    /// 入れるのは**呼び名**（`@` のあとに打つ名前・席の名札・人の名乗り）で、機械の鍵ではない ——
+    /// 1 台の機械に席が何人も居るので、鍵では席を分けられない。呼ばれたかの見分けは `@名前` と同じ規則で、
+    /// 呼ばれる側の機械が自分の名で照らす。
+    ///
+    /// **面々が空なら、その組を消す**（消したことも伝わる必要がある）。
+    /// 古い版（〜0.1.66）は知らない知らせとして読み飛ばす（その機械では組で呼ばれない）。
+    部屋の組 {
+        /// どの部屋の組か。
+        meeting: MeetingId,
+        /// 誰が決めたか。**主催が配り直すので、経路の相手とは限らない。**
+        from: PublicKey,
+        /// 組の名前（`@` のあとに打つ）。[`GROUP_NAME_MAX`] まで。
+        名前: String,
+        /// 組に入れた呼び名。[`GROUP_MEMBERS_MAX`] まで。空なら組を消す。
+        面々: Vec<String>,
+    },
     /// **ルームでのエージェントの扱い**（0.1.52）。
     ///
     /// **主催だけが決める。**主催が配り、新しく入った人へも渡す。受け取る側は、主催からのものだけを受ける。
@@ -585,6 +610,7 @@ impl Notice {
             | Self::Key { meeting, .. }
             | Self::RoomSecret { meeting, .. }
             | Self::RoomName { meeting, .. }
+            | Self::部屋の組 { meeting, .. }
             | Self::RoomRule { meeting, .. }
             | Self::Since { meeting, .. }
             | Self::追いついた { meeting, .. }
@@ -836,6 +862,19 @@ impl Notice {
                 塊.extend_from_slice(名前.as_bytes());
                 (ROOM_NAME, 塊)
             }
+            Self::部屋の組 {
+                from, 名前, 面々,
+            ..
+            } => {
+                組を検める(名前, 面々)?;
+                // `[決めた人 32][名前の長さ 1][名前][面々を改行でつないだもの]`
+                let mut 塊 = Vec::with_capacity(33 + 名前.len());
+                塊.extend_from_slice(&from.to_bytes());
+                塊.push(u8::try_from(名前.len()).map_err(|_| Error::Malformed)?);
+                塊.extend_from_slice(名前.as_bytes());
+                塊.extend_from_slice(面々.join("\n").as_bytes());
+                (ROOM_GROUP, 塊)
+            }
             Self::RoomRule { 扱い, .. } => (ROOM_RULE, vec![扱い.数()]),
             Self::Link { report, .. } => {
                 let mut 塊 = Vec::with_capacity(LINK_LEN);
@@ -985,6 +1024,32 @@ impl Notice {
                     名前,
                 })
             }
+            ROOM_GROUP => {
+                // `[決めた人 32][名前の長さ 1][名前][面々を改行でつないだもの]`。**組み立てる側と同じ検めをする**
+                let 頭: [u8; 32] = 荷物
+                    .get(..32)
+                    .ok_or(Error::Malformed)?
+                    .try_into()
+                    .map_err(|_| Error::Malformed)?;
+                let from = PublicKey::from_bytes(頭).map_err(|_| Error::Malformed)?;
+                let 長さ = usize::from(*荷物.get(32).ok_or(Error::Malformed)?);
+                let 名前 = 荷物.get(33..33 + 長さ).ok_or(Error::Malformed)?;
+                let 名前 = String::from_utf8(名前.to_vec()).map_err(|_| Error::Malformed)?;
+                let 残り =
+                    String::from_utf8(荷物[33 + 長さ..].to_vec()).map_err(|_| Error::Malformed)?;
+                let 面々: Vec<String> = if 残り.is_empty() {
+                    Vec::new()
+                } else {
+                    残り.split('\n').map(str::to_owned).collect()
+                };
+                組を検める(&名前, &面々)?;
+                Ok(Self::部屋の組 {
+                    meeting,
+                    from,
+                    名前,
+                    面々,
+                })
+            }
             // `[扱い 1]`。**知らない数は捨てる**（新しい版が足した扱いを、古い扱いに読み替えない）
             ROOM_RULE => match 荷物 {
                 [n] => Ok(Self::RoomRule {
@@ -1049,6 +1114,24 @@ fn 鍵を検める(鍵: &str) -> Result<(), Error> {
 /// ルームの名前として運べるか。**長すぎず、行と欄を壊さない。**空は通す（外したこと）。
 fn ルームの名前を検める(名前: &str) -> Result<(), Error> {
     if 名前.len() > ROOM_NAME_MAX || 名前.chars().any(char::is_control) {
+        return Err(Error::Malformed);
+    }
+    Ok(())
+}
+
+/// 組として運べるか。**名前は空でなく、短く、行と欄を壊さない。面々も同じ。**面々が空なのは通す（消したこと）。
+///
+/// 面々に改行は入らない（制御文字を通さない）ので、改行でつないで運べる。
+fn 組を検める(名前: &str, 面々: &[String]) -> Result<(), Error> {
+    let 壊す = |s: &str| s.chars().any(char::is_control);
+    if 名前.trim().is_empty() || 名前.len() > GROUP_NAME_MAX || 壊す(名前) {
+        return Err(Error::Malformed);
+    }
+    if 面々.len() > GROUP_MEMBERS_MAX
+        || 面々
+            .iter()
+            .any(|m| m.trim().is_empty() || m.len() > ROOM_NAME_MAX || 壊す(m))
+    {
         return Err(Error::Malformed);
     }
     Ok(())

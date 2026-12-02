@@ -40,6 +40,7 @@ pub type 部屋の面々 = (String, Vec<String>);
 /// - `面々`：この機械が居る部屋すべて
 /// - `部屋`：流す部屋の id（全文）
 /// - `この機械の頭`：この機械の鍵の頭（この機械の席は、どの部屋にも居るものとする）
+/// - `組の名`：流す部屋の組の名前と決まった組（`@男子`・`@エージェント`・0.1.67）。席の名としては見ない
 #[must_use]
 pub fn 居ない宛て先(
     本文: &str,
@@ -47,6 +48,7 @@ pub fn 居ない宛て先(
     面々: &[部屋の面々],
     部屋: &str,
     この機械の頭: &str,
+    組の名: &[String],
 ) -> Option<String> {
     let 居る = |r: &部屋の面々, 頭: &str| r.1.iter().any(|k| k.starts_with(頭));
     let この部屋 = 面々.iter().find(|r| r.0 == 部屋)?;
@@ -55,7 +57,8 @@ pub fn 居ない宛て先(
     let 本文 = 本文.as_str();
     let mut 見た名: Vec<&str> = Vec::new();
     for (名, _) in 名と頭 {
-        if 見た名.contains(&名.as_str()) {
+        // **その部屋の組の名は、席の名として見ない**（0.1.67）。`@男子` は組への呼び
+        if 見た名.contains(&名.as_str()) || 組の名.iter().any(|g| g.trim() == 名.trim()) {
             continue;
         }
         見た名.push(名);
@@ -245,6 +248,7 @@ mod tests {
             &面々(),
             ここ,
             "MACMINIKEY12",
+            &[],
         )
         .expect("断る");
         assert!(断り.contains("WORKS（nighto 担当）"), "{断り}");
@@ -260,7 +264,8 @@ mod tests {
                 &名と頭(),
                 &面々(),
                 ここ,
-                "MACMINIKEY12"
+                "MACMINIKEY12",
+                &[]
             )
             .is_some()
         );
@@ -274,7 +279,8 @@ mod tests {
                 &名と頭(),
                 &面々(),
                 あちら,
-                "MACMINIKEY12"
+                "MACMINIKEY12",
+                &[]
             ),
             None
         );
@@ -284,7 +290,8 @@ mod tests {
                 &名と頭(),
                 &面々(),
                 ここ,
-                "MACMINIKEY12"
+                "MACMINIKEY12",
+                &[]
             ),
             None
         );
@@ -292,7 +299,8 @@ mod tests {
 
     #[test]
     fn 見たことの無い名と_この機械の席と_全員は_止めない() {
-        let 通す = |本文: &str| 居ない宛て先(本文, &名と頭(), &面々(), ここ, "MACMINIKEY12");
+        let 通す =
+            |本文: &str| 居ない宛て先(本文, &名と頭(), &面々(), ここ, "MACMINIKEY12", &[]);
         assert_eq!(通す("@知らない席 こんにちは"), None, "判断できないので通す");
         assert_eq!(通す("@割符（mac mini） 自分の機械の席"), None);
         assert_eq!(通す("@all みなさん"), None);
@@ -308,10 +316,32 @@ mod tests {
     }
 
     #[test]
+    fn その部屋の組の名は_ほかの部屋の席と同じ名でも断らない() {
+        // 0.1.67。`@男子` はその部屋の組。別の部屋に「男子」という席が居ても、居ない席への呼びではない
+        let 名 = vec![("男子".to_owned(), "WORKSKEY1234".to_owned())];
+        assert!(
+            居ない宛て先("@男子 集合", &名, &面々(), ここ, "MACMINIKEY12", &[]).is_some(),
+            "組が無ければ今までどおり断る"
+        );
+        let 組の名 = ["男子".to_owned(), "エージェント".to_owned()];
+        assert_eq!(
+            居ない宛て先("@男子 集合", &名, &面々(), ここ, "MACMINIKEY12", &組の名),
+            None
+        );
+    }
+
+    #[test]
     fn どの部屋にも居なければ_そう言う() {
         let 名 = vec![("遠い席".to_owned(), "FARAWAYKEY12".to_owned())];
-        let 断り =
-            居ない宛て先("@遠い席 聞こえますか", &名, &面々(), ここ, "MACMINIKEY12").unwrap();
+        let 断り = 居ない宛て先(
+            "@遠い席 聞こえますか",
+            &名,
+            &面々(),
+            ここ,
+            "MACMINIKEY12",
+            &[],
+        )
+        .unwrap();
         assert!(断り.contains("どこにも居ません"), "{断り}");
     }
 

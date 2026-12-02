@@ -175,6 +175,7 @@ pub async fn 口(
             読みも聞く: false,
             任されも聞く: false,
             承認も聞く: false,
+            組も聞く: false,
         }
         .書く(),
     )

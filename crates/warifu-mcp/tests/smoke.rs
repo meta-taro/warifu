@@ -196,6 +196,19 @@ fn 机を立てる(mut 待ち: 受け口) -> tokio::task::JoinHandle<Vec<String>
                 ToDesk::名前を付ける { 部屋, 名前 } => {
                     Some(FromDesk::付けた { 部屋, 名前 })
                 }
+                // 0.1.67：部屋の組（`@男子`）。決めた・聞いたの返りは、その部屋のいまの組
+                ToDesk::組を決める { 名前, 面々, .. } => Some(FromDesk::組たち {
+                    部屋: "ROOMAAAAAAAAAAAAAAAAAAAAAA".to_owned(),
+                    組: if 面々.is_empty() {
+                        vec![]
+                    } else {
+                        vec![warifu_desk::組の行 { 名前, 面々 }]
+                    },
+                }),
+                ToDesk::組を聞く { .. } => Some(FromDesk::組たち {
+                    部屋: "ROOMAAAAAAAAAAAAAAAAAAAAAA".to_owned(),
+                    組: vec![],
+                }),
                 // 0.1.53：部屋を建てる口
                 ToDesk::建てる { 名前 } => Some(FromDesk::建てた {
                     部屋: "ROOMBBBBBBBBBBBBBBBBBBBBBB".to_owned(),
@@ -630,6 +643,37 @@ async fn 口を全部_1回ずつ呼ぶ() {
             口.room_rename(Parameters(warifu_mcp::RoomRenameArgs {
                 room: "ROOMAAAAAAAA".to_owned(),
                 name: "試験の部屋".to_owned(),
+            }))
+            .await
+        ),
+    ));
+    結果.push((
+        "room_group_set",
+        format!(
+            "{:?}",
+            口.room_group_set(Parameters(warifu_mcp::RoomGroupSetArgs {
+                room: None,
+                name: "男子".to_owned(),
+                members: vec!["たろう".to_owned()],
+            }))
+            .await
+        ),
+    ));
+    結果.push((
+        "room_group_list",
+        format!(
+            "{:?}",
+            口.room_group_list(Parameters(warifu_mcp::RoomGroupListArgs { room: None }))
+                .await
+        ),
+    ));
+    結果.push((
+        "room_group_delete",
+        format!(
+            "{:?}",
+            口.room_group_delete(Parameters(warifu_mcp::RoomGroupDeleteArgs {
+                room: None,
+                name: "男子".to_owned(),
             }))
             .await
         ),

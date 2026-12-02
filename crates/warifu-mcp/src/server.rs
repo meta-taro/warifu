@@ -13,7 +13,7 @@ use warifu_calendar::{Calendar, Span};
 use warifu_capability::{Action, Decision, Gate, Request, Subject};
 use warifu_read::{Level, Reader, Received, RuleStore, View};
 
-use crate::chat::{Chat, 並べる, 宛ても見て並べる, 届き方を言う};
+use crate::chat::{Chat, 並べる, 届き方を言う};
 use crate::tools::{CallArgs, ContactAddArgs, ImageArgs, InviteArgs, JoinArgs, KeyGiveArgs};
 use crate::{OpenArgs, ProfileArgs, SayArgs, SlotsArgs, StatusArgs, ToolError, WaitArgs};
 
@@ -426,9 +426,10 @@ impl Warifu {
             if self.通るか("chat.read").is_ok()
                 && let Some(知) =
                     // **メールの着信は、読める札（inbox.list）を持つ席だけ起こす**（D131）
-                    crate::push::メールも見て知らせを組む(
+                    // **組での呼び（`@男子`・`@エージェント`）も、行の部屋ごとに見る**（0.1.67）
+                    crate::push::部屋ごとの宛てで知らせを組む(
                         &新しい,
-                        &この機械.呼ばれる名(),
+                        &|部屋| この機械.部屋での呼ばれ方(部屋),
                         self.通るか("inbox.list").is_ok(),
                     )
                 // **席ごとの起こし方**（0.1.43）。起こさない分も溜め箱には残り、chat_read で読める
@@ -1975,6 +1976,86 @@ impl Warifu {
         ))
     }
 
+    /// **部屋の組を決める**（0.1.67・`@男子` のような組での呼び）。
+    #[tool(
+        description = "部屋に組（メーリングリストの宛名のようなもの）を作る・置き換える。`@組の名` と書くと、\
+                       組に入れた人と席が呼ばれる（`@名前` と同じく起きる・`cc@組` は写し）。\
+                       例: クラスの部屋で name=男子 members=[たろう, じろう]。\
+                       members は席の名札（括弧の前や機械の名でもよい）・人の名乗り・鍵の頭（8 文字以上）で、\
+                       その部屋の顔ぶれに無い名は断られる（呼べる名が返る）。同じ名前の組は置き換える。\
+                       誰が決めても、居る人みんなに同じ組が見える（いちばん新しいものが勝つ）。\
+                       用意しなくても `@エージェント`（全部の席）と `@人間`（全部の人）は使える。\
+                       room を省けば画面が見ている部屋。\
+                       この口には札（room.group）が要り、1 回使うと消える。無ければ pass_ask で頼む。"
+    )]
+    pub async fn room_group_set(
+        &self,
+        Parameters(args): Parameters<crate::tools::RoomGroupSetArgs>,
+    ) -> Result<String, ErrorData> {
+        if args.members.iter().all(|m| m.trim().is_empty()) {
+            return Err(crate::ToolError::Unavailable(
+                "members が空です（組を消すなら room_group_delete）".to_owned(),
+            )
+            .into());
+        }
+        self.通すか尋ねる("room.group").await?;
+        self.札を使い切る("room.group");
+        let この機械 = self.この機械().await?;
+        let (部屋, 組) = この機械
+            .組を決める(args.room.as_deref(), &args.name, &args.members)
+            .await?;
+        Ok(format!(
+            "部屋 {} に組「{}」を決めました。居る人へ渡しました。\n{}",
+            crate::chat::部屋の頭(&部屋),
+            args.name.trim(),
+            crate::chat::組を並べる(&組)
+        ))
+    }
+
+    /// **部屋の組を消す**（0.1.67）。
+    #[tool(
+        description = "部屋の組（`@組の名` で呼ぶもの）を消す。誰が消しても、居る人みんなから消える。\
+                       room を省けば画面が見ている部屋。\
+                       この口には札（room.group）が要り、1 回使うと消える。無ければ pass_ask で頼む。"
+    )]
+    pub async fn room_group_delete(
+        &self,
+        Parameters(args): Parameters<crate::tools::RoomGroupDeleteArgs>,
+    ) -> Result<String, ErrorData> {
+        self.通すか尋ねる("room.group").await?;
+        self.札を使い切る("room.group");
+        let この機械 = self.この機械().await?;
+        let (部屋, 組) = この機械
+            .組を決める(args.room.as_deref(), &args.name, &[])
+            .await?;
+        Ok(format!(
+            "部屋 {} の組「{}」を消しました。\n{}",
+            crate::chat::部屋の頭(&部屋),
+            args.name.trim(),
+            crate::chat::組を並べる(&組)
+        ))
+    }
+
+    /// **部屋の組を見る**（0.1.67）。
+    #[tool(
+        description = "部屋の組（`@組の名` で呼ぶもの）と、それぞれに入っている名前を並べる。\
+                       用意しなくても使える `@エージェント`（全部の席）・`@人間`（全部の人）は並べない。\
+                       room を省けば画面が見ている部屋。**札は `chat.read`**。"
+    )]
+    pub async fn room_group_list(
+        &self,
+        Parameters(args): Parameters<crate::tools::RoomGroupListArgs>,
+    ) -> Result<String, ErrorData> {
+        self.通すか尋ねる("chat.read").await?;
+        let この機械 = self.この機械().await?;
+        let (部屋, 組) = この機械.組を聞く(args.room.as_deref()).await?;
+        Ok(format!(
+            "部屋 {} の組:\n{}",
+            crate::chat::部屋の頭(&部屋),
+            crate::chat::組を並べる(&組)
+        ))
+    }
+
     /// **覚えている相手を、ルームキーなしで呼ぶ**（2026-10-16）。
     #[tool(
         description = "覚えている相手（連絡先）を、ルームキーなしで呼ぶ。**呼ぶと、この機械が相手の主催しているルームへ招かれる**（相手をこちらのルームへ引き込むのではない）。\
@@ -2212,6 +2293,21 @@ impl Warifu {
             行たち.extend(crate::chat::切れたままを並べる(&切れ));
         }
         行たち.extend(crate::reading::読みを並べる(&読み));
+        // **部屋の組**（0.1.67・`@男子`）。組のある部屋だけ
+        let mut 組の部屋: Vec<(String, Vec<warifu_desk::部屋の組>)> =
+            この機械.控えた組().into_iter().collect();
+        組の部屋.sort_by(|a, b| a.0.cmp(&b.0));
+        for (部屋, 組) in 組の部屋 {
+            let 並び: Vec<String> = 組
+                .iter()
+                .map(|(名前, 面々)| format!("@{名前}（{}）", 面々.join("・")))
+                .collect();
+            行たち.push(format!(
+                "組（部屋 {}）: {}",
+                crate::chat::部屋の頭(&部屋),
+                並び.join("／")
+            ));
+        }
         行たち.push(format!("この口の起こし方: {}", self.起こし方.言い方()));
         if let Some(行) = 打つと動くwarifuの食い違い().await {
             行たち.push(行);
@@ -2322,7 +2418,10 @@ impl Warifu {
                 この機械.つながってからの一言()
             ));
         }
-        Ok(宛ても見て並べる(&出た, &この機械.呼ばれる名()))
+        Ok(crate::chat::部屋ごとの宛ても見て並べる(
+            &出た,
+            &|部屋| この機械.部屋での呼ばれ方(部屋),
+        ))
     }
 
     /// **何か届くまで待つ。**届いたらその分を返す。
@@ -2361,7 +2460,8 @@ impl Warifu {
             }
             return Ok(format!(
                 "{一言}\n{}",
-                宛ても見て並べる(&続き, &この機械.呼ばれる名())
+                crate::chat::部屋ごとの宛ても見て並べる(&続き, &|部屋| この機械
+                    .部屋での呼ばれ方(部屋))
             ));
         }
 
@@ -2372,7 +2472,10 @@ impl Warifu {
                 この機械.つながってからの一言()
             ));
         }
-        Ok(宛ても見て並べる(&出た, &この機械.呼ばれる名()))
+        Ok(crate::chat::部屋ごとの宛ても見て並べる(
+            &出た,
+            &|部屋| この機械.部屋での呼ばれ方(部屋),
+        ))
     }
 
     /// 承認済みの規則を、人が読める形で出す。
@@ -2572,6 +2675,8 @@ impl ServerHandler for Warifu {
              **`@all` / `@全員` は全員を呼ぶ**（あなたにも `（あなた宛て）` が付く）。\
              **`cc@名前` は写し**（メールの CC。起こさず、`（写し・返事は要りません）` が付く。読めばよく、返事は要らない）。\
              返事は要らないが知っておいてほしい相手は `cc@相手の名前` と書く。\
+             **`@組の名` は部屋の組を呼ぶ**（`@男子` のように。組に入れた人と席が呼ばれ、あなたが入っていれば `（あなた宛て・@男子 で）` が付く。\
+             組は `room_group_set` で作り、`room_group_list` で見る）。用意しなくても `@エージェント` は全部の席、`@人間` は全部の人を呼ぶ。\
              **人の画面はマークダウンを描く。人が読む文として書く** —— 箇条書きは行頭 `- `、話が変わる所は空行、\
              結論や数は `**太字**`、長い報告は `## 見出し` や表で分ける。1 段落に詰め込まない。\
              **数の並び（日ごとの推移・内訳）は ```` ```chart ```` の囲みに表を書くとグラフになる** —— 1 列目が横軸（日付なら線、名前なら棒）、\

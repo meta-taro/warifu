@@ -86,6 +86,39 @@ export function 呼べる名に広げる(名前たち: readonly string[]): strin
   return [...new Set(広げた)];
 }
 
+/** **エージェントを全部呼ぶ組**（0.1.67・用意しなくても在る組）。`warifu-desk` の `エージェントの呼び` と同じ。 */
+export const エージェントの呼び = ['エージェント', 'agents'] as const;
+/** **人を全部呼ぶ組**（0.1.67・用意しなくても在る組）。`warifu-desk` の `人の呼び` と同じ。 */
+export const 人の呼び = ['人間', 'humans'] as const;
+
+/** **部屋の組**（0.1.67・`@男子` のような組での呼び）。組の名前と、入れた呼び名。 */
+export type 部屋の組 = { name: string; members: readonly string[] };
+
+/**
+ * **組で呼ばれうる名前**（0.1.67）。自分が入っている組の名前と、決まった組（人なら `@人間`、席なら `@エージェント`）。
+ *
+ * 組に入れた呼び名は、自分の名を `呼べる名に広げる` で広げたものと照らす（英字の大文字・小文字は問わない）。
+ * 返した名前を自分の名に足して `宛てられたか` で照らせば、組での呼びも `@名前` と同じ規則で見分けられる。
+ * `warifu-desk` の `組で呼ばれる名` と同じ規則。
+ */
+export function 組で呼ばれる名(
+  自分の名: readonly string[],
+  組たち: readonly 部屋の組[],
+  エージェントか: boolean
+): string[] {
+  const 広げた = 呼べる名に広げる(自分の名).map((n) => 英字を小さく(n.trim()));
+  const 入っている = 組たち
+    .filter((g) => g.members.some((m) => 広げた.includes(英字を小さく(m.trim()))))
+    .map((g) => g.name.trim())
+    .filter((n) => n !== '');
+  return [...new Set([...入っている, ...(エージェントか ? エージェントの呼び : 人の呼び)])];
+}
+
+/** **@ の候補に出す組の名**（0.1.67）。部屋の組と、決まった組（日本語の呼びだけ）。 */
+export function 組の候補(組たち: readonly 部屋の組[]): string[] {
+  return [...new Set([...組たち.map((g) => g.name), エージェントの呼び[0], 人の呼び[0]])];
+}
+
 /** 本文に `@名前` があるか（`cc@名前` の写しは数えない）。 */
 export function 宛てられたか(本文: string, 名前たち: readonly string[]): boolean {
   return 宛ての名(本文, 名前たち).length > 0;

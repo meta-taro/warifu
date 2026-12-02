@@ -91,6 +91,11 @@ export const EVENT_CLAIMED = 'warifu://claimed';
  * 名前は居る人みんなで持つ。誰が付けても、いちばん新しいものが勝つ。
  */
 export const EVENT_ROOM_NAME = 'warifu://room-name';
+/**
+ * **部屋の組が届いた・変わった**（0.1.67・`@男子` のような組での呼び）。`[ルーム id, その部屋の組の全部]`。
+ * 組は居る人みんなで持つ。誰が決めても、いちばん新しいものが勝つ。
+ */
+export const EVENT_ROOM_GROUPS = 'warifu://room-groups';
 /** ルームでのエージェントの扱いが届いた・変わった（0.1.52）。`[ルーム id, 扱いの数]`。 */
 export const EVENT_ROOM_RULE = 'warifu://room-rule';
 /** 話し手の場所が届いた（0.1.52・#6）。`[機械の鍵, 名札, 場所]`。 */
@@ -646,6 +651,15 @@ export const roomName = () => invoke<string>('room_name');
 
 /** **ルームごとの名前**（ルーム id → 名前）。入ったルームの名前もここにある（0.1.28）。 */
 export const roomNames = () => invoke<Record<string, string>>('room_names');
+
+/** 部屋の組の 1 つ（0.1.67）。組の名前と、入れた呼び名。 */
+export interface RoomGroup {
+  name: string;
+  members: string[];
+}
+
+/** **ルームごとの組**（ルーム id → 組・0.1.67）。主催も客も、居る部屋の組を控えている。 */
+export const roomGroups = () => invoke<Record<string, RoomGroup[]>>('room_groups');
 
 /** ルームでのエージェントの扱い（0.1.52）。0 ふつう・1 名指しだけ・2 読むだけ。ふつうの部屋は載らない。 */
 export const roomRules = () => invoke<Record<string, number>>('room_rules');

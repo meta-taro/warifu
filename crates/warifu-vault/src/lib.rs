@@ -151,6 +151,8 @@ const MY_ROOM_HEADER: &str = "warifu-room-v1";
 const HOSTED_ROOMS_HEADER: &str = "warifu-hosted-rooms-v1";
 /// **主催した部屋の名簿**の見出し（0.1.67）。中身は 2 欄（ルーム id・入っている相手の鍵）。
 const HOSTED_MEMBERS_HEADER: &str = "warifu-hosted-members-v1";
+/// **部屋の組**の見出し（0.1.67）。中身は 3 欄以上（ルーム id・組の名前・入れた呼び名を 1 欄ずつ）。
+const ROOM_GROUPS_HEADER: &str = "warifu-room-groups-v1";
 /// **帰り道**の見出し。**中身は 2 欄**（ルーム id・入るのに使ったルームキー）。
 const REJOIN_HEADER: &str = "warifu-rejoin-v1";
 /// **ルームの名前**の見出し（0.1.28）。中身は 2 欄（ルーム id・名前）。
@@ -760,6 +762,122 @@ impl Vault {
             .filter(|(id, _)| id == 部屋.trim())
             .map(|(_, k)| k)
             .collect())
+    }
+
+    /// 部屋の組のファイル（0.1.67）。
+    #[must_use]
+    pub fn room_groups_path(&self) -> PathBuf {
+        self.dir.join("room-groups.tsv")
+    }
+
+    /// **部屋の組**（ルーム id・組の名前・入れた呼び名）。無ければ空。
+    ///
+    /// `@男子` のように組で呼ぶための控え。主催も客も、居る部屋の組を持つ（主催が配る）。
+    /// 立ち上げ直しても組が消えないよう、置き場所に書く。呼び名は制御文字を含まない（知らせの検めで止める）ので、
+    /// タブで区切って書ける。
+    ///
+    /// # Errors
+    /// 見出しが違うとき [`Error::Malformed`]、読めないとき [`Error::Io`]。
+    pub fn room_groups(&self) -> Result<Vec<(String, String, Vec<String>)>, Error> {
+        let path = self.room_groups_path();
+        if !path.exists() {
+            return Ok(Vec::new());
+        }
+        let text = fs::read_to_string(&path).map_err(Error::io(&path, "部屋の組を読む"))?;
+        let mut lines = text.lines();
+        let header = lines.next().unwrap_or_default().trim();
+        if header != ROOM_GROUPS_HEADER {
+            return Err(Error::malformed(
+                &path,
+                format!("見出しが違います（{ROOM_GROUPS_HEADER} を待っていました）"),
+            ));
+        }
+        Ok(lines
+            .filter_map(|行| {
+                let mut 欄 = 行.split('\t');
+                let 部屋 = 欄.next()?.trim();
+                let 名前 = 欄.next()?.trim();
+                let 面々: Vec<String> = 欄
+                    .map(str::trim)
+                    .filter(|m| !m.is_empty())
+                    .map(str::to_owned)
+                    .collect();
+                (!部屋.is_empty() && !名前.is_empty() && !面々.is_empty())
+                    .then(|| (部屋.to_owned(), 名前.to_owned(), 面々))
+            })
+            .collect())
+    }
+
+    /// その部屋の組（名前の順）。無ければ空。
+    ///
+    /// # Errors
+    /// 読めないとき。
+    pub fn room_groups_of(&self, 部屋: &str) -> Result<Vec<(String, Vec<String>)>, Error> {
+        let mut 組たち: Vec<(String, Vec<String>)> = self
+            .room_groups()?
+            .into_iter()
+            .filter(|(id, _, _)| id == 部屋.trim())
+            .map(|(_, 名前, 面々)| (名前, 面々))
+            .collect();
+        組たち.sort_by(|a, b| a.0.cmp(&b.0));
+        Ok(組たち)
+    }
+
+    /// その部屋の組を 1 つ、**いまの面々で置き換える**。面々が空なら、その組を消す。
+    /// 最後の組が消えたらファイルごと消す。
+    ///
+    /// # Errors
+    /// 読めない・書けない・消せないとき。
+    pub fn save_room_group(
+        &self, 部屋: &str, 名前: &str, 面々: &[String]
+    ) -> Result<(), Error> {
+        let (部屋, 名前) = (部屋.trim(), 名前.trim());
+        let mut 行たち: Vec<(String, String, Vec<String>)> = self
+            .room_groups()?
+            .into_iter()
+            .filter(|(id, n, _)| !(id == 部屋 && n == 名前))
+            .collect();
+        let 面々: Vec<String> = 面々
+            .iter()
+            .map(|m| m.trim().to_owned())
+            .filter(|m| !m.is_empty())
+            .collect();
+        if !面々.is_empty() {
+            行たち.push((部屋.to_owned(), 名前.to_owned(), 面々));
+        }
+        self.組を書く(&行たち)
+    }
+
+    /// その部屋の組を全部消す（部屋を畳んだ・0.1.67）。
+    ///
+    /// # Errors
+    /// 読めない・書けないとき。
+    pub fn forget_room_groups(&self, 部屋: &str) -> Result<(), Error> {
+        let 前 = self.room_groups()?;
+        if !前.iter().any(|(id, _, _)| id == 部屋.trim()) {
+            return Ok(());
+        }
+        let 残す: Vec<_> = 前
+            .into_iter()
+            .filter(|(id, _, _)| id != 部屋.trim())
+            .collect();
+        self.組を書く(&残す)
+    }
+
+    fn 組を書く(&self, 行たち: &[(String, String, Vec<String>)]) -> Result<(), Error> {
+        let path = self.room_groups_path();
+        if 行たち.is_empty() {
+            return match fs::remove_file(&path) {
+                Ok(()) => Ok(()),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                Err(e) => Err(Error::io(&path, "部屋の組を消す")(e)),
+            };
+        }
+        let mut out = format!("{ROOM_GROUPS_HEADER}\n");
+        for (id, 名前, 面々) in 行たち {
+            out.push_str(&format!("{id}\t{名前}\t{}\n", 面々.join("\t")));
+        }
+        self.write_private(&path, &out, "部屋の組を書く")
     }
 
     /// ルームの名前のファイル（0.1.28）。
@@ -2543,6 +2661,40 @@ mod 札の期限の試験 {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).expect("作れる");
         Vault::at(dir)
+    }
+
+    #[test]
+    fn 部屋の組は_部屋と名前ごとに置き換え_空なら消え_畳めば部屋ごと消える() {
+        let v = 仮の置き場();
+        assert!(v.room_groups().expect("無くても読める").is_empty());
+        v.save_room_group("A", "男子", &["たろう".to_owned(), "mac mini".to_owned()])
+            .expect("書ける");
+        v.save_room_group("A", "女子", &["はなこ".to_owned()])
+            .expect("書ける");
+        v.save_room_group("B", "男子", &["じろう".to_owned()])
+            .expect("書ける");
+        // 同じ名前は置き換える（いちばん新しいものが勝つ）
+        v.save_room_group("A", "男子", &["たろう".to_owned()])
+            .expect("書ける");
+        assert_eq!(
+            v.room_groups_of("A").expect("読める"),
+            vec![
+                ("女子".to_owned(), vec!["はなこ".to_owned()]),
+                ("男子".to_owned(), vec!["たろう".to_owned()]),
+            ]
+        );
+        // 空の面々は、その組を消す
+        v.save_room_group("A", "女子", &[]).expect("消せる");
+        assert_eq!(v.room_groups_of("A").expect("読める").len(), 1);
+        // 部屋を畳めば、その部屋の組は全部消える。ほかの部屋は残る
+        v.forget_room_groups("A").expect("消せる");
+        assert!(v.room_groups_of("A").expect("読める").is_empty());
+        assert_eq!(v.room_groups_of("B").expect("読める").len(), 1);
+        v.forget_room_groups("B").expect("消せる");
+        assert!(
+            !v.room_groups_path().exists(),
+            "最後の組が消えたらファイルごと消す"
+        );
     }
 
     #[test]

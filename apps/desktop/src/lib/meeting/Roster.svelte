@@ -8,6 +8,7 @@
   import { clampCapacity } from './roster';
   import { 出す名, 鍵の頭 } from './names';
   import Avatar from '$lib/contacts/Avatar.svelte';
+  import type { 部屋の組 } from '$lib/chat/mention';
 
   export interface Member {
     /** 公開鍵（base32・全桁）。**名前ではなくこれで数える**（呼び名は変わる） */
@@ -55,6 +56,11 @@
     onKick?: (key: string) => void;
     /** 置いた顔の画（`me` と相手の機械の鍵）。**置いた絵があれば既定の顔の代わりに出す**（11-24） */
     顔の画?: Readonly<Record<string, string>>;
+    /**
+     * **この部屋の組**（0.1.67・`@男子` のような組での呼び）。`@組の名` と書くと、入れた名の人と席が呼ばれる。
+     * 作る・消すのはエージェントの口（`room_group_set`）から。ここは見るだけ
+     */
+    組たち?: readonly 部屋の組[];
   }
   let {
     locale,
@@ -66,6 +72,7 @@
     経路を出す = true,
     onKick,
     顔の画 = {},
+    組たち = [],
   }: Props = $props();
   /** いま「外しますか」を聞いている行の鍵 */
   let 外す確かめ = $state<string | null>(null);
@@ -188,6 +195,19 @@
       {/each}
     </ul>
   {/if}
+
+  {#if 組たち.length > 0}
+    <!-- **この部屋の組**（0.1.67）。`@組の名` で、入れた名の人と席が呼ばれる。人数（定員）には数えない -->
+    <h3>{t('roster.groups')}</h3>
+    <ul class="groups">
+      {#each 組たち as 組 (組.name)}
+        <li>
+          <span class="group">@{組.name}</span>
+          <span class="name" title={組.members.join('・')}>{組.members.join('・')}</span>
+        </li>
+      {/each}
+    </ul>
+  {/if}
 </section>
 
 <style>
@@ -200,6 +220,15 @@
   /* **ルームの人と見分けが付く形にする。**同じ並びに混ぜない */
   ul.desk li {
     color: var(--text-secondary);
+  }
+  /* **組の名は、呼ぶときに打つ形（`@男子`）で出す**（0.1.67） */
+  ul.groups li {
+    color: var(--text-secondary);
+  }
+  .group {
+    flex: none;
+    font-weight: 600;
+    color: var(--text-primary);
   }
   .roster {
     border: 1px solid var(--border);

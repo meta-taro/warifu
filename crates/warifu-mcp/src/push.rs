@@ -221,6 +221,28 @@ pub fn メールも見て知らせを組む(
     名前たち: &[String],
     メールも: bool,
 ) -> Option<知らせ> {
+    部屋ごとの宛てで知らせを組む(
+        新しい,
+        &|_| (名前たち.to_vec(), Vec::new()),
+        メールも,
+    )
+}
+
+/// [`メールも見て知らせを組む`] を、**行の部屋ごとの呼ばれ方**で（0.1.67・`@男子` のような組での呼び）。
+///
+/// `呼ばれ方` は部屋を受けて、自分の名と、その部屋で入っている組の名を返す（`Chat::部屋での呼ばれ方`）。
+/// 組で呼ばれた発言も、名前で呼ばれた発言と同じく宛てに数える（起こす）。
+#[must_use]
+pub fn 部屋ごとの宛てで知らせを組む(
+    新しい: &[FromDesk],
+    呼ばれ方: &crate::chat::呼ばれ方の引き<'_>,
+    メールも: bool,
+) -> Option<知らせ> {
+    let 宛てか = |body: &str, room: Option<&str>| {
+        let (mut 名, 組) = 呼ばれ方(room);
+        名.extend(組);
+        宛てられたか(body, &名)
+    };
     let 発言: Vec<(u64, &str)> = 新しい
         .iter()
         .filter_map(|一つ| match 一つ {
@@ -231,7 +253,7 @@ pub fn メールも見て知らせを組む(
     let 宛ての発言: Vec<&FromDesk> = 新しい
         .iter()
         .filter(|一つ| {
-            matches!(一つ, FromDesk::Heard { body, .. } if 宛てられたか(body, 名前たち))
+            matches!(一つ, FromDesk::Heard { body, room, .. } if 宛てか(body, room.as_deref()))
                 || (メールも && メールの知らせか(一つ))
         })
         .collect();
@@ -449,6 +471,38 @@ mod tests {
             room: None,
             任された: false,
         }
+    }
+
+    #[test]
+    fn 組で呼ばれた発言も_その部屋の組に入っていれば宛てに数えて起こす() {
+        // 0.1.67。`@男子` で呼ばれた席は、その部屋の組に入っていれば起きる。別の部屋の組では起きない
+        let 部屋で = |部屋: &str, id: u64, body: &str| FromDesk::Heard {
+            id,
+            from: "人A".to_owned(),
+            body: body.to_owned(),
+            at: "13:07".to_owned(),
+            room: Some(部屋.to_owned()),
+            任された: false,
+        };
+        let 呼ばれ方 = |部屋: Option<&str>| {
+            let 組 = if 部屋 == Some("ROOMA") {
+                vec!["男子".to_owned(), "エージェント".to_owned()]
+            } else {
+                vec!["エージェント".to_owned()]
+            };
+            (vec!["docs".to_owned()], 組)
+        };
+        let 知 = 部屋ごとの宛てで知らせを組む(
+            &[
+                部屋で("ROOMA", 1, "@男子 集合"),
+                部屋で("ROOMB", 2, "@男子 集合"),
+                部屋で("ROOMB", 3, "@エージェント 点呼"),
+            ],
+            &呼ばれ方,
+            false,
+        )
+        .unwrap();
+        assert_eq!(知.宛て, 2, "ROOMA の @男子 と ROOMB の @エージェント");
     }
 
     #[test]

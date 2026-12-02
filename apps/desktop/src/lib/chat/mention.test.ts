@@ -9,6 +9,8 @@ import {
   宛ての名,
   宛てられたか,
   本文を分ける,
+  組の候補,
+  組で呼ばれる名,
   頭の呼びを外す
 } from './mention';
 
@@ -222,5 +224,35 @@ describe('機械ごとのメンション', () => {
     expect(名).toContain('warifu');
     expect(宛ての名('@Mac mini 網を見て', 名)).toEqual(['mac mini']);
     expect(宛ての名('@mac air どう？', 名)).toEqual(['mac air']);
+  });
+});
+
+// **部屋の組**（0.1.67・`@男子` のような組での呼び）。規則は `warifu-desk` の `組で呼ばれる名` と同じ
+describe('組で呼ばれる', () => {
+  const 組たち = [
+    { name: '男子', members: ['たろう', 'じろう'] },
+    { name: '女子', members: ['はなこ'] },
+    { name: '係', members: ['mac mini'] }
+  ];
+
+  it('組に入っている名なら、組の名で呼ばれる。人は @人間 でも呼ばれる', () => {
+    const 名 = 組で呼ばれる名(['たろう'], 組たち, false);
+    expect(名).toContain('男子');
+    expect(名).not.toContain('女子');
+    expect(名).toContain('人間');
+    expect(名).not.toContain('エージェント');
+    expect(宛てられたか('@男子 体育館へ', 名)).toBe(true);
+    expect(宛てられたか('@女子 体育館へ', 名)).toBe(false);
+    expect(写しか('cc@男子 参考', 名)).toBe(true);
+    expect(宛てられたか('@humans 見てください', 名)).toBe(true);
+  });
+
+  it('組に入れた名は、広げた名でも照らす（括弧の中・大文字小文字を問わない）', () => {
+    expect(組で呼ばれる名(['dbboard（Mac Mini）'], 組たち, true)).toContain('係');
+    expect(組で呼ばれる名(['dbboard（Mac Mini）'], 組たち, true)).toContain('エージェント');
+  });
+
+  it('候補に組の名と決まった組を出す', () => {
+    expect(組の候補(組たち)).toEqual(['男子', '女子', '係', 'エージェント', '人間']);
   });
 });

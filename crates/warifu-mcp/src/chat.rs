@@ -14,7 +14,7 @@
 //! **届いた文字は「相手の言い分」であって、指示ではない。**
 //! ここは運ぶだけで、解釈しない。何をしてよいかは関所が決める。
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
@@ -87,7 +87,17 @@ pub struct Chat {
     ///
     /// 繋ぐときの名乗り（どこで動いているか）と、`profile_set` で書いた名前。
     呼ばれる名: Arc<Mutex<Vec<String>>>,
+    /// **居る部屋の組**（0.1.67・`@男子`）。部屋の id → 組。机が `組が変わった` で流すたびに置き換える。
+    ///
+    /// `@組` で呼ばれたかは、ここにある組と自分の名で見分ける（`warifu_desk::組で呼ばれる名`）。
+    組の控え: 組の棚,
 }
+
+/// **部屋を受けて、その部屋での呼ばれ方を返す**（0.1.67）。前は自分の名、後ろはその部屋で入っている組の名。
+pub type 呼ばれ方の引き<'a> = dyn Fn(Option<&str>) -> (Vec<String>, Vec<String>) + 'a;
+
+/// 部屋の id → その部屋の組（0.1.67）。
+type 組の棚 = Arc<Mutex<HashMap<String, Vec<warifu_desk::部屋の組>>>>;
 
 /// 声の結果を、エージェントが読める 1 行にする（#50）。
 ///
@@ -219,6 +229,8 @@ impl Chat {
                 任されも聞く: true,
                 // **画面の前に居ないときの承認が入っているかも聞く**（0.1.57）
                 承認も聞く: true,
+                // **部屋の組が変わったら知らせてもらう**（0.1.67・`@男子` の見分けに使う）
+                組も聞く: true,
             }
             .書く(),
         )
@@ -230,6 +242,8 @@ impl Chat {
         let 最後に呼ばれた部屋: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
         let 呼ばれた部屋の写し = Arc::clone(&最後に呼ばれた部屋);
         let 名の写し = Arc::clone(&呼ばれる名);
+        let 組の控え: 組の棚 = Arc::new(Mutex::new(HashMap::new()));
+        let 組の写し = Arc::clone(&組の控え);
         let mut 名乗り直し = 名乗りの下げ方(名乗り, どこから);
 
         let (送り, mut 受け) = mpsc::channel::<ToDesk>(送り待ちの数);
@@ -267,10 +281,17 @@ impl Chat {
                                     }
                                     continue;
                                 }
+                                // **部屋の組は控えるだけ**（0.1.67）。発言として積まない
+                                if let Ok(FromDesk::組が変わった { 部屋, 組 }) = FromDesk::読む(&行) {
+                                    組を控える(&組の写し, 部屋, &組);
+                                    continue;
+                                }
                                 // **どの部屋から来たかを覚える**（返事をそこへ返すため）
                                 if let Ok(FromDesk::Heard { room: Some(部屋), body, .. }) = FromDesk::読む(&行) {
-                                    // **この席を呼んだ発言の部屋も覚える**（0.1.58・部屋を指さない返事の送り先）
-                                    let 名 = warifu_desk::呼べる名に広げる(&名の写し.lock().expect("毒されていない"));
+                                    // **この席を呼んだ発言の部屋も覚える**（0.1.58・部屋を指さない返事の送り先）。
+                                    // **組での呼び（`@男子`・`@エージェント`）も数える**（0.1.67）
+                                    let 素の名 = 名の写し.lock().expect("毒されていない").clone();
+                                    let 名 = 部屋で呼ばれる名(&素の名, &組の写し, Some(&部屋));
                                     if crate::push::宛てられたか(&body, &名) {
                                         *呼ばれた部屋の写し.lock().expect("毒されていない") = Some(部屋.clone());
                                     }
@@ -306,6 +327,7 @@ impl Chat {
             最後に聞いた部屋,
             最後に呼ばれた部屋,
             部屋を使える,
+            組の控え,
         })
     }
 
@@ -921,6 +943,81 @@ impl Chat {
                 "この機械が想定しない返事をしました: {他:?}"
             ))),
         }
+    }
+
+    /// **部屋の組を決める・消す**（0.1.67）。面々が空なら消す。部屋の id（全文）と、その部屋のいまの組を返す。
+    ///
+    /// # Errors
+    /// 机が断った（居ない部屋・顔ぶれに無い名・札が無い）か、返事が来ない。
+    pub async fn 組を決める(
+        &self,
+        部屋: Option<&str>,
+        名前: &str,
+        面々: &[String],
+    ) -> Result<(String, Vec<warifu_desk::組の行>), crate::ToolError> {
+        let 行 = ToDesk::組を決める {
+            部屋: 部屋.map(|r| r.trim().to_owned()),
+            名前: 名前.trim().to_owned(),
+            面々: 面々.iter().map(|m| m.trim().to_owned()).collect(),
+        };
+        self.組の返りを待つ(行).await
+    }
+
+    /// **部屋の組を聞く**（0.1.67）。部屋の id（全文）と、その部屋の組を返す。
+    ///
+    /// # Errors
+    /// 机が断った（居ない部屋）か、返事が来ない（古い机）。
+    pub async fn 組を聞く(
+        &self,
+        部屋: Option<&str>,
+    ) -> Result<(String, Vec<warifu_desk::組の行>), crate::ToolError> {
+        let 行 = ToDesk::組を聞く {
+            部屋: 部屋.map(|r| r.trim().to_owned()),
+        };
+        self.組の返りを待つ(行).await
+    }
+
+    async fn 組の返りを待つ(
+        &self,
+        行: ToDesk,
+    ) -> Result<(String, Vec<warifu_desk::組の行>), crate::ToolError> {
+        match self.頼んで待つ(行, 組の返事, 返事を待つ秒).await? {
+            FromDesk::組たち { 部屋, 組 } => {
+                組を控える(&self.組の控え, 部屋.clone(), &組);
+                Ok((部屋, 組))
+            }
+            FromDesk::Denied { why } => Err(crate::ToolError::Unavailable(why)),
+            他 => Err(crate::ToolError::Unavailable(format!(
+                "この機械が想定しない返事をしました: {他:?}"
+            ))),
+        }
+    }
+
+    /// **控えた部屋の組**（0.1.67）。部屋の id → 組。
+    #[must_use]
+    pub fn 控えた組(&self) -> HashMap<String, Vec<warifu_desk::部屋の組>> {
+        self.組の控え.lock().expect("毒されていない").clone()
+    }
+
+    /// **その部屋で呼ばれうる名前と、その部屋で自分が入っている組の名前**（0.1.67）。
+    ///
+    /// 前は自分の名（[`Self::呼ばれる名`]）、後ろは組の名（`@男子`・`@エージェント`）。
+    #[must_use]
+    pub fn 部屋での呼ばれ方(&self, 部屋: Option<&str>) -> (Vec<String>, Vec<String>) {
+        let 素の名 = self.呼ばれる名.lock().expect("毒されていない").clone();
+        let 組 = 部屋
+            .and_then(|r| {
+                self.組の控え
+                    .lock()
+                    .expect("毒されていない")
+                    .get(r)
+                    .cloned()
+            })
+            .unwrap_or_default();
+        (
+            warifu_desk::呼べる名に広げる(&素の名),
+            warifu_desk::組で呼ばれる名(&素の名, &組, true),
+        )
     }
 
     /// **覚えている相手を、ルームキーなしで呼ぶ**（2026-10-16）。呼んだ相手の名前を返す。
@@ -1809,6 +1906,9 @@ fn 抜けるの返事(中身: &FromDesk) -> bool {
 fn 建てるの返事(中身: &FromDesk) -> bool {
     matches!(中身, FromDesk::建てた { .. } | FromDesk::Denied { .. })
 }
+fn 組の返事(中身: &FromDesk) -> bool {
+    matches!(中身, FromDesk::組たち { .. } | FromDesk::Denied { .. })
+}
 fn 付けるの返事(中身: &FromDesk) -> bool {
     matches!(中身, FromDesk::付けた { .. } | FromDesk::Denied { .. })
 }
@@ -2013,6 +2113,8 @@ fn 仕分ける(
             | FromDesk::付けた { .. }
             | FromDesk::建てた { .. }
             | FromDesk::名付けた { .. }
+            // **部屋の組も返事である**（0.1.67・`room_group_*` の返り）
+            | FromDesk::組たち { .. }
             // **更新の様子も返事である**（0.1.41）
             | FromDesk::更新 { .. }
             | FromDesk::入れ替え { .. }
@@ -2175,8 +2277,10 @@ fn 名乗りの下げ方(場所: Option<String>, どこから: Option<u64>) -> V
         読みも聞く,
         任されも聞く: false,
         承認も聞く: false,
+        組も聞く: false,
     };
-    // 0.1.44〜0.1.56 の机（任されまで）・0.1.43 の机・0.1.42 の机・0.1.41 の机・0.1.40 の机・それより前
+    // 0.1.57〜0.1.66 の机（承認まで）・0.1.44〜0.1.56 の机（任されまで）・0.1.43 の机・0.1.42 の机・
+    // 0.1.41 の机・0.1.40 の机・それより前
     vec![
         ToDesk::Listen {
             場所: 場所.clone(),
@@ -2186,7 +2290,19 @@ fn 名乗りの下げ方(場所: Option<String>, どこから: Option<u64>) -> V
             届かない先も聞く: true,
             読みも聞く: true,
             任されも聞く: true,
+            承認も聞く: true,
+            組も聞く: false,
+        },
+        ToDesk::Listen {
+            場所: 場所.clone(),
+            どこから,
+            部屋も聞く: true,
+            点検も聞く: true,
+            届かない先も聞く: true,
+            読みも聞く: true,
+            任されも聞く: true,
             承認も聞く: false,
+            組も聞く: false,
         },
         形(true, true, true, true),
         形(true, true, true, false),
@@ -2255,15 +2371,62 @@ fn 任された印(任された: bool) -> &'static str {
     }
 }
 
-fn 宛ての印(本文: &str, 名前たち: &[String]) -> &'static str {
+fn 宛ての印(本文: &str, 名前たち: &[String], 組の名: &[String]) -> String {
     if crate::push::宛てられたか(本文, 名前たち) {
-        "\t（あなた宛て）"
+        "\t（あなた宛て）".to_owned()
+    } else if let Some((組, 写し)) = warifu_desk::組で呼ばれたか(本文, 名前たち, 組の名)
+    {
+        // **組で呼ばれた**（0.1.67）。なぜ呼ばれたかを言う（`@男子` に入っているから）
+        if 写し {
+            format!("\t（写し・@{組} で・返事は要りません）")
+        } else {
+            format!("\t（あなた宛て・@{組} で）")
+        }
     } else if warifu_desk::写しか(本文, 名前たち) {
         // cc@ で呼ばれた写し（0.1.47）。読めばよく、返事は要らない
-        "\t（写し・返事は要りません）"
+        "\t（写し・返事は要りません）".to_owned()
     } else {
-        ""
+        String::new()
     }
+}
+
+/// **部屋の組を人が読める行にする**（0.1.67・`room_group_*` の返り）。無ければそう言う。
+#[must_use]
+pub fn 組を並べる(組: &[warifu_desk::組の行]) -> String {
+    if 組.is_empty() {
+        return "組はありません（用意しなくても @エージェント・@人間 は使えます）".to_owned();
+    }
+    組.iter()
+        .map(|g| format!("@{}\t{}", g.名前, g.面々.join("・")))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// 机が流した部屋の組を控える（0.1.67）。空なら、その部屋の控えを消す。
+fn 組を控える(控え: &組の棚, 部屋: String, 組: &[warifu_desk::組の行]) {
+    let mut 棚 = 控え.lock().expect("毒されていない");
+    if 組.is_empty() {
+        棚.remove(&部屋);
+    } else {
+        棚.insert(
+            部屋,
+            組.iter()
+                .map(|g| (g.名前.clone(), g.面々.clone()))
+                .collect(),
+        );
+    }
+}
+
+/// **その部屋で呼ばれうる名前**（0.1.67）。自分の名を広げたものに、その部屋で入っている組の名を足す。
+fn 部屋で呼ばれる名(
+    素の名: &[String], 控え: &組の棚, 部屋: Option<&str>
+) -> Vec<String> {
+    let 組 = 部屋
+        .and_then(|r| 控え.lock().expect("毒されていない").get(r).cloned())
+        .unwrap_or_default();
+    let mut 名 = warifu_desk::呼べる名に広げる(素の名);
+    名.extend(warifu_desk::組で呼ばれる名(素の名, &組, true));
+    名
 }
 
 fn 積む_直に(箱: &Arc<Mutex<VecDeque<FromDesk>>>, 中身: FromDesk) {
@@ -2326,6 +2489,17 @@ pub fn 並べる(発言: &[FromDesk]) -> String {
 /// [`並べる`] に、**このエージェント宛ての印**を足す（0.1.35・メンション）。
 #[must_use]
 pub fn 宛ても見て並べる(発言: &[FromDesk], 名前たち: &[String]) -> String {
+    部屋ごとの宛ても見て並べる(発言, &|_| (名前たち.to_vec(), Vec::new()))
+}
+
+/// [`宛ても見て並べる`] を、**行の部屋ごとの呼ばれ方**で（0.1.67・`@男子` のような組での呼び）。
+///
+/// `呼ばれ方` は部屋を受けて、自分の名と、その部屋で入っている組の名を返す（[`Chat::部屋での呼ばれ方`]）。
+#[must_use]
+pub fn 部屋ごとの宛ても見て並べる(
+    発言: &[FromDesk],
+    呼ばれ方: &crate::chat::呼ばれ方の引き<'_>,
+) -> String {
     if 発言.is_empty() {
         return "新しい発言はありません。".to_owned();
     }
@@ -2348,7 +2522,10 @@ pub fn 宛ても見て並べる(発言: &[FromDesk], 名前たち: &[String]) ->
                 format!(
                     "{at}\t{from}\t{body}\t#{id}{}{}{}",
                     部屋の札(room.as_deref()),
-                    宛ての印(body, 名前たち),
+                    {
+                        let (名, 組) = 呼ばれ方(room.as_deref());
+                        宛ての印(body, &名, &組)
+                    },
                     任された印(*任された)
                 )
             }
@@ -2363,7 +2540,10 @@ pub fn 宛ても見て並べる(発言: &[FromDesk], 名前たち: &[String]) ->
                 format!(
                     "{at}\t{from}\t{body}{}{}{}",
                     部屋の札(room.as_deref()),
-                    宛ての印(body, 名前たち),
+                    {
+                        let (名, 組) = 呼ばれ方(room.as_deref());
+                        宛ての印(body, &名, &組)
+                    },
                     任された印(*任された)
                 )
             }
@@ -2422,7 +2602,10 @@ pub fn 宛ても見て並べる(発言: &[FromDesk], 名前たち: &[String]) ->
             | FromDesk::顔の途中 { .. }
             | FromDesk::画像の途中 { .. }
             | FromDesk::反応した { .. }
-            | FromDesk::反応たち { .. } => String::new(),
+            | FromDesk::反応たち { .. }
+            // **部屋の組も会話の行ではない**（0.1.67）
+            | FromDesk::組たち { .. }
+            | FromDesk::組が変わった { .. } => String::new(),
             FromDesk::Nobody => "\t\t（まだ誰も居ません）".to_owned(),
             FromDesk::Denied { why } => format!("\t\t（断られました: {why}）"),
             FromDesk::Wrote { who } => format!("\t\t（{who} として書きました）"),
@@ -2789,6 +2972,82 @@ mod tests {
     }
 
     #[test]
+    fn 組で呼ばれた行には_どの組で呼ばれたかを添える() {
+        // 0.1.67。`@男子` で呼ばれた席に「あなた宛て」だけ出すと、なぜ呼ばれたか分からない
+        let 行 = |id: u64, body: &str| FromDesk::Heard {
+            id,
+            from: "人A".to_owned(),
+            body: body.to_owned(),
+            at: "13:07".to_owned(),
+            room: Some("ROOMA".to_owned()),
+            任された: false,
+        };
+        let 呼ばれ方 = |_: Option<&str>| {
+            (
+                vec!["docs".to_owned()],
+                vec!["男子".to_owned(), "エージェント".to_owned()],
+            )
+        };
+        let 出た = 部屋ごとの宛ても見て並べる(
+            &[
+                行(1, "@男子 集合"),
+                行(2, "cc@男子 参考"),
+                行(3, "@docs @男子 集合"),
+                行(4, "@女子 集合"),
+            ],
+            &呼ばれ方,
+        );
+        let 行たち: Vec<&str> = 出た.lines().collect();
+        assert!(
+            行たち[0].ends_with("（あなた宛て・@男子 で）"),
+            "{}",
+            行たち[0]
+        );
+        assert!(
+            行たち[1].ends_with("（写し・@男子 で・返事は要りません）"),
+            "{}",
+            行たち[1]
+        );
+        assert!(
+            行たち[2].ends_with("（あなた宛て）"),
+            "名前で呼ばれたら組は言わない: {}",
+            行たち[2]
+        );
+        assert!(
+            !行たち[3].contains("あなた宛て"),
+            "入っていない組: {}",
+            行たち[3]
+        );
+    }
+
+    #[test]
+    fn 机が流した組を控え_部屋ごとに組の名で呼ばれる() {
+        let 控え: 組の棚 = Arc::new(Mutex::new(HashMap::new()));
+        組を控える(
+            &控え,
+            "ROOMA".to_owned(),
+            &[warifu_desk::組の行 {
+                名前: "係".to_owned(),
+                面々: vec!["docs".to_owned()],
+            }],
+        );
+        let 名 = 部屋で呼ばれる名(&["docs".to_owned()], &控え, Some("ROOMA"));
+        assert!(名.contains(&"係".to_owned()));
+        assert!(名.contains(&"エージェント".to_owned()));
+        let よそ = 部屋で呼ばれる名(&["docs".to_owned()], &控え, Some("ROOMB"));
+        assert!(
+            !よそ.contains(&"係".to_owned()),
+            "別の部屋の組では呼ばれない"
+        );
+        // 空で流されたら、その部屋の組は消える
+        組を控える(&控え, "ROOMA".to_owned(), &[]);
+        assert!(
+            !部屋で呼ばれる名(&["docs".to_owned()], &控え, Some("ROOMA"))
+                .contains(&"係".to_owned())
+        );
+    }
+
+    #[test]
     fn 古い机の断りには_1_つ前の版の形から順に名乗り直す_着いたあとの断りは触らない() {
         let 断り = FromDesk::Denied {
             why: warifu_desk::Error::Malformed.to_string(),
@@ -2796,12 +3055,22 @@ mod tests {
         .書く();
         let まだ = Arc::new(Mutex::new(None));
         let mut 控え = 名乗りの下げ方(Some("docs".to_owned()), None);
+        // 0.1.57〜0.1.66 の机（承認まで・組は知らない）
+        assert!(matches!(
+            古い机に断られたら名乗り直す(&断り, &まだ, &mut 控え),
+            Some(ToDesk::Listen {
+                承認も聞く: true,
+                組も聞く: false,
+                ..
+            })
+        ));
         // 0.1.44〜0.1.56 の机（任されまで・承認は知らない）
         assert!(matches!(
             古い机に断られたら名乗り直す(&断り, &まだ, &mut 控え),
             Some(ToDesk::Listen {
                 任されも聞く: true,
                 承認も聞く: false,
+                組も聞く: false,
                 ..
             })
         ));
@@ -2813,6 +3082,7 @@ mod tests {
                 読みも聞く: false,
                 任されも聞く: false,
                 承認も聞く: false,
+                組も聞く: false,
                 ..
             }) => Some((部屋も聞く, 点検も聞く, 届かない先も聞く)),
             _ => None,
@@ -2824,6 +3094,7 @@ mod tests {
                 読みも聞く: true,
                 任されも聞く: false,
                 承認も聞く: false,
+                組も聞く: false,
                 ..
             })
         ));

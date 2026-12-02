@@ -36,6 +36,7 @@ export type MessageKey =
   | 'link.unknown'
   | 'roster.capacity'
   | 'roster.title'
+  | 'roster.groups'
   | 'tile.me'
   | 'tile.me.cameraOff'
   | 'tile.me.agentVoice'
@@ -318,6 +319,7 @@ export type MessageKey =
   | 'pass.action.room.join'
   | 'pass.action.room.leave'
   | 'pass.action.room.rename'
+  | 'pass.action.room.group'
   | 'pass.action.room.handoff'
   | 'pass.action.screen.read'
   | 'pass.action.voice.say'
@@ -677,6 +679,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'link.unknown': '不明',
     'roster.capacity': '{current} / {capacity}',
     'roster.title': 'このルームに入っている人',
+    'roster.groups': '組（@ で呼べる）',
     'tile.me': '自分',
     'tile.me.cameraOff': 'カメラは切ってあります。下の［カメラ］で映ります',
     'tile.me.agentVoice': 'エージェントの声',
@@ -1061,6 +1064,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'pass.action.room.join': 'ルームへの参加',
     'pass.action.room.leave': 'ルームからの退出',
     'pass.action.room.rename': 'ルームの名前の変更',
+    'pass.action.room.group': 'ルームの組の変更',
     'pass.action.room.handoff': 'ルームキーの手渡し',
     'pass.action.screen.read': '画面の読み取り',
     'pass.action.voice.say': '声での読み上げ',
@@ -1327,6 +1331,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'link.unknown': 'Unknown',
     'roster.capacity': '{current} / {capacity}',
     'roster.title': 'People in this room',
+    'roster.groups': 'Groups (call with @)',
     'tile.me': 'You',
     'tile.me.cameraOff': 'Your camera is off. Turn on [Camera] below to see yourself',
     'tile.me.agentVoice': 'Agent voice',
@@ -1711,6 +1716,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'pass.action.room.join': 'Joining rooms',
     'pass.action.room.leave': 'Leaving rooms',
     'pass.action.room.rename': 'Renaming rooms',
+    'pass.action.room.group': 'Changing room groups',
     'pass.action.room.handoff': 'Handing over room keys',
     'pass.action.screen.read': 'Reading the screen',
     'pass.action.voice.say': 'Speaking aloud',
@@ -1977,6 +1983,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'link.unknown': '未知',
     'roster.capacity': '{current} / {capacity}',
     'roster.title': '这个房间里的人',
+    'roster.groups': '分组（可用 @ 呼叫）',
     'tile.me': '自己',
     'tile.me.cameraOff': '摄像头已关闭。点下方的［摄像头］即可看到自己',
     'tile.me.agentVoice': '智能体的声音',
@@ -2359,6 +2366,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'pass.action.room.join': '加入房间',
     'pass.action.room.leave': '退出房间',
     'pass.action.room.rename': '重命名房间',
+    'pass.action.room.group': '更改房间分组',
     'pass.action.room.handoff': '转交房间密钥',
     'pass.action.screen.read': '读取屏幕',
     'pass.action.voice.say': '语音朗读',
@@ -2624,6 +2632,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'link.unknown': '알 수 없음',
     'roster.capacity': '{current} / {capacity}',
     'roster.title': '이 방에 있는 사람',
+    'roster.groups': '그룹 (@로 부르기)',
     'tile.me': '나',
     'tile.me.cameraOff': '카메라가 꺼져 있습니다. 아래 [카메라]를 누르면 보입니다',
     'tile.me.agentVoice': '에이전트 목소리',
@@ -3010,6 +3019,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'pass.action.room.join': '룸 참가',
     'pass.action.room.leave': '룸 나가기',
     'pass.action.room.rename': '룸 이름 변경',
+    'pass.action.room.group': '룸 그룹 변경',
     'pass.action.room.handoff': '룸 키 전달',
     'pass.action.screen.read': '화면 읽기',
     'pass.action.voice.say': '음성으로 읽기',

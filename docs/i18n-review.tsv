@@ -436,6 +436,7 @@ pass.action.inbox.open.summary	Reading email summaries	メールの要約	读取
 pass.action.mail.account	Adding or removing mail accounts	メールの口を控える・外す	登记或移除邮箱	메일 등록·삭제		秘密（パスワード・API キー）は含まない。アドレスと繋ぎ先だけ。		
 pass.action.mail.send	Sending email	メールの送信	发送邮件	메일 보내기		札の名前。エージェントがメールを送る頼みを出すことを許す。送るのは人が画面で押したときだけ。		
 pass.action.profile.write	Editing the profile	名乗りの書き換え	修改个人资料	프로필 수정				
+pass.action.room.group	Changing room groups	ルームの組の変更	更改房间分组	룸 그룹 변경				
 pass.action.room.handoff	Handing over room keys	ルームキーの手渡し	转交房间密钥	룸 키 전달		エージェントが、人に聞かずにルームキーを相手へ渡すこと。「受け取る」と読める訳にしないこと。渡すのはこの PC の側である。		
 pass.action.room.invite	Issuing room keys	ルームキーの発行	签发房间密钥	룸 키 발급				
 pass.action.room.join	Joining rooms	ルームへの参加	加入房间	룸 참가				
@@ -536,6 +537,7 @@ room.rule.mention	Answer only when named	名指しにだけ答える	只在被�
 room.rule.normal	Talk normally	ふつうに話す	正常发言	평소대로 말하기		エージェントの扱いの選択肢：これまでどおり話す。		
 room.rule.read	Read only (no posts)	読むだけ（話さない）	只读（不发言）	읽기만（말하지 않음）		エージェントの扱いの選択肢：エージェントは発言を流せない。		
 roster.capacity	{current} / {capacity}	{current} / {capacity}	{current} / {capacity}	{current} / {capacity}				
+roster.groups	Groups (call with @)	組（@ で呼べる）	分组（可用 @ 呼叫）	그룹 (@로 부르기)				
 roster.host	Host	主催	主持人	호스트		名簿で、ルームを建てた人に付く札。		
 roster.kick	Remove	外す	移出	내보내기		名簿の行のボタン。主催が、その人を部屋から外す（戻れなくなる）。		
 roster.kick.no	Cancel	やめる	取消	취소		確かめをやめて、外さないボタン。		

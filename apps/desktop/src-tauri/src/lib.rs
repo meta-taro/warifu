@@ -131,6 +131,7 @@ mod redial;
 mod reply;
 mod claimed;
 mod sent_at;
+mod room_group;
 mod room_name;
 mod room_rule;
 mod speaker_place;
@@ -3580,6 +3581,27 @@ fn 汲む(
                         }
                         continue;
                     }
+                    // **部屋の組**（0.1.67・`@男子`）。ルームの名前と同じく、主催なら、ほかの人へ配り直す
+                    if let Notice::部屋の組 {
+                        meeting,
+                        from,
+                        名前,
+                        面々,
+                    } = &notice
+                    {
+                        if !conferences.lock().await.contains_key(meeting) {
+                            記録!("部屋の組を捨てました（居ないルームあて）");
+                            continue;
+                        }
+                        let 部屋の主催 = 主催たち.lock().await.get(meeting).copied();
+                        let 受けた = room_group::届いた(
+                            &app, *meeting, *from, peer, 部屋の主催, 名前, 面々,
+                        );
+                        if 受けた && 部屋の主催.is_none_or(|主催| 主催 == me) {
+                            他へ配る(&outbound, peer, &notice).await;
+                        }
+                        continue;
+                    }
                     // **ルームでのエージェントの扱い**（0.1.52）。主催からのものだけを受ける
                     if let Notice::RoomRule { meeting, 扱い } = &notice {
                         if !conferences.lock().await.contains_key(meeting) {
@@ -3672,6 +3694,8 @@ fn 汲む(
                             部屋の合言葉を渡す(&合言葉たち, &outbound, *who, *meeting).await;
                             // **ルームの名前も渡す**（0.1.28）。入った人にも同じ名前で見える
                             room_name::新入りへ渡す(&app.state::<Bridge>(), *who, *meeting).await;
+                            // **部屋の組も渡す**（0.1.67）。入った人の機械でも `@組` で呼ばれる
+                            room_group::新入りへ渡す(&app.state::<Bridge>(), *who, *meeting).await;
                             // **エージェントの扱いも渡す**（0.1.52）。入った人の機械でも同じように止める
                             room_rule::新入りへ渡す(&app.state::<Bridge>(), *who, *meeting).await;
                             紹介を配る(&conferences, &outbound, &addresses, me, *who, *meeting)
@@ -5130,6 +5154,8 @@ pub(crate) async fn 部屋を畳む(bridge: &Bridge, meeting: MeetingId) {
     // **抜けたルームは畳む。**居ないルームを持ち続けない
     bridge.conferences.lock().await.remove(&meeting);
     影へ(bridge, warifu_app::room::入り口::畳む { 部屋: meeting }).await;
+    // **その部屋の組も消す**（0.1.67）。使わない控えを持ち続けない
+    room_group::畳む(&meeting.to_string());
     // **その部屋の合言葉も落とす**（**D118**）——
     // **抜けた部屋へ、証しで入り直せてしまう。**
     // 使わない秘密を持ち続けない（`issued.tsv` と同じ構え）
@@ -5379,6 +5405,7 @@ fn 知らせの名(n: &Notice) -> &'static str {
         // **中身は出さない。**種別だけ言う —— これは合言葉を運ぶ知らせである（**D118**）
         Notice::RoomSecret { .. } => "部屋の合言葉",
         Notice::RoomName { .. } => "ルームの名前",
+        Notice::部屋の組 { .. } => "部屋の組",
         Notice::RoomRule { .. } => "ルームでのエージェントの扱い",
         Notice::話し手の場所 { .. } => "話し手の場所",
         // **中身は出さない**（画像）。種別だけ
@@ -5739,6 +5766,7 @@ pub fn run() {
             bundle::can_update,
             rejoin_key,
             room_name::room_names,
+            room_group::room_groups,
             room_rule::room_rules,
             room_rule::set_room_rule,
             postbox::postbox,
@@ -5950,6 +5978,12 @@ mod 知らせの名の試験 {
                 meeting: 部屋,
                 from: 鍵(),
                 名前: String::new(),
+            },
+            Notice::部屋の組 {
+                meeting: 部屋,
+                from: 鍵(),
+                名前: "男子".to_owned(),
+                面々: Vec::new(),
             },
             Notice::RoomRule {
                 meeting: 部屋,

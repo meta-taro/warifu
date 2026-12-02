@@ -116,6 +116,11 @@ pub enum ToDesk {
         /// 同じ理由で opt-in。名乗った口にだけ机は `離席中の承認` の欄を付ける。
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         承認も聞く: bool,
+        /// **部屋の組が変わったら知らせてほしい**（0.1.67・[`FromDesk::組が変わった`]）。
+        ///
+        /// 同じ理由で opt-in。名乗った口にだけ机は組の知らせを流す（つながったときに、居る部屋の組を全部流す）。
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        組も聞く: bool,
     },
     /// **そこまで読んだ**と告げる（**既読**・**D76**）。
     ///
@@ -440,6 +445,25 @@ pub enum ToDesk {
         部屋: String,
         /// 付ける名前。上限は [`部屋の名前の上限`]（文字）。
         名前: String,
+    },
+    /// **部屋の組を決める・消す**（0.1.67・`@男子` のような組での呼び）。札（`room.group`）。
+    ///
+    /// 誰が決めてもよく、居る人へ配る（いちばん新しいものが勝つ）。面々が空なら、その組を消す。
+    組を決める {
+        /// 部屋の id（全文か頭）。省けば見ている部屋。
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        部屋: Option<String>,
+        /// 組の名前（`@` のあとに打つ名前）。上限は [`組の名前の上限`]（文字）。
+        名前: String,
+        /// 入れる呼び名（席の名・人の名乗り・鍵の頭）。机が部屋の顔ぶれと照らす。空なら組を消す。
+        #[serde(default)]
+        面々: Vec<String>,
+    },
+    /// **部屋の組を聞く**（0.1.67）。返りは [`FromDesk::組たち`]。
+    組を聞く {
+        /// 部屋の id（全文か頭）。省けば見ている部屋。
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        部屋: Option<String>,
     },
     /// **向こうに新しい版があるか尋ねる**（0.1.41・内部の Issue 027）。
     ///
@@ -1208,6 +1232,22 @@ pub enum FromDesk {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         名前: Option<String>,
     },
+    /// **部屋の組**（[`ToDesk::組を決める`]・[`ToDesk::組を聞く`] の返り・0.1.67）。決められなければ [`FromDesk::Denied`]。
+    組たち {
+        /// 部屋の id（全文）。
+        部屋: String,
+        /// その部屋の組（名前の順）。
+        組: Vec<組の行>,
+    },
+    /// **部屋の組が変わった**（0.1.67）。[`ToDesk::Listen`] で `組も聞く` と言った口にだけ流す。
+    ///
+    /// つながったときにも、居る部屋の組を部屋ごとに流す。口は控えて、`@組` で呼ばれたかの見分けに使う。
+    組が変わった {
+        /// 部屋の id（全文）。
+        部屋: String,
+        /// その部屋の、いまの組（全部）。空なら組は無い。
+        組: Vec<組の行>,
+    },
     /// **名前を付けた**（[`ToDesk::名前を付ける`] の返り）。付けられなければ [`FromDesk::Denied`]。
     付けた {
         /// 部屋の id（全文）。
@@ -1311,6 +1351,58 @@ pub struct 切れの行 {
     pub 名前: Option<String>,
     /// 切れてからの秒。
     pub 秒: u64,
+}
+
+/// 部屋の組の 1 つ（[`FromDesk::組たち`]・0.1.67）。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct 組の行 {
+    /// 組の名前（`@` のあとに打つ）。
+    pub 名前: String,
+    /// 入れた呼び名。
+    pub 面々: Vec<String>,
+}
+
+/// 組の名前の長さ（文字・0.1.67）。`@` のあとに打つ名前なので短く。知らせ（`meeting.group`）は 64 バイトまで運ぶ。
+pub const 組の名前の上限: usize = 16;
+
+/// 組に入れられる呼び名の数（0.1.67）。知らせ（`meeting.group`）が運べる数と同じ。
+pub const 組の面々の上限: usize = 64;
+
+/// 組として決められる形か（0.1.67）。名前は 2 文字以上（1 文字の名前は `@` の見分けで見ない）、
+/// 空白・`@`・`` ` ``・制御文字を含まない。面々は [`呼ぶ相手を検める`] と同じ決まり。
+fn 組を検める(名前: &str, 面々: &[String]) -> Result<(), Error> {
+    let 数 = 名前.chars().count();
+    if 数 == 0 {
+        return Err(Error::Empty);
+    }
+    if 数 > 組の名前の上限 {
+        return Err(Error::長すぎる {
+            何: "組の名前",
+            数,
+            上限: 組の名前の上限,
+            単位: "文字",
+        });
+    }
+    if 数 < 2
+        || 名前
+            .chars()
+            .any(|c| c.is_control() || c.is_whitespace() || matches!(c, '@' | '＠' | '`'))
+    {
+        return Err(Error::Malformed);
+    }
+    if 面々.len() > 組の面々の上限 {
+        return Err(Error::長すぎる {
+            何: "組の面々",
+            数: 面々.len(),
+            上限: 組の面々の上限,
+            単位: "人",
+        });
+    }
+    for m in 面々 {
+        呼ぶ相手を検める(m)?;
+    }
+    Ok(())
 }
 
 /// 棚にある部屋の 1 行（[`FromDesk::部屋たち`]・0.1.40）。
@@ -1577,6 +1669,18 @@ impl ToDesk {
                 部屋を検める(部屋)?;
                 部屋の名前を検める(名前)?;
             }
+            Self::組を決める {
+                部屋, 名前, 面々
+            } => {
+                if let Some(部屋) = 部屋 {
+                    部屋を検める(部屋)?;
+                }
+                組を検める(名前, 面々)?;
+            }
+            Self::組を聞く {
+                部屋: Some(部屋)
+            } => 部屋を検める(部屋)?,
+            Self::組を聞く { 部屋: None } => {}
             Self::画面を指す {
                 action,
                 target,
@@ -1914,6 +2018,7 @@ mod 様子の試験 {
             ToDesk::読む(行),
             Ok(ToDesk::Listen {
                 承認も聞く: true,
+                組も聞く: false,
                 ..
             })
         ));
@@ -1922,6 +2027,7 @@ mod 様子の試験 {
             ToDesk::読む(古い),
             Ok(ToDesk::Listen {
                 承認も聞く: false,
+                組も聞く: false,
                 ..
             })
         ));
@@ -2224,6 +2330,7 @@ mod tests {
             読みも聞く: false,
             任されも聞く: false,
             承認も聞く: false,
+            組も聞く: false,
         };
         assert_eq!(ToDesk::読む(&元.書く()).unwrap(), 元);
     }
@@ -2242,6 +2349,7 @@ mod tests {
             読みも聞く: false,
             任されも聞く: false,
             承認も聞く: false,
+            組も聞く: false,
         };
         assert_eq!(ToDesk::読む(&元.書く()).unwrap(), 元);
     }
@@ -2260,6 +2368,7 @@ mod tests {
                 読みも聞く: false,
                 任されも聞く: false,
                 承認も聞く: false,
+                組も聞く: false,
             }
         );
     }
@@ -2276,6 +2385,7 @@ mod tests {
                 読みも聞く: false,
                 任されも聞く: false,
                 承認も聞く: false,
+                組も聞く: false,
             }
             .書く();
             assert!(ToDesk::読む(&行).is_err(), "{壊す:?} を受け取った");
@@ -2294,6 +2404,7 @@ mod tests {
             読みも聞く: false,
             任されも聞く: false,
             承認も聞く: false,
+            組も聞く: false,
         }
         .書く();
         assert!(ToDesk::読む(&行).is_err());
@@ -2316,6 +2427,7 @@ mod tests {
                 読みも聞く: false,
                 任されも聞く: false,
                 承認も聞く: false,
+                組も聞く: false,
             }
         );
     }
@@ -2331,6 +2443,7 @@ mod tests {
             読みも聞く: false,
             任されも聞く: false,
             承認も聞く: false,
+            組も聞く: false,
         };
         assert_eq!(ToDesk::読む(&元.書く()).expect("読める"), 元);
     }
@@ -2396,6 +2509,7 @@ mod tests {
             読みも聞く: false,
             任されも聞く: false,
             承認も聞く: false,
+            組も聞く: false,
         };
         assert_eq!(ToDesk::読む(&元.書く()).expect("読める"), 元);
         let 行 = r#"{"型":"listen","場所":"docs"}"#;
@@ -2419,6 +2533,7 @@ mod tests {
             読みも聞く: false,
             任されも聞く: false,
             承認も聞く: false,
+            組も聞く: false,
         };
         assert!(!聞かない.書く().contains("部屋も聞く"));
         assert!(!聞かない.書く().contains("点検も聞く"));
@@ -2444,6 +2559,70 @@ mod tests {
         assert!(!空.書く().contains("まだ"));
         let 古い = r#"{"型":"status","id":7,"届いた":["画面"],"読んだ":[]}"#;
         assert_eq!(FromDesk::読む(古い).expect("読める"), 空);
+    }
+
+    // 0.1.67 —— 部屋の組（`@男子` のような組での呼び）
+    #[test]
+    fn 組を決める_聞く_と組の返りが往復し_組の形の悪いものは運ばない() {
+        let 決める = ToDesk::組を決める {
+            部屋: Some("NBIW3PA2TUQ5".to_owned()),
+            名前: "男子".to_owned(),
+            面々: vec!["たろう".to_owned(), "dbboard（mac mini）".to_owned()],
+        };
+        assert_eq!(ToDesk::読む(&決める.書く()).unwrap(), 決める);
+        // 面々を省けば消す。部屋を省けば見ている部屋
+        let 消す = ToDesk::読む(r#"{"型":"組を決める","名前":"男子"}"#).unwrap();
+        assert_eq!(
+            消す,
+            ToDesk::組を決める {
+                部屋: None,
+                名前: "男子".to_owned(),
+                面々: vec![],
+            }
+        );
+        let 聞く = ToDesk::組を聞く { 部屋: None };
+        assert_eq!(ToDesk::読む(&聞く.書く()).unwrap(), 聞く);
+        for 悪い in [
+            r#"{"型":"組を決める","名前":""}"#,
+            r#"{"型":"組を決める","名前":"男"}"#,
+            r#"{"型":"組を決める","名前":"男 子"}"#,
+            r#"{"型":"組を決める","名前":"@男子"}"#,
+            r#"{"型":"組を決める","名前":"あいうえおかきくけこさしすせそたち"}"#,
+            r#"{"型":"組を決める","名前":"男子","面々":[""]}"#,
+            r#"{"型":"組を決める","名前":"男子","面々":["a\nb"]}"#,
+        ] {
+            assert!(ToDesk::読む(悪い).is_err(), "{悪い}");
+        }
+        let 返り = FromDesk::組たち {
+            部屋: "NBIW3PA2TUQ52DTJNVXSQOL3G4".to_owned(),
+            組: vec![組の行 {
+                名前: "男子".to_owned(),
+                面々: vec!["たろう".to_owned()],
+            }],
+        };
+        assert_eq!(FromDesk::読む(&返り.書く()).unwrap(), 返り);
+        let 変わった = FromDesk::組が変わった {
+            部屋: "NBIW3PA2TUQ52DTJNVXSQOL3G4".to_owned(),
+            組: vec![],
+        };
+        assert_eq!(FromDesk::読む(&変わった.書く()).unwrap(), 変わった);
+    }
+
+    #[test]
+    fn 組も聞くと名乗らない口の名乗りには_欄を書かない() {
+        // 古い机は知らない欄を断るので、言わないときは欄そのものを書かない
+        let 名乗り = ToDesk::Listen {
+            場所: Some("docs".to_owned()),
+            どこから: None,
+            部屋も聞く: true,
+            点検も聞く: false,
+            届かない先も聞く: false,
+            読みも聞く: false,
+            任されも聞く: false,
+            承認も聞く: false,
+            組も聞く: false,
+        };
+        assert!(!名乗り.書く().contains("組も聞く"));
     }
 
     // 0.1.40・内部の Issue 026 —— 口から部屋を片付ける

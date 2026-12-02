@@ -378,6 +378,8 @@ struct 聞き方 {
     任され: bool,
     /// 様子に、画面の前に居ないときの承認が入っているかを付けてよいか（0.1.57）。
     承認: bool,
+    /// 部屋の組が変わったことを流してよいか（0.1.67・`FromDesk::組が変わった`）。
+    組: bool,
 }
 
 /// この機械につながった 1 人の面倒を見る。
@@ -439,6 +441,8 @@ async fn 座らせる(app: AppHandle, 一本: Box<dyn warifu_desk::一本>) {
                         Ok((出所, _)) if !自分あてか(出所, 自分) => continue,
                         // **居場所は、聞くと言った線にだけ**（0.1.43）。エージェントには雑音になる
                         Ok((_, 一つ)) if !crate::presence::この線に渡すか(&一つ, 聞き方.居場所) => continue,
+                        // **組の知らせは、聞くと言った口にだけ**（0.1.67）。古い口は知らない行で 1 行も読めなくなる
+                        Ok((_, FromDesk::組が変わった { .. })) if !聞き方.組 => continue,
                         Ok((_, 一つ)) => {
                             let 一つ = 任されを落とすか(部屋を落とすか(一つ, 聞き方.部屋), 聞き方.任され);
                             if 口.送る(&一つ.書く()).await.is_err() {
@@ -727,6 +731,7 @@ async fn 応じる(
             読みも聞く,
             任されも聞く,
             承認も聞く,
+            組も聞く,
         } => {
             *聞き方 = 聞き方 {
                 部屋: 部屋も聞く,
@@ -735,6 +740,7 @@ async fn 応じる(
                 読み: 読みも聞く,
                 任され: 任されも聞く,
                 承認: 承認も聞く,
+                組: 組も聞く,
                 // 先に `居場所を聞く` と言っていれば、名乗り直しても続ける
                 居場所: 聞き方.居場所,
             };
@@ -814,6 +820,14 @@ async fn 応じる(
             for 行 in 過去 {
                 if 口.送る(&行.書く()).await.is_err() {
                     return Ok(());
+                }
+            }
+            // **居る部屋の組を渡す**（0.1.67）。口は控えて、`@組` で呼ばれたかの見分けに使う
+            if 組も聞く {
+                for 行 in 居る部屋の組(app).await {
+                    if 口.送る(&行.書く()).await.is_err() {
+                        return Ok(());
+                    }
                 }
             }
             if let Some((_, 一言)) = 継いだ {
@@ -1353,6 +1367,51 @@ async fn 応じる(
             let _ = 口.送る(&返事.書く()).await;
             Ok(())
         }
+        // **部屋の組を決める・消す**（0.1.67）。札（room.group）は MCP 側でも見て、ここで消す
+        ToDesk::組を決める {
+            部屋, 名前, 面々
+        } => {
+            let 返事 = 部屋の組を決める(
+                app,
+                部屋.as_deref(),
+                &名前,
+                &面々,
+                &呼び方(名乗り.as_deref()),
+            )
+            .await;
+            記録!(
+                "組を決める: {}（頼んだのは {}）",
+                match &返事 {
+                    FromDesk::組たち { 部屋, .. } => format!(
+                        "部屋 {} の組「{名前}」を{}",
+                        crate::短く(部屋),
+                        if 面々.is_empty() {
+                            "消した"
+                        } else {
+                            "決めた"
+                        }
+                    ),
+                    FromDesk::Denied { why } => format!("決められませんでした: {why}"),
+                    _ => String::new(),
+                },
+                名乗り.as_deref().unwrap_or("名乗りなし")
+            );
+            let _ = 口.送る(&返事.書く()).await;
+            Ok(())
+        }
+        // **部屋の組を聞く**（0.1.67）。読むだけなので札は要らない（会話を読む札は MCP 側が見る）
+        ToDesk::組を聞く { 部屋 } => {
+            let 返事 = match 組の部屋を決める(app, 部屋.as_deref()).await {
+                Ok(m) => {
+                    let id = m.to_string();
+                    let 組 = crate::room_group::机の行(&crate::room_group::組たち(&id));
+                    FromDesk::組たち { 部屋: id, 組 }
+                }
+                Err(why) => FromDesk::Denied { why },
+            };
+            let _ = 口.送る(&返事.書く()).await;
+            Ok(())
+        }
         ToDesk::名前を付ける { 部屋, 名前 } => {
             let 返事 = 部屋に名前を付ける(app, &部屋, &名前, &呼び方(名乗り.as_deref())).await;
             記録!(
@@ -1809,7 +1868,8 @@ async fn 扱いで断るか(
         })
     });
     let 名札 = エージェントたち.lock().ok()?.get(&自分).cloned()?;
-    let 呼ばれる名 = warifu_desk::呼べる名に広げる(&[名札]);
+    // **組での呼び（`@男子`・`@エージェント`）も名指しに数える**（0.1.67）
+    let 呼ばれる名 = crate::room_group::席の呼ばれる名(&名札, Some(&部屋.to_string()));
     crate::room_rule::断る訳(扱い, 返信先の本文.as_deref(), &呼ばれる名)
 }
 
@@ -1861,7 +1921,16 @@ async fn 呼んだ相手が居ないか(
         })
         .collect();
     let この機械 = crate::key_to_string(bridge.device.public_key());
-    crate::mention_room::居ない宛て先(本文, &名と頭, &面々, &部屋.to_string(), &この機械)
+    // **その部屋の組の名（`@男子`・`@エージェント`）は、居ない席の名として断らない**（0.1.67）
+    let 組の名 = crate::room_group::組の名前たち(&部屋.to_string());
+    crate::mention_room::居ない宛て先(
+        本文,
+        &名と頭,
+        &面々,
+        &部屋.to_string(),
+        &この機械,
+        &組の名,
+    )
 }
 
 /// **どの部屋か**を決める。指されたらその部屋（id の全文か頭）、指されなければ画面が見ているルーム。
@@ -2655,6 +2724,176 @@ async fn 部屋を建てる(app: &AppHandle, 名前: Option<&str>, 誰: &str) ->
         部屋: id,
         名前: 名前.map(str::to_owned),
     }
+}
+
+/// **組の部屋を決める**（0.1.67）。指されたらその部屋（id の全文か頭）、指されなければ見ている部屋。
+async fn 組の部屋を決める(
+    app: &AppHandle,
+    指定: Option<&str>,
+) -> Result<MeetingId, String> {
+    let bridge = app.state::<Bridge>();
+    let Some(指定) = 指定 else {
+        return crate::いま見ているルーム(&bridge.いまのルーム)
+            .await
+            .ok_or_else(|| "どの部屋にも居ません（room を指してください）".to_owned());
+    };
+    let 候補: Vec<String> = bridge
+        .conferences
+        .lock()
+        .await
+        .keys()
+        .map(ToString::to_string)
+        .collect();
+    部屋を引く(&候補, 指定).and_then(|id| {
+        id.parse::<MeetingId>()
+            .map_err(|_| format!("部屋の id が読めません（{id}）"))
+    })
+}
+
+/// **その部屋の顔ぶれ**（0.1.67・組に入れられる相手）。この機械の人と席、相手の機械の人（名乗りか連絡先の名）、
+/// その部屋で話した相手の席（`鍵の頭…（席の名）`）。
+async fn 部屋の顔ぶれ(
+    app: &AppHandle, 部屋: MeetingId
+) -> Vec<crate::room_group::顔ぶれ> {
+    let bridge = app.state::<Bridge>();
+    let me = crate::key_to_string(bridge.device.public_key());
+    let 面々: Vec<String> = bridge
+        .conferences
+        .lock()
+        .await
+        .get(&部屋)
+        .map(|c| {
+            c.members()
+                .iter()
+                .map(|k| crate::key_to_string(*k))
+                .collect()
+        })
+        .unwrap_or_default();
+    let mut 顔ぶれ: Vec<crate::room_group::顔ぶれ> = Vec::new();
+    if let Ok((名, _)) = crate::自分の名乗り()
+        && !名.trim().is_empty()
+    {
+        顔ぶれ.push((Some(me.clone()), 名.trim().to_owned()));
+    }
+    for 名札 in エージェントたち.lock().expect("毒されていない").values() {
+        顔ぶれ.push((None, 名札.clone()));
+    }
+    let 連絡先 = 連絡先の組();
+    for k in 面々.iter().filter(|k| **k != me) {
+        if let Some(名) = crate::claimed::引く(k) {
+            顔ぶれ.push((Some(k.clone()), 名));
+        }
+        if let Some((_, 名)) = 連絡先.iter().find(|(鍵, _)| 鍵 == k) {
+            顔ぶれ.push((Some(k.clone()), 名.clone()));
+        }
+    }
+    let 席たち: Vec<(String, String)> = 直近の発言
+        .lock()
+        .map(|棚| {
+            棚.iter()
+                .filter_map(|(_, 一つ)| match 一つ {
+                    FromDesk::Heard { from, .. } => {
+                        crate::mention_room::席の名札を分ける(from)
+                            .map(|(頭, 札)| (頭.to_owned(), 札.to_owned()))
+                    }
+                    _ => None,
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    for (頭, 札) in 席たち {
+        if !頭.is_empty() && 面々.iter().any(|k| k.starts_with(&頭)) {
+            顔ぶれ.push((None, 札));
+        }
+    }
+    顔ぶれ
+}
+
+/// **口から部屋の組を決める・消す**（0.1.67）。居ない部屋・顔ぶれに無い名は札を見る前に断る。
+async fn 部屋の組を決める(
+    app: &AppHandle,
+    指定: Option<&str>,
+    名前: &str,
+    面々: &[String],
+    誰: &str,
+) -> FromDesk {
+    let 部屋 = match 組の部屋を決める(app, 指定).await {
+        Ok(m) => m,
+        Err(why) => return FromDesk::Denied { why },
+    };
+    let 名前 = 名前.trim();
+    let 決めた = if 面々.is_empty() {
+        Vec::new()
+    } else {
+        match crate::room_group::呼び名を決める(面々, &部屋の顔ぶれ(app, 部屋).await)
+        {
+            Ok(m) => m,
+            Err(why) => return FromDesk::Denied { why },
+        }
+    };
+    let id = 部屋.to_string();
+    if 決めた.is_empty()
+        && !crate::room_group::組たち(&id)
+            .iter()
+            .any(|(n, _)| n == 名前)
+    {
+        return FromDesk::Denied {
+            why: format!("部屋 {} に組「{名前}」はありません", crate::短く(&id)),
+        };
+    }
+    if !使い切りの札を受け取る("room.group") {
+        return FromDesk::Denied {
+            why: "札（room.group）を人が許していません（1 回使うと消えます。pass_ask で頼み直してください）"
+                .to_owned(),
+        };
+    }
+    if let Err(why) = crate::room_group::決める(app, 部屋, 名前, &決めた).await {
+        return FromDesk::Denied { why };
+    }
+    配る(
+        &app.state::<Bridge>(),
+        聞いた(
+            "割符",
+            &if 決めた.is_empty() {
+                format!(
+                    "{誰} が部屋 {} の組「{名前}」を消しました",
+                    crate::短く(&id)
+                )
+            } else {
+                format!(
+                    "{誰} が部屋 {} に組「{名前}」を決めました（{}）",
+                    crate::短く(&id),
+                    決めた.join("・")
+                )
+            },
+        ),
+    );
+    FromDesk::組たち {
+        組: crate::room_group::机の行(&crate::room_group::組たち(&id)),
+        部屋: id,
+    }
+}
+
+/// **居る部屋の組**（0.1.67）。組のある部屋ごとに 1 行。口がつながったときに渡す。
+async fn 居る部屋の組(app: &AppHandle) -> Vec<FromDesk> {
+    let 部屋たち: Vec<String> = app
+        .state::<Bridge>()
+        .conferences
+        .lock()
+        .await
+        .keys()
+        .map(ToString::to_string)
+        .collect();
+    部屋たち
+        .into_iter()
+        .filter_map(|部屋| {
+            let 組 = crate::room_group::組たち(&部屋);
+            (!組.is_empty()).then(|| FromDesk::組が変わった {
+                部屋,
+                組: crate::room_group::机の行(&組),
+            })
+        })
+        .collect()
 }
 
 /// **口から部屋に名前を付ける**（0.1.40）。居ない部屋は札を見る前に断る。
@@ -3487,8 +3726,20 @@ fn 切れていた間の宛て(履歴: &[(u64, FromDesk)], から: u64, 名: &st
         .iter()
         .filter(|(id, _)| *id > から)
         .filter(|(_, 行)| match 行 {
-            FromDesk::Heard { from, body, .. } => {
-                from != 名 && warifu_desk::宛てられたか(body, &呼ばれる名)
+            FromDesk::Heard {
+                from, body, room, ..
+            } => {
+                // **組での呼び（`@男子`・`@エージェント`）も数える**（0.1.67）
+                let mut 名たち = 呼ばれる名.clone();
+                名たち.extend(warifu_desk::組で呼ばれる名(
+                    &呼ばれる名,
+                    &room
+                        .as_deref()
+                        .map(crate::room_group::組たち)
+                        .unwrap_or_default(),
+                    true,
+                ));
+                from != 名 && warifu_desk::宛てられたか(body, &名たち)
             }
             _ => false,
         })

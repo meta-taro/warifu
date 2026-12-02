@@ -564,6 +564,37 @@ pub struct RoomRenameArgs {
     pub name: String,
 }
 
+/// [`crate::Warifu::room_group_set`] の引数（0.1.67・`@男子` のような組での呼び）。
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct RoomGroupSetArgs {
+    /// どの部屋の組か（`room_list` の行の頭でよい）。省けば画面が見ている部屋。
+    #[serde(default)]
+    pub room: Option<String>,
+    /// 組の名前（`@` のあとに打つ名前・2〜16 文字・空白と `@` は使えない）。例: `男子`。
+    pub name: String,
+    /// 組に入れる相手。席の名札（`dbboard（mac mini）`・括弧の前の `dbboard` や機械の名 `mac mini` でもよい）、
+    /// 人の名乗り、または鍵の頭（8 文字以上）。その部屋の顔ぶれに無い名は断られる。同じ名前の組は置き換える。
+    pub members: Vec<String>,
+}
+
+/// [`crate::Warifu::room_group_delete`] の引数（0.1.67）。
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct RoomGroupDeleteArgs {
+    /// どの部屋の組か（`room_list` の行の頭でよい）。省けば画面が見ている部屋。
+    #[serde(default)]
+    pub room: Option<String>,
+    /// 消す組の名前。
+    pub name: String,
+}
+
+/// [`crate::Warifu::room_group_list`] の引数（0.1.67）。
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct RoomGroupListArgs {
+    /// どの部屋の組か（`room_list` の行の頭でよい）。省けば画面が見ている部屋。
+    #[serde(default)]
+    pub room: Option<String>,
+}
+
 /// [`crate::Warifu::contact_name`] の引数（0.1.40）。
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct ContactNameArgs {

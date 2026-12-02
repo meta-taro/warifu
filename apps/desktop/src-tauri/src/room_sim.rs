@@ -55,6 +55,8 @@ struct 機械 {
     戸口: HashSet<PublicKey>,
     /// `hosted-members.tsv`（0.1.67）。主催した部屋に入って抜けていない相手（`主催した部屋の名簿を控える`）
     控えた名簿: HashMap<MeetingId, HashSet<PublicKey>>,
+    /// `room-groups.tsv`（0.1.67）。居る部屋の組（`@男子`）。主催も客も控える
+    組: HashMap<MeetingId, BTreeMap<String, Vec<String>>>,
     // ── 起動で消える（`kick.rs` の締め出し）──
     /// 主催が外した相手（部屋ごと）
     締め出し: HashMap<MeetingId, HashSet<PublicKey>>,
@@ -74,7 +76,23 @@ impl 機械 {
             帰り道: Vec::new(),
             戸口: HashSet::new(),
             控えた名簿: HashMap::new(),
+            組: HashMap::new(),
             締め出し: HashMap::new(),
+        }
+    }
+
+    /// その部屋の、その名前の組（無ければ `None`）。
+    fn 組_(&self, 部屋: MeetingId, 名前: &str) -> Option<Vec<String>> {
+        self.組.get(&部屋).and_then(|棚| 棚.get(名前)).cloned()
+    }
+
+    /// 組を控える（`Vault::save_room_group`）。面々が空なら、その組を消す。
+    fn 組を控える(&mut self, 部屋: MeetingId, 名前: &str, 面々: &[String]) {
+        let 棚 = self.組.entry(部屋).or_default();
+        if 面々.is_empty() {
+            棚.remove(名前);
+        } else {
+            棚.insert(名前.to_owned(), 面々.to_vec());
         }
     }
 
@@ -297,7 +315,65 @@ impl 網 {
         if crate::roster_sync::名簿を配るか(true, &events) {
             self.名簿を配る(主催, 部屋, Some(客の鍵));
         }
+        // 主催：入った客へ、いまの組を全部渡す（0.1.67・`room_group::新入りへ渡す`）
+        let 組たち: Vec<(String, Vec<String>)> = self.機械たち[主催]
+            .組
+            .get(&部屋)
+            .map(|棚| 棚.iter().map(|(n, m)| (n.clone(), m.clone())).collect())
+            .unwrap_or_default();
+        for (名前, 面々) in 組たち {
+            self.組が届く(客, 主催, 主催の鍵, 部屋, &名前, &面々);
+        }
         Some(部屋)
+    }
+
+    /// **組を決める**（0.1.67・`room_group::決める`）。控えて、その部屋の相手（線のある相手）へ渡す。
+    fn 組を決める(&mut self, i: usize, 部屋: MeetingId, 名前: &str, 面々: &[String]) {
+        let 自分 = self.機械たち[i].鍵;
+        self.機械たち[i].組を控える(部屋, 名前, 面々);
+        let 相手たち: Vec<PublicKey> = self.機械たち[i]
+            .棚
+            .get(&部屋)
+            .map(|c| c.members().iter().copied().filter(|k| *k != 自分).collect())
+            .unwrap_or_default();
+        for k in 相手たち {
+            let j = self.番号(k);
+            if self.繋がっている(i, j) {
+                self.組が届く(j, i, 自分, 部屋, 名前, 面々);
+            }
+        }
+    }
+
+    /// **組が届いた**（0.1.67・lib.rs の受け口と `room_group::届いた`）。
+    /// 居ない部屋あては捨てる。受け取ったうえで主催なら、線のある相手（経路の相手を除く）へ配り直す（`他へ配る`）。
+    fn 組が届く(
+        &mut self,
+        j: usize,
+        経路: usize,
+        決めた人: PublicKey,
+        部屋: MeetingId,
+        名前: &str,
+        面々: &[String],
+    ) {
+        if !self.機械たち[j].起きている || !self.機械たち[j].棚.contains_key(&部屋)
+        {
+            return;
+        }
+        let 主催 = self.機械たち[j].主催たち.get(&部屋).copied();
+        let 経路の相手 = self.機械たち[経路].鍵;
+        if !crate::room_group::受け取るか(決めた人, 経路の相手, 主催) {
+            return;
+        }
+        self.機械たち[j].組を控える(部屋, 名前, 面々);
+        let 自分 = self.機械たち[j].鍵;
+        if 主催.is_none_or(|h| h == 自分) {
+            let 先: Vec<usize> = (0..self.機械たち.len())
+                .filter(|&x| x != j && x != 経路 && self.繋がっている(j, x))
+                .collect();
+            for x in 先 {
+                self.組が届く(x, j, 決めた人, 部屋, 名前, 面々);
+            }
+        }
     }
 
     /// **主催した部屋の名簿を控える**（0.1.67・lib.rs の `主催した部屋の名簿を控える`）。
@@ -482,6 +558,8 @@ impl 網 {
         m.帰り道.retain(|(id, _)| *id != 部屋);
         m.主催した部屋たち.retain(|id| *id != 部屋);
         m.控えた名簿.remove(&部屋);
+        // 0.1.67：その部屋の組も消す（`room_group::畳む`）
+        m.組.remove(&部屋);
         if m.見ている == Some(部屋) {
             m.見ている = m.棚.keys().next().copied();
         }
@@ -932,6 +1010,81 @@ fn 主催が部屋を2つ持ったまま上がり直しても_2つとも同じid
     assert!(網.機械たち[0].居ると思っている(もう1つ, 網.機械たち[2].鍵), "外の客が自分で戻る");
     assert!(網.機械たち[2].居ると思っている(もう1つ, 主催の鍵));
     assert_eq!(網.食い違い(), Vec::<String>::new());
+}
+
+fn 名々(並び: &[&str]) -> Vec<String> {
+    並び.iter().map(|n| (*n).to_owned()).collect()
+}
+
+#[test]
+fn 客が決めた組は主催が配り直し_ほかの客にも同じ組が見える() {
+    // 12-02。クラスの部屋で `@男子` `@女子` と呼びたい。組は誰が決めてもよく、主催が配る
+    let mut 網 = 主催と客(2);
+    let 部屋 = 網.機械たち[0].見ている.unwrap();
+    assert!(!網.繋がっている(1, 2), "客どうしは直接つながっていない前提");
+    網.組を決める(1, 部屋, "男子", &名々(&["たろう", "じろう"]));
+    for i in 0..3 {
+        assert_eq!(
+            網.機械たち[i].組_(部屋, "男子"),
+            Some(名々(&["たろう", "じろう"])),
+            "{i} 番にも同じ組"
+        );
+    }
+    // 消すのも同じ道（面々が空）
+    網.組を決める(2, 部屋, "男子", &[]);
+    for i in 0..3 {
+        assert_eq!(網.機械たち[i].組_(部屋, "男子"), None, "{i} 番からも消える");
+    }
+}
+
+#[test]
+fn あとから入った客にも_主催がいまの組を渡し_主催が上がり直しても組は残る() {
+    let mut 網 = 主催と客(1);
+    let 部屋 = 網.機械たち[0].見ている.unwrap();
+    網.組を決める(0, 部屋, "女子", &名々(&["はなこ"]));
+    // 主催が上がり直す（版を上げるなど）。組は置き場所にあるので消えない
+    網.落とす(0, true);
+    網.起動(0);
+    網.落ち着くまで(3);
+    assert_eq!(網.機械たち[0].組_(部屋, "女子"), Some(名々(&["はなこ"])));
+    // あとから入った客にも渡る
+    let mut 増えた = 網::new(3);
+    std::mem::swap(&mut 増えた.機械たち[0], &mut 網.機械たち[0]);
+    std::mem::swap(&mut 増えた.機械たち[1], &mut 網.機械たち[1]);
+    増えた.線 = 網.線.clone();
+    増えた.起動(2);
+    let (主催の鍵, 新しい客) = (増えた.機械たち[0].鍵, 増えた.機械たち[2].鍵);
+    増えた.機械たち[0].戸口.insert(新しい客);
+    増えた.機械たち[2].戸口.insert(主催の鍵);
+    assert_eq!(増えた.叩く(2, 0), Some(部屋));
+    assert_eq!(
+        増えた.機械たち[2].組_(部屋, "女子"),
+        Some(名々(&["はなこ"]))
+    );
+}
+
+#[test]
+fn 部屋を畳むと_その部屋の組も消える() {
+    let mut 網 = 主催と客(1);
+    let 部屋 = 網.機械たち[0].見ている.unwrap();
+    網.組を決める(0, 部屋, "男子", &名々(&["たろう"]));
+    assert!(網.機械たち[1].組_(部屋, "男子").is_some());
+    網.畳む(1, 部屋);
+    assert_eq!(
+        網.機械たち[1].組_(部屋, "男子"),
+        None,
+        "抜けた部屋の組を持ち続けない"
+    );
+}
+
+#[test]
+fn 主催でも決めた本人でもない相手が配った組は受けない() {
+    let mut 網 = 主催と客(2);
+    let 部屋 = 網.機械たち[0].見ている.unwrap();
+    // 客 2 が、客 1 の名を騙って主催へ送る（経路の相手は客 2）
+    let 騙り = 網.機械たち[1].鍵;
+    網.組が届く(0, 2, 騙り, 部屋, "男子", &名々(&["じろう"]));
+    assert_eq!(網.機械たち[0].組_(部屋, "男子"), None);
 }
 
 #[test]
