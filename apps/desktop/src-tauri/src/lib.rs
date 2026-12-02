@@ -2992,6 +2992,9 @@ fn 汲む(
         // **この経路で、どの部屋について「居ない」と告げたか**（0.1.37）。1 部屋 1 度だけ
         let mut 居ないと告げた: std::collections::HashSet<MeetingId> =
             std::collections::HashSet::new();
+        // **この経路で、どの部屋について「外した」と告げたか**（0.1.67）。1 部屋 1 度だけ
+        let mut 外したと告げた: std::collections::HashSet<MeetingId> =
+            std::collections::HashSet::new();
         let 訳 = loop {
             tokio::select! {
                 // 画面から送るもの
@@ -3024,6 +3027,35 @@ fn 汲む(
                         // 会議のものでない口は、経路としては通る。**会議は受け取らない**
                         continue;
                     };
+                    // **主催に外された**（0.1.67・客の側）。入り直さずに部屋を畳む
+                    let 部屋の主催 = 主催たち.lock().await.get(&notice.meeting()).copied();
+                    if let Notice::外した { meeting } = notice {
+                        if kick::外されたと受けるか(部屋の主催.as_ref(), &peer, &me) {
+                            kick::外された(&app, meeting, peer).await;
+                        }
+                        continue;
+                    }
+                    // **外した相手を、名簿へ戻さない**（0.1.67・主催の側）。鍵で入り直した客は
+                    // 待受の締め出しを素通りして、ここへ参加を送ってくる。「外した」を 1 度だけ告げて捨てる
+                    if kick::締め出した相手の知らせを捨てるか(
+                        roster_sync::主催か(部屋の主催.as_ref(), &me),
+                        kick::締め出したか(notice.meeting(), &peer),
+                        matches!(notice, Notice::Leave { .. }),
+                    ) {
+                        if 外したと告げた.insert(notice.meeting()) {
+                            for 知らせ in kick::外したと告げる知らせ(notice.meeting()) {
+                                if let Ok(intent) = 知らせ.to_intent() {
+                                    let _ = channel.send(&intent).await;
+                                }
+                            }
+                            記録!(
+                                "受信: {} は部屋 {} から外した相手なので、名簿へ戻さずに「外した」と告げた",
+                                短く(&key_to_string(peer)),
+                                短く(&notice.meeting().to_string())
+                            );
+                        }
+                        continue;
+                    }
                     // **影にも同じ知らせを流す**（A2 の段 1）
                     let 影の手配 = 影へ(
                         &app.state::<Bridge>(),
@@ -5333,6 +5365,7 @@ fn 知らせの名(n: &Notice) -> &'static str {
         Notice::Invite { .. } => "招待",
         Notice::Join { .. } => "参加",
         Notice::Leave { .. } => "退出",
+        Notice::外した { .. } => "外された",
         Notice::Signal(_) => "下ごしらえ（SDP / ICE）",
         Notice::Link { .. } => "回線の報せ",
         Notice::Since { .. } => "持っている所",
@@ -5870,6 +5903,7 @@ mod 知らせの名の試験 {
                 取り戻せない: false,
             },
             Notice::Leave { meeting: 部屋 },
+            Notice::外した { meeting: 部屋 },
             Notice::Signal(warifu_meeting::Signal::new(
                 部屋,
                 warifu_meeting::Step::Offer,

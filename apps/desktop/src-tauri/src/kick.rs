@@ -1,6 +1,7 @@
 //! **主催が客を部屋から外す**（11-12）。
 //!
-//! 外すと、名簿から除き、その相手に「居ない」を告げ、残りの面々へ名簿を配る。
+//! 外すと、名簿から除き、その相手に「外した」と「居ない」を告げ、残りの面々へ名簿を配る。
+//! 新しい版の客は「外した」で部屋を畳み、帰り道を忘れる（0.1.67）。
 //! 外した相手は**部屋ごとに締め出しへ控える**。客は帰り道から戻ろうとして叩くが、
 //! 叩かれた時点で「その部屋はもう無い」と答える（`lib.rs` の待受）。客の側はこの答えで
 //! 帰り道を消すので、戻ってこない（古い版の客も同じ）。
@@ -11,7 +12,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 
-use tauri::{AppHandle, Manager as _};
+use tauri::{AppHandle, Emitter as _, Manager as _};
 use warifu_core::PublicKey;
 use warifu_meeting::{MeetingId, Notice};
 
@@ -62,6 +63,39 @@ pub(crate) fn 外してよいか(
     Ok(())
 }
 
+/// **締め出した相手から届いた知らせを、名簿へ渡さずに捨てるか**（純粋・0.1.67）。
+///
+/// 外された客は「主催が居ない」と読んで、鍵（割符）で入り直し、線の上で参加を送ってくる。
+/// 鍵で入る道は叩いた時点で部屋が分からないので、待受の締め出しを素通りし、
+/// 受け口が参加をそのまま名簿へ通していた（`room_kick` は「外しました」と返したのに、名簿が戻っていた）。
+/// 主催している部屋で、締め出した相手からの知らせは、抜ける知らせのほかは捨てる。
+#[must_use]
+pub(crate) fn 締め出した相手の知らせを捨てるか(
+    主催だ: bool,
+    締め出した: bool,
+    抜ける知らせか: bool,
+) -> bool {
+    主催だ && 締め出した && !抜ける知らせか
+}
+
+/// **「外した」を、自分が外されたと受けるか**（純粋・0.1.67）。その部屋の主催から届いたものだけ。
+///
+/// 主催でない相手が送ってきても受けない（客が別の客を外せてしまう）。自分が主催の部屋も受けない。
+#[must_use]
+pub(crate) fn 外されたと受けるか(
+    部屋の主催: Option<&PublicKey>,
+    差出人: &PublicKey,
+    自分: &PublicKey,
+) -> bool {
+    部屋の主催 == Some(差出人) && 差出人 != 自分
+}
+
+/// **締め出した相手へ告げる知らせ**（0.1.67）。新しい版は「外した」で部屋を畳む。
+/// 古い版（〜0.1.66）は「外した」を読み飛ばし、`Leave` だけを今までどおり読む。
+pub(crate) fn 外したと告げる知らせ(部屋: MeetingId) -> [Notice; 2] {
+    [Notice::外した { meeting: 部屋 }, Notice::Leave { meeting: 部屋 }]
+}
+
 /// **外す。**名簿から除き、相手に「居ない」を告げ、残りへ名簿を配り、締め出しに控える。外した相手の呼び名を返す。
 ///
 /// # Errors
@@ -84,9 +118,12 @@ pub(crate) async fn 外す(app: &AppHandle, 部屋: MeetingId, 相手: PublicKey
     };
     締め出す(部屋, &相手);
     // **相手に「居ない」を告げる**（届かなくても、戻ってきたときに締め出しが止める）
+    // 新しい版の客は「外した」で部屋を畳み、入り直さない（0.1.67）
     let 線 = bridge.outbound.lock().await.get(&相手.to_bytes()).cloned();
     if let Some(tx) = 線 {
-        crate::desk::線へ渡す(&tx, Notice::Leave { meeting: 部屋 }).await;
+        for 知らせ in 外したと告げる知らせ(部屋) {
+            crate::desk::線へ渡す(&tx, 知らせ).await;
+        }
     }
     crate::emit_events(app, 部屋, &出来事);
     // **残りの面々へ、いまの名簿を配る**（外した相手は名簿に居ないので届かない）
@@ -97,6 +134,32 @@ pub(crate) async fn 外す(app: &AppHandle, 部屋: MeetingId, 相手: PublicKey
         crate::短く(&部屋.to_string())
     );
     Ok(())
+}
+
+/// **主催に外された**（客の側・0.1.67）。部屋を畳み（帰り道も忘れる）、画面に読み直させ、人とエージェントに言う。
+///
+/// 前は「居ない」だけを受け、主催が居なくなったと読んで入り直し続けた。画面にも部屋が残った。
+pub(crate) async fn 外された(app: &AppHandle, 部屋: MeetingId, 主催: PublicKey) {
+    let bridge = app.state::<Bridge>();
+    if !bridge.conferences.lock().await.contains_key(&部屋) {
+        return;
+    }
+    crate::部屋を畳む(&bridge, 部屋).await;
+    // **画面に読み直させる。**畳んだのは受け口なので、画面は自分では気づけない
+    let _ = app.emit(crate::EVENT_LOOK, ());
+    crate::desk::配る(
+        &bridge,
+        crate::desk::聞いた_部屋で(
+            "割符",
+            "この部屋の主催に外されました。部屋を畳み、入り直しません",
+            Some(部屋.to_string()),
+        ),
+    );
+    記録!(
+        "外す: 部屋 {} の主催 {} に外されたので、部屋を畳みました（帰り道も忘れた）",
+        crate::短く(&部屋.to_string()),
+        crate::短く(&crate::key_to_string(主催))
+    );
 }
 
 /// 画面から：主催がその客を外す（名簿の［外す］）。
@@ -117,6 +180,31 @@ mod tests {
 
     fn 鍵(b: u8) -> PublicKey {
         warifu_core::Seed::from_bytes([b; 32]).profile("Personal").device("PC").public_key()
+    }
+
+    #[test]
+    fn 締め出した相手の知らせは_主催している部屋でだけ捨て_抜ける知らせは通す() {
+        assert!(締め出した相手の知らせを捨てるか(true, true, false));
+        assert!(!締め出した相手の知らせを捨てるか(true, true, true), "抜けるのは通す");
+        assert!(!締め出した相手の知らせを捨てるか(true, false, false));
+        assert!(!締め出した相手の知らせを捨てるか(false, true, false), "客の部屋では見ない");
+    }
+
+    #[test]
+    fn 外されたと受けるのは_その部屋の主催から届いたときだけ() {
+        let (主催, 客, ほか) = (鍵(1), 鍵(2), 鍵(3));
+        assert!(外されたと受けるか(Some(&主催), &主催, &客));
+        assert!(!外されたと受けるか(Some(&主催), &ほか, &客), "主催でない相手からは受けない");
+        assert!(!外されたと受けるか(None, &主催, &客), "主催の分からない部屋では受けない");
+        assert!(!外されたと受けるか(Some(&客), &客, &客), "自分が主催の部屋では受けない");
+    }
+
+    #[test]
+    fn 外したと告げるのは_外したを先に_leaveを後に送る() {
+        let 部屋 = MeetingId::generate();
+        let [先, 後] = 外したと告げる知らせ(部屋);
+        assert_eq!(先, Notice::外した { meeting: 部屋 });
+        assert_eq!(後, Notice::Leave { meeting: 部屋 }, "古い版はこれだけを読む");
     }
 
     #[test]

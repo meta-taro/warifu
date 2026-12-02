@@ -25,6 +25,8 @@ const TEXT: &str = "meeting.text";
 const SINCE: &str = "meeting.since";
 /// 抜けた分を何件渡したか（主催が入り直した客へ・0.1.60）。
 const CAUGHT_UP: &str = "meeting.caughtup";
+/// 主催がその客を部屋から外した（主催から外した客へ・0.1.67）。
+const KICKED: &str = "meeting.kicked";
 /// 会議の中で画像を送る（チャット）。
 const IMAGE: &str = "meeting.image";
 /// **同時編集の居場所**（0.1.43）。誰がどの文書のどこに居るか。
@@ -176,6 +178,15 @@ pub enum Notice {
     },
     /// 出る。
     Leave {
+        /// どの会議か。
+        meeting: MeetingId,
+    },
+    /// **主催が、その客を部屋から外した**（0.1.67）。主催から、外した客へだけ送る。
+    ///
+    /// [`Notice::Leave`] は「主催が居なくなった・名簿に居ない」とも読めるので、客は入り直しに回る。
+    /// これを受けた客は、入り直さずに部屋を畳み、帰り道を忘れる。主催は続けて `Leave` も送る ——
+    /// 古い版（〜0.1.66）はこれを知らない知らせとして読み飛ばし、`Leave` だけを読む（今までどおり）。
+    外した {
         /// どの会議か。
         meeting: MeetingId,
     },
@@ -565,6 +576,7 @@ impl Notice {
             Self::Invite { meeting, .. }
             | Self::Join { meeting }
             | Self::Leave { meeting }
+            | Self::外した { meeting }
             | Self::Link { meeting, .. }
             | Self::Introduce { meeting, .. }
             | Self::Text { meeting, .. }
@@ -663,6 +675,7 @@ impl Notice {
             // 入る・出るのに荷物は要らない。**どの会議かは相関が持っている**
             Self::Join { .. } => (JOIN, Vec::new()),
             Self::Leave { .. } => (LEAVE, Vec::new()),
+            Self::外した { .. } => (KICKED, Vec::new()),
             Self::Since { 最後, .. } => (SINCE, 最後.map(|h| h.to_vec()).unwrap_or_default()),
             // `[件数 4（大きい順）][取り戻せない 1]`
             Self::追いついた {
@@ -854,9 +867,10 @@ impl Notice {
                 meeting,
                 roster: Roster::decode(荷物)?,
             }),
-            JOIN | LEAVE if !荷物.is_empty() => Err(Error::Malformed),
+            JOIN | LEAVE | KICKED if !荷物.is_empty() => Err(Error::Malformed),
             JOIN => Ok(Self::Join { meeting }),
             LEAVE => Ok(Self::Leave { meeting }),
+            KICKED => Ok(Self::外した { meeting }),
             // 空か 32 byte だけ。**ほかの長さは通さない**
             SINCE => match 荷物.len() {
                 0 => Ok(Self::Since {

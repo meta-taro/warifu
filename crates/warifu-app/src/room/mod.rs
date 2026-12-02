@@ -1021,6 +1021,7 @@ pub const fn 知らせの名(知らせ: &Notice) -> &'static str {
         Notice::Invite { .. } => "名簿",
         Notice::Join { .. } => "参加",
         Notice::Leave { .. } => "退出",
+        Notice::外した { .. } => "外した",
         Notice::Signal(_) => "下ごしらえ",
         Notice::Introduce { .. } => "紹介",
         Notice::Text { .. } => "文字",

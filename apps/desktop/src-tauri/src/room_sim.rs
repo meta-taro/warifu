@@ -55,6 +55,9 @@ struct 機械 {
     戸口: HashSet<PublicKey>,
     /// `hosted-members.tsv`（0.1.67）。主催した部屋に入って抜けていない相手（`主催した部屋の名簿を控える`）
     控えた名簿: HashMap<MeetingId, HashSet<PublicKey>>,
+    // ── 起動で消える（`kick.rs` の締め出し）──
+    /// 主催が外した相手（部屋ごと）
+    締め出し: HashMap<MeetingId, HashSet<PublicKey>>,
 }
 
 impl 機械 {
@@ -71,6 +74,7 @@ impl 機械 {
             帰り道: Vec::new(),
             戸口: HashSet::new(),
             控えた名簿: HashMap::new(),
+            締め出し: HashMap::new(),
         }
     }
 
@@ -193,6 +197,7 @@ impl 網 {
         m.主催たち.clear();
         m.見ている = None;
         m.違った.clear();
+        m.締め出し.clear();
         let 相手たち: Vec<usize> = (0..self.機械たち.len())
             .filter(|&j| j != i && self.繋がっている(i, j))
             .collect();
@@ -323,10 +328,9 @@ impl 網 {
         }
     }
 
-    /// **主催が客を外す**（`kick::外す`）。`届く` が偽なら、客へ「居ない」が届かなかった形
+    /// **主催が客を外す**（`kick::外す`）。`届く` が偽なら、客へ「外した」も「居ない」も届かなかった形
     fn 外す(&mut self, 主催: usize, 部屋: MeetingId, 客: usize, 届く: bool) {
         let 客の鍵 = self.機械たち[客].鍵;
-        let 主催の鍵 = self.機械たち[主催].鍵;
         let events = self.機械たち[主催]
             .棚
             .get_mut(&部屋)
@@ -334,8 +338,78 @@ impl 網 {
             .on_notice(客の鍵, &Notice::Leave { meeting: 部屋 })
             .unwrap();
         self.名簿を控える(主催, 部屋, &events);
-        if 届く && let Some(c) = self.機械たち[客].棚.get_mut(&部屋) {
-            let _ = c.on_notice(主催の鍵, &Notice::Leave { meeting: 部屋 });
+        self.機械たち[主催]
+            .締め出し
+            .entry(部屋)
+            .or_default()
+            .insert(客の鍵);
+        if 届く {
+            self.外したと告げる(主催, 部屋, 客);
+        }
+    }
+
+    /// **主催が、外した客へ告げる**（`kick::外す`・受け口の締め出し）。「外した」と `Leave` を順に送る。
+    /// 客は「外した」で部屋を畳む（lib.rs の受け口 → `kick::外された`）。畳んだあとの `Leave` は知らない部屋あて
+    fn 外したと告げる(&mut self, 主催: usize, 部屋: MeetingId, 客: usize) {
+        let 主催の鍵 = self.機械たち[主催].鍵;
+        for 知らせ in crate::kick::外したと告げる知らせ(部屋) {
+            let g = &self.機械たち[客];
+            if matches!(知らせ, Notice::外した { .. }) {
+                if crate::kick::外されたと受けるか(g.主催たち.get(&部屋), &主催の鍵, &g.鍵)
+                    && g.棚.contains_key(&部屋)
+                {
+                    self.畳む(客, 部屋);
+                }
+                continue;
+            }
+            if let Some(c) = self.機械たち[客].棚.get_mut(&部屋) {
+                let _ = c.on_notice(主催の鍵, &知らせ);
+            }
+        }
+    }
+
+    /// **鍵（割符）で入り直す**（`会議キーで入る`）。客は返事を待たずに、線の上で Join を送る。
+    /// 主催は受け口（lib.rs の `汲む`）で受ける
+    fn 鍵で入り直す(&mut self, 客: usize, 主催: usize, 部屋: MeetingId) {
+        let 主催の鍵 = self.機械たち[主催].鍵;
+        self.線.insert(組(客, 主催));
+        {
+            let g = &mut self.機械たち[客];
+            let 名簿 = {
+                let mut r = Roster::with_capacity(g.鍵, 定員).unwrap();
+                let _ = r.add(主催の鍵);
+                r
+            };
+            g.棚.insert(部屋, Conference::joined(g.鍵, 部屋, 名簿));
+            g.主催たち.insert(部屋, 主催の鍵);
+        }
+        self.主催が受ける(主催, 客, &Notice::Join { meeting: 部屋 });
+    }
+
+    /// **主催の受け口**（lib.rs の `汲む` の、入る知らせの扱い）
+    fn 主催が受ける(&mut self, 主催: usize, 客: usize, 知らせ: &Notice) {
+        let 客の鍵 = self.機械たち[客].鍵;
+        let 部屋 = 知らせ.meeting();
+        // 0.1.67：外した相手の知らせは名簿へ渡さず、「外した」と告げて捨てる
+        let 捨てる = {
+            let h = &self.機械たち[主催];
+            crate::kick::締め出した相手の知らせを捨てるか(
+                crate::roster_sync::主催か(h.主催たち.get(&部屋), &h.鍵),
+                h.締め出し.get(&部屋).is_some_and(|面々| 面々.contains(&客の鍵)),
+                matches!(知らせ, Notice::Leave { .. }),
+            )
+        };
+        if 捨てる {
+            self.外したと告げる(主催, 部屋, 客);
+            return;
+        }
+        let Some(c) = self.機械たち[主催].棚.get_mut(&部屋) else {
+            return;
+        };
+        let events = c.on_notice(客の鍵, 知らせ).unwrap_or_default();
+        self.名簿を控える(主催, 部屋, &events);
+        if crate::roster_sync::名簿を配るか(true, &events) {
+            self.名簿を配る(主催, 部屋, Some(客の鍵));
         }
     }
 
@@ -432,7 +506,9 @@ impl 網 {
                 let h = &self.機械たち[主催];
                 h.起きている
                     && h.戸口.contains(&self.機械たち[i].鍵)
-                    && matches!(招く先を決める(Some(部屋), &h.主催している部屋()), 招く先::もう無い(_))
+                    && (matches!(招く先を決める(Some(部屋), &h.主催している部屋()), 招く先::もう無い(_))
+                        // 待受の締め出し（11-12）：外した相手には「もう無い」と答える
+                        || h.締め出し.get(&部屋).is_some_and(|面々| 面々.contains(&self.機械たち[i].鍵)))
             };
             if もう無い {
                 self.見切る(i, 部屋);
@@ -722,6 +798,37 @@ fn 外した客は_主催が上がり直しても名簿へ戻らない() {
     assert!(!主催の名簿.contains(&網.機械たち[1].鍵), "外した客は戻さない");
     assert!(主催の名簿.contains(&網.機械たち[2].鍵), "外していない客は戻る");
     assert_eq!(網.告げた, 1, "外した客にだけ「居ない」と告げる");
+}
+
+#[test]
+fn 外した客が鍵で入り直しても_主催の名簿へ戻らない() {
+    // 12-02。room_kick は「外しました」と返したのに、客が鍵（割符）で入り直して Join を送り、
+    // 主催がそのまま名簿へ戻していた（名簿が変わっていないように見えた）
+    let mut 網 = 主催と客(2);
+    let 部屋 = 網.機械たち[0].自分の部屋.unwrap();
+    網.外す(0, 部屋, 1, true);
+    網.鍵で入り直す(1, 0, 部屋);
+    let 主催の名簿 = 網.機械たち[0].棚[&部屋].members().to_vec();
+    assert!(!主催の名簿.contains(&網.機械たち[1].鍵), "外した客は名簿へ戻さない");
+    assert!(主催の名簿.contains(&網.機械たち[2].鍵), "ほかの客はそのまま");
+}
+
+#[test]
+fn 外された客は部屋を畳み_見張りが戻らない() {
+    // 12-02。外された客の画面に部屋が残り、見張りが入り直し続けた
+    let mut 網 = 主催と客(2);
+    let 部屋 = 網.機械たち[0].自分の部屋.unwrap();
+    網.外す(0, 部屋, 1, true);
+    assert!(!網.機械たち[1].棚.contains_key(&部屋), "外された客は部屋を畳む");
+    assert!(
+        !網.機械たち[1].帰り道.iter().any(|(id, _)| *id == 部屋),
+        "帰り道も忘れる"
+    );
+    網.落ち着くまで(3);
+    assert!(!網.機械たち[1].棚.contains_key(&部屋), "見張りが戻らない");
+    let 主催の名簿 = 網.機械たち[0].棚[&部屋].members().to_vec();
+    assert!(!主催の名簿.contains(&網.機械たち[1].鍵));
+    assert!(主催の名簿.contains(&網.機械たち[2].鍵));
 }
 
 #[test]
