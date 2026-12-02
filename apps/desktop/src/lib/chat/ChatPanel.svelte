@@ -1224,7 +1224,7 @@
         onclick={(e) => {
           e.stopPropagation();
           送る絵(-1);
-        }}>‹</button
+        }}><Icon name="back" size={28} /></button
       >
       <button
         type="button"
@@ -1235,7 +1235,7 @@
         onclick={(e) => {
           e.stopPropagation();
           送る絵(1);
-        }}>›</button
+        }}><Icon name="forward" size={28} /></button
       >
       <p class="lightbox-count" aria-live="polite">
         {format(t('chat.image.count'), { n: String(大きく見る.位置 + 1), total: String(枚数) })}
@@ -1415,10 +1415,13 @@
     position: absolute;
     top: 50%;
     transform: translateY(-50%);
+    /* 矢印は字ではなく線の絵で描き、枠の真ん中に置く（字だと字形の分だけ下と横へずれる） */
+    display: flex;
+    align-items: center;
+    justify-content: center;
     width: 48px;
     height: 72px;
-    font-size: 40px;
-    line-height: 1;
+    padding: 0;
     color: #fff;
     background: rgba(0, 0, 0, 0.45);
     border: 1px solid rgba(255, 255, 255, 0.35);
