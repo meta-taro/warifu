@@ -3535,9 +3535,12 @@ fn 前の口を継ぐ(
     }
     let 秒 = いまの秒.saturating_sub(前.切れた秒);
     let 数 = 宛て(前.切れた時の番号);
+    // 前の口も読まないまま継いでいたら、読んだ時には前に足した「（前の口・…）」が付いている。
+    // それを外してから足す（外さないと、つなぎ直すたびに 1 つずつ並んだ・12-02）
     let 時 = 前
         .読んだ時
-        .clone()
+        .as_deref()
+        .map(|t| t.split("（前の口・").next().unwrap_or(t).to_owned())
         .unwrap_or_else(|| "まだ読んでいない".to_owned());
     時の棚.insert(
         自分,
@@ -4788,6 +4791,40 @@ mod tests {
             .is_none()
         );
         assert!(!読んだ棚.contains_key(&6));
+    }
+
+    #[test]
+    fn 読まないままつなぎ直しを重ねても_前の口の文は1つだけ() {
+        // 12-02：読みに来ない席が 7 回つなぎ直すと、「（前の口・…）」が 7 つ並んだ
+        let mut 時の棚 = BTreeMap::new();
+        let mut 読んだ棚 = BTreeMap::new();
+        let mut 前の時 = Some("14:40".to_owned());
+        for 回 in 0..7u64 {
+            let mut 切れた棚 = BTreeMap::from([(
+                "docs".to_owned(),
+                切れた口 {
+                    読んだ: 9,
+                    読んだ時: 前の時.clone(),
+                    切れた秒: 0,
+                    切れた時の番号: 10,
+                    本体が止まった: false,
+                },
+            )]);
+            前の口を継ぐ(
+                &mut 切れた棚,
+                &mut 読んだ棚,
+                &mut 時の棚,
+                5 + 回,
+                "docs",
+                60,
+                |_| 0,
+            )
+            .expect("継ぐ");
+            前の時 = 時の棚.get(&(5 + 回)).cloned();
+        }
+        let 時 = 前の時.unwrap_or_default();
+        assert_eq!(時.matches("前の口").count(), 1, "{時}");
+        assert!(時.starts_with("14:40（前の口・1 分切れていた"), "{時}");
     }
 
     #[test]
