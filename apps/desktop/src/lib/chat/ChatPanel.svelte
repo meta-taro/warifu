@@ -32,7 +32,17 @@
   import { 受けを見る, 受ける押し所を出すか } from './ack';
   import { 反応の組, 反応をまとめる } from './react';
   import { 画像をまとめる } from './pic-run';
-  import { キーの向き, めくる, 払いの向き, 絵を開く, type 見ている絵 } from './gallery';
+  import {
+    キーの向き,
+    ホイールで寄せる,
+    めくる,
+    引っ張る,
+    払いの向き,
+    等倍,
+    絵を開く,
+    type 寄せ,
+    type 見ている絵,
+  } from './gallery';
   import { 一度に描く行, 描く頭, 行が増えたときの描く数, 前を読んだ描く数, 含める描く数 } from './draw-window';
   import {
     自分宛てか,
@@ -247,7 +257,27 @@
     const 次 = めくる(大きく見る, 向き);
     if (次 === 大きく見る) return;
     大きく見る = 次;
+    寄せ方 = 等倍;
     保存の知らせ = null;
+  }
+  /**
+   * **ホイールで拡大・縮小**（0.1.66・`./gallery`）。指の下の点を残して寄せる。
+   * 寄っている間は、引っ張ると動かせる（横に払って送るのは等倍のときだけ）
+   */
+  let 寄せ方 = $state<寄せ>(等倍);
+  function ホイール(e: WheelEvent) {
+    if (!大きく見る) return;
+    e.preventDefault();
+    const 枠 = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const 指 = { x: e.clientX - (枠.left + 枠.width / 2), y: e.clientY - (枠.top + 枠.height / 2) };
+    寄せ方 = ホイールで寄せる(寄せ方, e.deltaY, 指);
+  }
+  /** 引っ張っている途中の最後の位置（寄っているときだけ使う） */
+  let 引き前: { x: number; y: number } | null = null;
+  function 引いて動かす(e: PointerEvent) {
+    if (!引き前 || 寄せ方.倍 === 1) return;
+    寄せ方 = 引っ張る(寄せ方, e.clientX - 引き前.x, e.clientY - 引き前.y);
+    引き前 = { x: e.clientX, y: e.clientY };
   }
   /** 開いている間のキー。← → で送り、Esc で閉じる（欄に焦点が無くても効くよう窓で受ける） */
   function 絵のキー(e: KeyboardEvent) {
@@ -267,12 +297,21 @@
   let 払った = false;
   function 払いを始める(e: PointerEvent) {
     払い始め = { x: e.clientX, y: e.clientY };
+    引き前 = { x: e.clientX, y: e.clientY };
     払った = false;
   }
   function 払いを終える(e: PointerEvent) {
     if (!払い始め) return;
-    const 向き = 払いの向き(e.clientX - 払い始め.x, e.clientY - 払い始め.y);
+    const 横 = e.clientX - 払い始め.x;
+    const 縦 = e.clientY - 払い始め.y;
     払い始め = null;
+    引き前 = null;
+    if (寄せ方.倍 !== 1) {
+      // 寄っているときの引っ張りは、画像を動かしただけ（閉じない・送らない）
+      if (Math.abs(横) + Math.abs(縦) > 4) 払った = true;
+      return;
+    }
+    const 向き = 払いの向き(横, 縦);
     if (向き === 0) return;
     払った = true;
     送る絵(向き);
@@ -299,6 +338,7 @@
 
   function 閉じる() {
     大きく見る = null;
+    寄せ方 = 等倍;
     保存の知らせ = null;
   }
   // **開いた長い発言**（会話の何番目か）。畳むのは長い発言だけ（`畳むか`）
@@ -1164,8 +1204,16 @@
     onkeydown={() => {}}
     onpointerdown={払いを始める}
     onpointerup={払いを終える}
+    onpointermove={引いて動かす}
+    onwheel={ホイール}
   >
-    <img src={今の絵} alt="" draggable="false" />
+    <img
+      src={今の絵}
+      alt=""
+      draggable="false"
+      class:zoomed={寄せ方.倍 !== 1}
+      style:transform={`translate(${寄せ方.x}px, ${寄せ方.y}px) scale(${寄せ方.倍})`}
+    />
     {#if 枚数 > 1}
       <button
         type="button"
@@ -1346,6 +1394,11 @@
     max-width: 100%;
     max-height: 100%;
     object-fit: contain;
+    transform-origin: center;
+  }
+  /* 寄っている間は引っ張って動かせることを、指の形で知らせる */
+  .lightbox img.zoomed {
+    cursor: grab;
   }
   .lightbox-actions {
     position: absolute;
