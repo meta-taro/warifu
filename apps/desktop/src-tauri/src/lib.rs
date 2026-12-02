@@ -2952,6 +2952,7 @@ fn 汲む(
             let 口 = 私の口.clone();
             let conferences = conferences.clone();
             let 主催たち = 主催たち.clone();
+            let app = app.clone();
             tokio::spawn(async move {
                 tokio::time::sleep(std::time::Duration::from_secs(
                     come_back::名簿を確かめるまでの秒,
@@ -2970,6 +2971,10 @@ fn 汲む(
                 };
                 for 部屋 in come_back::居ないと告げる部屋(&主催している部屋, &peer)
                 {
+                    // **入って抜けていない相手なら、告げずに名簿へ戻す**（0.1.67）
+                    if 戻ってきた一員を通す(&app, 部屋, peer).await {
+                        continue;
+                    }
                     記録!(
                         "名簿: 線のついた {} は部屋 {} の名簿に居ないので、居ないと告げます（持っていれば入り直す）",
                         短く(&key_to_string(peer)),
@@ -3732,6 +3737,13 @@ fn 汲む(
                     // **どのルームあてかで振り分ける。**知らないルームのものは受け取らない。
                     // 主催かは棚を取る前に読む（錠の順は 主催たち → 棚）
                     let この部屋の主催 = 主催たち.lock().await.get(&notice.meeting()).copied();
+                    // **上がり直した主催へ戻ってきた一員なら、断る前に名簿へ戻す**（0.1.67）。
+                    // 入る・抜けるの知らせは、名簿がそのまま扱う
+                    if !matches!(notice, Notice::Join { .. } | Notice::Leave { .. })
+                        && roster_sync::主催か(この部屋の主催.as_ref(), &me)
+                    {
+                        戻ってきた一員を通す(&app, notice.meeting(), peer).await;
+                    }
                     let mut 棚 = conferences.lock().await;
                     let Some(c) = 棚.get_mut(&notice.meeting()) else {
                         記録!("受信: 知らないルームあてだった。捨てた");
@@ -4030,6 +4042,82 @@ fn 取り戻しの言い方(件数: u32, 取り戻せない: bool) -> Option<Str
         );
     }
     (件数 > 0).then(|| format!("切れていたあいだの発言を {件数} 件、主催から取り戻しました"))
+}
+
+/// **戻ってきた一員を、そのまま名簿へ戻す**（0.1.67・`come_back::戻ってきた一員か`）。
+///
+/// 主催が立ち上げ直したあと、名簿は空で始まる。控え（`hosted-members.tsv`）に居る相手から
+/// 線や知らせが来たら、「居ない」と告げずに入ったことにして、ほかの面々へ名簿を配る。
+/// 戻したら真。主催でない・もう居る・控えに無い・外した相手なら何もしない。
+pub(crate) async fn 戻ってきた一員を通す(
+    app: &AppHandle,
+    部屋: MeetingId,
+    相手: PublicKey,
+) -> bool {
+    let bridge = app.state::<Bridge>();
+    let me = bridge.device.public_key();
+    if 相手 == me {
+        return false;
+    }
+    let 主催だ = roster_sync::主催か(bridge.主催たち.lock().await.get(&部屋), &me);
+    if !主催だ {
+        return false;
+    }
+    let 名簿に居る = match bridge.conferences.lock().await.get(&部屋) {
+        Some(c) => c.members().contains(&相手),
+        None => return false,
+    };
+    if 名簿に居る {
+        return false;
+    }
+    let 控えに居る = warifu_vault::Vault::default_location()
+        .ok()
+        .and_then(|v| v.hosted_members_of(&部屋.to_string()).ok())
+        .is_some_and(|面々| 面々.contains(&key_to_string(相手)));
+    if !come_back::戻ってきた一員か(
+        主催だ,
+        名簿に居る,
+        控えに居る,
+        kick::締め出したか(部屋, &相手),
+    ) {
+        return false;
+    }
+    let 戻した = {
+        let mut 棚 = bridge.conferences.lock().await;
+        let Some(c) = 棚.get_mut(&部屋) else {
+            return false;
+        };
+        match c.on_notice(相手, &Notice::Join { meeting: 部屋 }) {
+            Ok(出来事) => Some((出来事, 名簿の写し(c), c.members().to_vec())),
+            Err(e) => {
+                記録!(
+                    "名簿: 戻ってきた {} を部屋 {} に戻せませんでした（{e}）",
+                    短く(&key_to_string(相手)),
+                    短く(&部屋.to_string())
+                );
+                None
+            }
+        }
+    };
+    let Some((出来事, 名簿, 面々)) = 戻した else {
+        return false;
+    };
+    影へ(
+        &bridge,
+        warifu_app::room::入り口::届いた {
+            線の相手: 相手,
+            知らせ: Notice::Join { meeting: 部屋 },
+        },
+    )
+    .await;
+    記録!(
+        "名簿: 控えに居る {} が戻ってきたので、部屋 {} の名簿へそのまま戻しました（居ないとは告げない）",
+        短く(&key_to_string(相手)),
+        短く(&部屋.to_string())
+    );
+    emit_events(app, 部屋, &出来事);
+    名簿を配る(&bridge.outbound, 相手, me, 部屋, 名簿, &面々).await;
+    true
 }
 
 fn 名簿の写し(c: &Conference) -> warifu_meeting::Roster {
@@ -5044,6 +5132,10 @@ pub(crate) async fn 部屋を畳む(bridge: &Bridge, meeting: MeetingId) {
         if let Err(e) = vault.forget_hosted_room(&meeting.to_string()) {
             記録!("主催した部屋の控えを消せませんでした: {e}");
         }
+        // **名簿の控えも消す**（0.1.67）。畳んだ部屋へ戻す相手は居ない
+        if let Err(e) = vault.save_hosted_members(&meeting.to_string(), &[]) {
+            記録!("主催した部屋の名簿を消せませんでした: {e}");
+        }
     }
 }
 
@@ -5270,6 +5362,7 @@ fn 知らせの名(n: &Notice) -> &'static str {
 /// **その部屋の会話**に書くため —— 渡していなかったので、別の部屋への入り直しが
 /// 見ている部屋に「入りました」と並んでいた（10-23）。
 fn emit_events(app: &AppHandle, 部屋: MeetingId, events: &[warifu_app::Event]) {
+    主催した部屋の名簿を控える(app, 部屋, events);
     let 部屋id = 部屋;
     let 部屋 = 部屋.to_string();
     for event in events {
@@ -5318,6 +5411,51 @@ fn emit_events(app: &AppHandle, 部屋: MeetingId, events: &[warifu_app::Event])
             ),
         };
     }
+}
+
+/// **主催した部屋の名簿を控える**（0.1.67）。入ったら足し、抜けた・外したら消す。
+///
+/// 線が切れただけでは `Left` は出ない（`D83`）ので、切れた相手は控えに残る ——
+/// 主催が立ち上げ直したあと、戻ってきたら名簿へそのまま戻す（`戻ってきた一員を通す`）。
+/// ゲストとして居る部屋は控えない。
+fn 主催した部屋の名簿を控える(app: &AppHandle, 部屋: MeetingId, events: &[warifu_app::Event]) {
+    let 動き: Vec<(PublicKey, bool)> = events
+        .iter()
+        .filter_map(|e| match e {
+            warifu_app::Event::Joined(k) => Some((*k, true)),
+            warifu_app::Event::Left(k) => Some((*k, false)),
+            _ => None,
+        })
+        .collect();
+    if 動き.is_empty() {
+        return;
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let bridge = app.state::<Bridge>();
+        let me = bridge.device.public_key();
+        if !roster_sync::主催か(bridge.主催たち.lock().await.get(&部屋), &me) {
+            return;
+        }
+        let Ok(vault) = warifu_vault::Vault::default_location() else {
+            return;
+        };
+        let id = 部屋.to_string();
+        for (k, 入った) in 動き {
+            if k == me {
+                continue;
+            }
+            let 鍵 = key_to_string(k);
+            let 書けた = if 入った {
+                vault.add_hosted_member(&id, &鍵)
+            } else {
+                vault.forget_hosted_member(&id, &鍵)
+            };
+            if let Err(e) = 書けた {
+                記録!("主催した部屋の名簿を書けませんでした: {e}");
+            }
+        }
+    });
 }
 
 /// ルームの鍵を、**渡せる 1 本のリンク**にする（**D79**）。

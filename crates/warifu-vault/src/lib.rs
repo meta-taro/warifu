@@ -149,6 +149,8 @@ const SCHEDULE_HEADER: &str = "warifu-schedule-v1";
 const MY_ROOM_HEADER: &str = "warifu-room-v1";
 /// **主催した部屋**の見出し（0.1.49）。中身は 1 欄（ルーム id）。
 const HOSTED_ROOMS_HEADER: &str = "warifu-hosted-rooms-v1";
+/// **主催した部屋の名簿**の見出し（0.1.67）。中身は 2 欄（ルーム id・入っている相手の鍵）。
+const HOSTED_MEMBERS_HEADER: &str = "warifu-hosted-members-v1";
 /// **帰り道**の見出し。**中身は 2 欄**（ルーム id・入るのに使ったルームキー）。
 const REJOIN_HEADER: &str = "warifu-rejoin-v1";
 /// **ルームの名前**の見出し（0.1.28）。中身は 2 欄（ルーム id・名前）。
@@ -647,6 +649,117 @@ impl Vault {
             out.push_str(&format!("{id}\n"));
         }
         self.write_private(&self.hosted_rooms_path(), &out, "主催した部屋を書く")
+    }
+
+    /// **主催した部屋の名簿**のファイル（0.1.67）。
+    #[must_use]
+    pub fn hosted_members_path(&self) -> PathBuf {
+        self.dir.join("hosted-members.tsv")
+    }
+
+    /// **主催した部屋の名簿**（ルーム id と、入っている相手の鍵）。無ければ空。
+    ///
+    /// 主催が立ち上げ直すと、部屋は同じ id で建て直すが名簿は空で始まっていた。
+    /// 戻ってきた客を「名簿に居ない」と断り、客が入り直すまで 2 分ほど戻れなかった（12-02）。
+    /// **建て直すときに、ここにある相手を名簿へ戻す。**外した相手はここから消えているので戻らない。
+    ///
+    /// # Errors
+    /// 見出しが違うとき [`Error::Malformed`]、読めないとき [`Error::Io`]。
+    pub fn hosted_members(&self) -> Result<Vec<(String, String)>, Error> {
+        let path = self.hosted_members_path();
+        if !path.exists() {
+            return Ok(Vec::new());
+        }
+        let text =
+            fs::read_to_string(&path).map_err(Error::io(&path, "主催した部屋の名簿を読む"))?;
+        let mut lines = text.lines();
+        let header = lines.next().unwrap_or_default().trim();
+        if header != HOSTED_MEMBERS_HEADER {
+            return Err(Error::malformed(
+                &path,
+                format!("見出しが違います（{HOSTED_MEMBERS_HEADER} を待っていました）"),
+            ));
+        }
+        Ok(lines
+            .filter_map(|行| {
+                let mut 欄 = 行.split('\t');
+                let 部屋 = 欄.next()?.trim();
+                let 鍵 = 欄.next()?.trim();
+                (!部屋.is_empty() && !鍵.is_empty()).then(|| (部屋.to_owned(), 鍵.to_owned()))
+            })
+            .collect())
+    }
+
+    /// その部屋の名簿を、**いまの面々で置き換える**。空なら、その部屋の行を消す。
+    /// 最後の部屋の行が消えたらファイルごと消す。
+    ///
+    /// # Errors
+    /// 読めない・書けない・消せないとき。
+    pub fn save_hosted_members(&self, 部屋: &str, 面々: &[String]) -> Result<(), Error> {
+        let 部屋 = 部屋.trim();
+        let mut 行たち: Vec<(String, String)> = self
+            .hosted_members()?
+            .into_iter()
+            .filter(|(id, _)| id != 部屋)
+            .collect();
+        for 鍵 in 面々 {
+            let 鍵: String = 鍵.chars().filter(|c| !c.is_whitespace()).collect();
+            if !鍵.is_empty() && !行たち.iter().any(|(id, k)| id == 部屋 && *k == 鍵) {
+                行たち.push((部屋.to_owned(), 鍵));
+            }
+        }
+        let path = self.hosted_members_path();
+        if 行たち.is_empty() {
+            return match fs::remove_file(&path) {
+                Ok(()) => Ok(()),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                Err(e) => Err(Error::io(&path, "主催した部屋の名簿を消す")(e)),
+            };
+        }
+        let mut out = format!("{HOSTED_MEMBERS_HEADER}\n");
+        for (id, 鍵) in &行たち {
+            out.push_str(&format!("{id}\t{鍵}\n"));
+        }
+        self.write_private(&path, &out, "主催した部屋の名簿を書く")
+    }
+
+    /// その部屋の名簿に 1 人足す（入った・0.1.67）。既に居れば何もしない。
+    ///
+    /// # Errors
+    /// 読めない・書けないとき。
+    pub fn add_hosted_member(&self, 部屋: &str, 鍵: &str) -> Result<(), Error> {
+        let mut 面々 = self.hosted_members_of(部屋)?;
+        if 面々.iter().any(|k| k == 鍵.trim()) {
+            return Ok(());
+        }
+        面々.push(鍵.trim().to_owned());
+        self.save_hosted_members(部屋, &面々)
+    }
+
+    /// その部屋の名簿から 1 人外す（抜けた・外した・0.1.67）。居なければ何もしない。
+    ///
+    /// # Errors
+    /// 読めない・書けないとき。
+    pub fn forget_hosted_member(&self, 部屋: &str, 鍵: &str) -> Result<(), Error> {
+        let 面々 = self.hosted_members_of(部屋)?;
+        if !面々.iter().any(|k| k == 鍵.trim()) {
+            return Ok(());
+        }
+        let 残す: Vec<String> = 面々.into_iter().filter(|k| k != 鍵.trim()).collect();
+        self.save_hosted_members(部屋, &残す)
+    }
+
+    /// その部屋の名簿（入った順）。
+    ///
+    /// # Errors
+    /// 読めないとき。
+    pub fn hosted_members_of(&self, 部屋: &str) -> Result<Vec<String>, Error> {
+        Ok(self
+            .hosted_members()?
+            .into_iter()
+            .filter(|(id, _)| id == 部屋.trim())
+            .map(|(_, k)| k)
+            .collect())
     }
 
     /// ルームの名前のファイル（0.1.28）。
@@ -2430,6 +2543,42 @@ mod 札の期限の試験 {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).expect("作れる");
         Vault::at(dir)
+    }
+
+    #[test]
+    fn 主催した部屋の名簿は_部屋ごとに置き換え_空なら消える() {
+        let v = 仮の置き場();
+        assert!(v.hosted_members().expect("無くても読める").is_empty());
+        v.save_hosted_members("A", &["k1".to_owned(), "k2".to_owned()])
+            .expect("書ける");
+        v.save_hosted_members("B", &["k3".to_owned()])
+            .expect("書ける");
+        // 外した相手（k2）は、置き換えで消える
+        v.save_hosted_members("A", &["k1".to_owned()])
+            .expect("書ける");
+        let mut 行 = v.hosted_members().expect("読める");
+        行.sort();
+        assert_eq!(
+            行,
+            vec![
+                ("A".to_owned(), "k1".to_owned()),
+                ("B".to_owned(), "k3".to_owned())
+            ]
+        );
+        // 1 人ずつ足す・外す（入った・抜けた）
+        v.add_hosted_member("A", "k4").expect("足せる");
+        v.add_hosted_member("A", "k4").expect("二度目は何もしない");
+        assert_eq!(v.hosted_members_of("A").expect("読める"), vec!["k1", "k4"]);
+        v.forget_hosted_member("A", "k1").expect("外せる");
+        v.forget_hosted_member("A", "居ない")
+            .expect("居なくても失敗しない");
+        assert_eq!(v.hosted_members_of("A").expect("読める"), vec!["k4"]);
+        v.save_hosted_members("A", &[]).expect("消せる");
+        v.save_hosted_members("B", &[]).expect("消せる");
+        assert!(
+            !v.hosted_members_path().exists(),
+            "最後の部屋が空ならファイルごと消す"
+        );
     }
 
     #[test]
