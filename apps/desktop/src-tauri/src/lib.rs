@@ -5732,6 +5732,7 @@ pub fn run() {
             mail_view::mail_sent_open,
             mail_view::mail_accounts,
             mail_view::mail_secret_set,
+            mail_view::mail_account_add,
             delegate::delegates,
             delegate::delegate_set,
             delegate::delegate_forget,

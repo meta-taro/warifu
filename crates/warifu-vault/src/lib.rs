@@ -42,6 +42,8 @@ mod delegate;
 mod error;
 mod mail_judgments;
 pub use mail_judgments::{JUDGE_REASON_MAX, MailJudgment};
+mod mail_plan;
+pub use mail_plan::{MAIL_IMAP_PORT, MailPlan, plan_mail_account};
 mod mail_senders;
 pub use mail_senders::MAIL_SENDERS_MAX;
 mod profile;

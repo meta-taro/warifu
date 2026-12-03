@@ -477,43 +477,6 @@ impl warifu_mcp::mail_judge::判定の控え for 判定の手 {
 /// **MCP の口へ渡す、メールの口の控え**（0.1.45）。置き場所とキーチェーンから読み書きする。秘密は扱わない。
 pub struct 控えの手;
 
-/// 種類の名と、IMAP のホストから、控える形を決める（純粋）。
-///
-/// # Errors
-/// 知らない種類・アドレスに見えない・imap でホストが無いとき。
-pub fn 控える形(
-    種類: &str,
-    アドレス: &str,
-    ホスト: Option<&str>,
-    ポート: Option<u16>,
-) -> Result<(MailKind, String, u16), String> {
-    let 種類 = MailKind::from_name(種類)
-        .ok_or_else(|| format!("知らない種類です: {種類}（gmail / imap / resend）"))?;
-    if !アドレス.contains('@')
-        || アドレス.starts_with('-')
-        || アドレス.chars().any(char::is_whitespace)
-    {
-        return Err(format!("メールアドレスとして読めません: {アドレス}"));
-    }
-    Ok(match 種類 {
-        MailKind::Gmail => (
-            種類,
-            "imap.gmail.com".to_owned(),
-            ポート.unwrap_or(既定のポート),
-        ),
-        MailKind::Resend => (種類, "api.resend.com".to_owned(), 443),
-        MailKind::Imap => (
-            種類,
-            ホスト
-                .filter(|h| !h.trim().is_empty())
-                .ok_or("imap には host（IMAP のホスト）が要ります")?
-                .trim()
-                .to_owned(),
-            ポート.unwrap_or(既定のポート),
-        ),
-    })
-}
-
 fn 口にする(c: &MailAccount) -> warifu_mcp::メールの口 {
     warifu_mcp::メールの口 {
         アドレス: c.user.clone(),
@@ -556,26 +519,10 @@ impl warifu_mcp::メールの控え for 控えの手 {
         if !keychain::使えるか() {
             return Err(keychain::置けない訳.to_owned());
         }
-        let (種類, ホスト, ポート) = 控える形(種類, アドレス, ホスト, ポート)?;
-        let 知らせ = 知らせ.map(知らせ方を読む).transpose()?;
-        if 知らせ.is_some() && !種類.reads() {
-            return Err("resend は送るだけの口なので、notify は要りません".into());
-        }
+        let 形 = warifu_vault::plan_mail_account(種類, アドレス, ホスト, ポート, 知らせ)?;
         let vault = Vault::default_location().map_err(|e| e.to_string())?;
-        vault
-            .save_mail_kind(種類, &ホスト, ポート, アドレス)
-            .map_err(|e| e.to_string())?;
-        if let Some(n) = 知らせ {
-            vault
-                .set_mail_notify(アドレス, n)
-                .map_err(|e| e.to_string())?;
-        }
-        let 控え = vault.mail_accounts().map_err(|e| e.to_string())?;
-        控え
-            .iter()
-            .find(|c| c.user.eq_ignore_ascii_case(アドレス.trim()))
-            .map(口にする)
-            .ok_or_else(|| "控えたはずの口が見つかりません".to_owned())
+        let 控えた = vault.add_mail_account(&形).map_err(|e| e.to_string())?;
+        Ok(口にする(&控えた))
     }
 
     fn 外す(&self, アドレス: &str) -> Result<bool, String> {
@@ -1011,22 +958,6 @@ mod tests {
             読ませる(&["add", "b@example.com", "--resend", "--notify", "all"]).is_err(),
             "送るだけの口に知らせ方は無い"
         );
-    }
-
-    #[test]
-    fn mcp_から控える形は種類で決まり_imap_はホストが要る() {
-        use super::控える形;
-        assert_eq!(
-            控える形("gmail", "a@example.com", None, None),
-            Ok((MailKind::Gmail, "imap.gmail.com".into(), 993))
-        );
-        assert_eq!(
-            控える形("resend", "b@example.com", Some("x"), Some(1)),
-            Ok((MailKind::Resend, "api.resend.com".into(), 443))
-        );
-        assert!(控える形("imap", "c@example.com", None, None).is_err());
-        assert!(控える形("pop3", "c@example.com", None, None).is_err());
-        assert!(控える形("gmail", "not-an-address", None, None).is_err());
     }
 
     #[test]

@@ -290,30 +290,29 @@ pub(crate) struct 控えた口 {
     送れる差出人: Vec<String>,
 }
 
+/// 控えた口を、画面に出す形にする。秘密は入っているかだけ。
+fn 画面の口(c: warifu_vault::MailAccount) -> 控えた口 {
+    控えた口 {
+        秘密がある: warifu_imap::keychain::入っているか(c.kind.secret_service(), &c.user),
+        // 読めなければ空で出す（送るときは机がもう一度読み、読めなければ送らずに言う）
+        送れる差出人: Vault::default_location()
+            .and_then(|v| v.mail_senders(&c.user))
+            .unwrap_or_default(),
+        kind: c.kind.name(),
+        繋ぎ先: format!("{}:{}", c.host, c.port),
+        読む: c.kind.reads(),
+        送る: c.kind.sends(),
+        user: c.user,
+    }
+}
+
 /// **控えたメールの口を並べる**（0.1.45）。秘密は入っているかだけ。
 #[tauri::command]
 pub(crate) fn mail_accounts() -> Answer<Vec<控えた口>> {
     let 控え = Vault::default_location()
         .and_then(|v| v.mail_accounts())
         .map_err(|e| 失敗(format!("メールの控えを読めません: {e}")))?;
-    Ok(控え
-        .into_iter()
-        .map(|c| 控えた口 {
-            秘密がある: warifu_imap::keychain::入っているか(
-                c.kind.secret_service(),
-                &c.user,
-            ),
-            // 読めなければ空で出す（送るときは机がもう一度読み、読めなければ送らずに言う）
-            送れる差出人: Vault::default_location()
-                .and_then(|v| v.mail_senders(&c.user))
-                .unwrap_or_default(),
-            kind: c.kind.name(),
-            繋ぎ先: format!("{}:{}", c.host, c.port),
-            読む: c.kind.reads(),
-            送る: c.kind.sends(),
-            user: c.user,
-        })
-        .collect())
+    Ok(控え.into_iter().map(画面の口).collect())
 }
 
 /// **人が画面で打った秘密を、キーチェーンに置く**（0.1.45）。
@@ -329,6 +328,11 @@ pub(crate) fn mail_secret_set(user: String, secret: String) -> Answer<()> {
         .iter()
         .find(|c| c.user.eq_ignore_ascii_case(&user))
         .ok_or_else(|| 失敗("その口は控えていません".to_owned()))?;
+    秘密を置く(c, secret)
+}
+
+/// 秘密をキーチェーンに置く。**字は記録にも返りにも載せない。**
+fn 秘密を置く(c: &warifu_vault::MailAccount, secret: String) -> Answer<()> {
     let 名札 = match c.kind {
         warifu_vault::MailKind::Resend => "warifu 送る口（Resend）",
         _ => "warifu メール（IMAP）",
@@ -342,6 +346,40 @@ pub(crate) fn mail_secret_set(user: String, secret: String) -> Answer<()> {
         c.kind.name()
     );
     Ok(())
+}
+
+/// **人が画面から口を足す**（12-03）。決め方はエージェントの `mail_account_add` と同じ
+/// （`warifu_vault::plan_mail_account`）。秘密を打っていれば、続けてキーチェーンに置く。
+///
+/// 画面の command で、机の線には無い（エージェントからは呼べない）。秘密の字は記録・返りに載せない。
+#[tauri::command]
+pub(crate) fn mail_account_add(
+    kind: String,
+    user: String,
+    host: Option<String>,
+    port: Option<u16>,
+    notify: Option<String>,
+    secret: Option<String>,
+) -> Answer<控えた口> {
+    if !warifu_imap::keychain::使えるか() {
+        return Err(失敗(warifu_imap::keychain::置けない訳.to_owned()));
+    }
+    let 形 = warifu_vault::plan_mail_account(
+        &kind,
+        &user,
+        host.as_deref(),
+        port,
+        notify.as_deref(),
+    )
+    .map_err(失敗)?;
+    let 控えた = Vault::default_location()
+        .and_then(|v| v.add_mail_account(&形))
+        .map_err(|e| 失敗(format!("メールの口を控えられません: {e}")))?;
+    記録!("メールの口: 画面から {} の口を控えました", 控えた.kind.name());
+    if let Some(secret) = secret.filter(|s| !s.trim().is_empty()) {
+        秘密を置く(&控えた, secret)?;
+    }
+    Ok(画面の口(控えた))
 }
 
 #[cfg(test)]

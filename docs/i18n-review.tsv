@@ -289,8 +289,21 @@ link.relay.missing	Video and sound are not reaching the other side. Restart the 
 link.relayed	Relayed	中継	中继	중계				
 link.screenless	They joined without a screen (text only). Video and audio are not available.	相手は画面なしで入っています（文字だけ）。映像と音は使えません。	对方是以无界面方式加入的（仅文字）。无法使用视频和音频。	상대는 화면 없이 들어와 있습니다(문자만). 영상과 음성은 사용할 수 없습니다.				
 link.unknown	Unknown	不明	未知	알 수 없음				
-mail.accounts.none	No mail accounts yet. Ask the agent to add one with mail_account_add, or run warifu mail add <address>.	控えた口はありません。エージェントに mail_account_add で控えてもらうか、ターミナルで warifu mail add <アドレス> を打ちます。	还没有登记邮箱。可让代理用 mail_account_add 登记，或运行 warifu mail add <地址>。	등록한 메일이 없습니다. 에이전트에게 mail_account_add 로 등록을 부탁하거나 warifu mail add <주소> 를 실행하세요.		コマンド名と口の名前は訳さない。		
+mail.accounts.none	No mail accounts yet. Add one with “Add account” below, or ask the agent to add one with mail_account_add (or run warifu mail add <address>).	控えた口はありません。下の［口を足す］で足すか、エージェントに mail_account_add で控えてもらいます（ターミナルなら warifu mail add <アドレス>）。	还没有登记邮箱。可用下方的“添加邮箱”添加，或让代理用 mail_account_add 登记（终端可运行 warifu mail add <地址>）。	등록한 메일이 없습니다. 아래 「메일 추가」로 추가하거나 에이전트에게 mail_account_add 로 등록을 부탁하세요(터미널은 warifu mail add <주소>).		コマンド名と口の名前は訳さない。		
 mail.accounts.title	Current addresses	いまのアドレス	已登记的邮箱	등록한 메일				
+mail.add.open	Add account	口を足す	添加邮箱	메일 추가				
+mail.add.title	Add a new account	新しい口を足す	添加新邮箱	새 메일 추가				
+mail.add.address	Address	アドレス	地址	주소				
+mail.add.kind	Kind	種類	类型	종류				
+mail.add.host	IMAP host	IMAP のホスト	IMAP 主机	IMAP 호스트				
+mail.add.port	Port	ポート	端口	포트				
+mail.add.notify	Notify on new mail	新しい通の知らせ方	新邮件的通知方式	새 메일 알림 방식				
+mail.add.notify.important	Important only (orders, inquiries, invoices, unsorted, suspected spoofing)	大事なものだけ（受注・問い合わせ・請求・未分類・なりすまし疑い）	只通知重要的（订单・咨询・账单・未分类・疑似冒充）	중요한 것만(주문・문의・청구・미분류・사칭 의심)				
+mail.add.notify.all	All	すべて	全部	전부				
+mail.add.notify.none	None (do not watch)	知らせない（見張らない）	不通知（不监视）	알리지 않음(감시하지 않음)		「知らせない」は受信箱を見張らないこと。メールを受け取らない意味ではない。		
+mail.add.secret	Secret (password or API key)	秘密（パスワード・API キー）	密钥（密码・API 密钥）	비밀(비밀번호・API 키)				
+mail.add.secret.later	You can leave it empty and enter it later with “Enter secret”.	空のまま足して、あとで［秘密を入れる］で入れることもできます。	也可以先留空添加，之后用“输入密钥”再填。	비워 두고 추가한 뒤 나중에 「비밀 입력」으로 넣을 수도 있습니다.		秘密は空でも足せる。あとで入れる道があることを残す。ボタンの名前（秘密を入れる）は画面の字と揃える。		
+mail.add.submit	Add this account	この口を足す	添加这个邮箱	이 메일 추가				
 mail.addresses	Addresses	アドレス	地址	주소				
 mail.agentReads.off	Agents ask each time they read	エージェントは読むたびに聞く	代理每次读取前都会询问	에이전트가 읽을 때마다 묻기				
 mail.agentReads.on	Agents can read (until revoked)	エージェントが読める（取り消すまで）	代理可以读取（直到撤销）	에이전트가 읽을 수 있음(취소할 때까지)				

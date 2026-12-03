@@ -870,3 +870,15 @@ export type 控えた口 = {
 export const mailAccounts = () => invoke<控えた口[]>('mail_accounts');
 /** **人が画面で打った秘密を置く。**字は返らない・記録されない。 */
 export const mailSecretSet = (user: string, secret: string) => invoke<null>('mail_secret_set', { user, secret });
+/** 人が画面から口を足すときに渡すもの（12-03）。決め方はエージェントの `mail_account_add` と同じ。 */
+export type 足す口 = {
+  kind: 控えた口['kind'];
+  user: string;
+  host: string | null;
+  port: number | null;
+  notify: 'important' | 'all' | 'none' | null;
+  /** 空なら秘密は置かない（あとで［秘密を入れる］で入れる）。字は返らない・記録されない。 */
+  secret: string | null;
+};
+/** **人が画面から口を足す**（12-03）。エージェントの口からは呼べない。 */
+export const mailAccountAdd = (口: 足す口) => invoke<控えた口>('mail_account_add', 口);

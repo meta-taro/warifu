@@ -2,16 +2,17 @@
 //
 // **アドレスとコネクタの画面の試験**（0.1.63）。控えた口は受信箱から外してここへ。
 // P2P とコネクタは「これから」の枠だけで、押す所を置かない。
-import { cleanup, render, screen } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$lib/bridge', () => ({
+  mailAccountAdd: vi.fn(async () => null),
   mailSecretSet: vi.fn(async () => null),
   mailTerminalSends: vi.fn(async () => []),
   setMailTerminalSend: vi.fn(async () => null),
 }));
 
-import type { 控えた口 } from '$lib/bridge';
+import { mailAccountAdd, type 控えた口 } from '$lib/bridge';
 import MailAccounts from './MailAccounts.svelte';
 
 afterEach(cleanup);
@@ -47,5 +48,45 @@ describe('MailAccounts', () => {
     }
     // 送るのは使う人のアドレスの SMTP（運営は共通の送信元を持たない）
     expect(screen.getByText(/あなたのアドレスの SMTP/)).toBeTruthy();
+  });
+
+  it('［口を足す］で、アドレス・種類・知らせ方・秘密を 1 画面で入れて足し、打った秘密は残さない', async () => {
+    let 読み直した = 0;
+    render(MailAccounts, {
+      locale: 'ja',
+      口たち: [],
+      読み直す: async () => {
+        読み直した += 1;
+      },
+    });
+    await fireEvent.click(screen.getByRole('button', { name: '口を足す' }));
+    await fireEvent.input(screen.getByLabelText('アドレス'), { target: { value: 'info@example.com' } });
+    await fireEvent.change(screen.getByLabelText('種類'), { target: { value: 'imap' } });
+    // imap のときだけホストとポートを聞く
+    await fireEvent.input(screen.getByLabelText('IMAP のホスト'), { target: { value: 'mail.example.com' } });
+    await fireEvent.change(screen.getByLabelText('新しい通の知らせ方'), { target: { value: 'all' } });
+    const 秘密 = screen.getByLabelText('秘密（パスワード・API キー）') as HTMLInputElement;
+    expect(秘密.type).toBe('password');
+    await fireEvent.input(秘密, { target: { value: 's3cret' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'この口を足す' }));
+    expect(mailAccountAdd).toHaveBeenCalledWith({
+      kind: 'imap',
+      user: 'info@example.com',
+      host: 'mail.example.com',
+      port: null,
+      notify: 'all',
+      secret: 's3cret',
+    });
+    await vi.waitFor(() => expect(読み直した).toBe(1));
+    // 足したら畳み、打った秘密は欄ごと消える
+    expect(screen.queryByLabelText('秘密（パスワード・API キー）')).toBeNull();
+  });
+
+  it('resend は送るだけなので、ホストと知らせ方を聞かない', async () => {
+    render(MailAccounts, { locale: 'ja', 口たち: [], 読み直す: async () => {} });
+    await fireEvent.click(screen.getByRole('button', { name: '口を足す' }));
+    await fireEvent.change(screen.getByLabelText('種類'), { target: { value: 'resend' } });
+    expect(screen.queryByLabelText('IMAP のホスト')).toBeNull();
+    expect(screen.queryByLabelText('新しい通の知らせ方')).toBeNull();
   });
 });

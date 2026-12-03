@@ -7,7 +7,15 @@
 
   import { onMount } from 'svelte';
 
-  import { mailSecretSet, mailTerminalSends, setMailSender, setMailTerminalSend, type 控えた口 } from '$lib/bridge';
+  import {
+    mailAccountAdd,
+    mailSecretSet,
+    mailTerminalSends,
+    setMailSender,
+    setMailTerminalSend,
+    type 控えた口,
+    type 足す口,
+  } from '$lib/bridge';
   import type { Locale } from '$lib/i18n/locales';
   import { format, MESSAGES, type MessageKey } from '$lib/i18n/messages';
   import { 口に色を振る, 色の点を出すか } from './accounts';
@@ -97,6 +105,53 @@
       // **打った字は残さない**（置けても置けなくても消す）
       打った = '';
       置いている = false;
+    }
+  }
+
+  /**
+   * **人が画面から口を足す**（12-03）。アドレス・種類・知らせ方・秘密を 1 画面で入れて終われるように。
+   * 決め方（検査）は本体の 1 か所（エージェントの `mail_account_add` と同じ）。ここでは欄の出し分けだけ
+   */
+  let 足している = $state(false);
+  let 足す途中 = $state(false);
+  let 足せない = $state<string | null>(null);
+  let 新しい口 = $state({ user: '', kind: 'gmail' as 控えた口['kind'], host: '', port: '', notify: 'important', secret: '' });
+
+  function 足し始める() {
+    新しい口 = { user: '', kind: 'gmail', host: '', port: '', notify: 'important', secret: '' };
+    足せない = null;
+    足している = true;
+  }
+
+  function 足すのをやめる() {
+    足している = false;
+    // **打った秘密は残さない**
+    新しい口 = { ...新しい口, secret: '' };
+  }
+
+  async function 口を足す() {
+    足す途中 = true;
+    足せない = null;
+    const 口 = 新しい口;
+    const 渡す: 足す口 = {
+      kind: 口.kind,
+      user: 口.user.trim(),
+      host: 口.kind === 'imap' && 口.host.trim() !== '' ? 口.host.trim() : null,
+      port: 口.kind === 'imap' && 口.port.trim() !== '' ? Number(口.port.trim()) : null,
+      notify: 口.kind === 'resend' ? null : (口.notify as 足す口['notify']),
+      secret: 口.secret === '' ? null : 口.secret,
+    };
+    try {
+      await mailAccountAdd(渡す);
+      足している = false;
+      置いた = 渡す.secret ? 渡す.user : null;
+      await 読み直す();
+    } catch (e) {
+      足せない = String((e as { message?: string })?.message ?? e);
+    } finally {
+      // **打った秘密は残さない**（足せても足せなくても消す）
+      新しい口 = { ...新しい口, secret: '' };
+      足す途中 = false;
     }
   }
 
@@ -209,6 +264,79 @@
         </li>
       {/each}
     </ul>
+    <!-- **口を足す**（12-03）。人がここで足せる（エージェントに頼まなくてよい）。この枠はエージェントのカーソルで押せない -->
+    {#if 足している}
+      <form
+        class="add-form"
+        data-agent-hands-off
+        onsubmit={(e) => {
+          e.preventDefault();
+          void 口を足す();
+        }}
+      >
+        <p class="add-head">{t('mail.add.title')}</p>
+        <label class="field"
+          ><span>{t('mail.add.address')}</span><input
+            type="email"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="name@example.com"
+            bind:value={新しい口.user}
+          /></label
+        >
+        <label class="field"
+          ><span>{t('mail.add.kind')}</span><select bind:value={新しい口.kind}>
+            <option value="gmail">{t('mail.kind.gmail')}</option>
+            <option value="imap">{t('mail.kind.imap')}</option>
+            <option value="resend">{t('mail.kind.resend')}</option>
+          </select></label
+        >
+        {#if 新しい口.kind === 'imap'}
+          <div class="row">
+            <label class="field grow"
+              ><span>{t('mail.add.host')}</span><input
+                type="text"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="imap.example.com"
+                bind:value={新しい口.host}
+              /></label
+            >
+            <label class="field port"
+              ><span>{t('mail.add.port')}</span><input type="text" inputmode="numeric" placeholder="993" bind:value={新しい口.port} /></label
+            >
+          </div>
+        {/if}
+        {#if 新しい口.kind !== 'resend'}
+          <label class="field"
+            ><span>{t('mail.add.notify')}</span><select bind:value={新しい口.notify}>
+              <option value="important">{t('mail.add.notify.important')}</option>
+              <option value="all">{t('mail.add.notify.all')}</option>
+              <option value="none">{t('mail.add.notify.none')}</option>
+            </select></label
+          >
+        {/if}
+        <label class="field"
+          ><span>{t('mail.add.secret')}</span><input
+            type="password"
+            autocomplete="off"
+            spellcheck="false"
+            bind:value={新しい口.secret}
+          /></label
+        >
+        <p class="hint">{t(新しい口.kind === 'resend' ? 'mail.secret.hint.apikey' : 'mail.secret.hint.password')}</p>
+        <p class="hint">{t('mail.add.secret.later')}</p>
+        <div class="buttons">
+          <button type="submit" class="btn primary" disabled={足す途中 || 新しい口.user.trim() === ''}>{t('mail.add.submit')}</button>
+          <button type="button" class="btn quiet" onclick={足すのをやめる}>{t('mail.secret.cancel')}</button>
+        </div>
+        {#if 足せない}<p class="warn" role="alert">{足せない}</p>{/if}
+      </form>
+    {:else}
+      <div class="add-row">
+        <button type="button" class="btn small" data-agent-hands-off onclick={足し始める}>{t('mail.add.open')}</button>
+      </div>
+    {/if}
   </section>
 
   <!-- **これから**（0.1.63）。中身ができるまで枠だけ。押す所を置かないので、押しても何も起きないと読める -->
@@ -347,6 +475,47 @@
   .buttons {
     display: flex;
     gap: 6px;
+  }
+  .add-row {
+    display: flex;
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--border);
+  }
+  .add-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--border);
+  }
+  .add-head {
+    margin: 0;
+    font-size: var(--text-sm-size);
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    font-size: var(--text-xs-size);
+    color: var(--text-secondary);
+  }
+  .field input,
+  .field select {
+    min-width: 0;
+    font-size: var(--text-sm-size);
+  }
+  .row {
+    display: flex;
+    gap: var(--space-2);
+  }
+  .grow {
+    flex: 1;
+  }
+  .port {
+    flex: 0 0 88px;
   }
   .senders {
     display: flex;

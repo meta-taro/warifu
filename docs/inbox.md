@@ -57,6 +57,8 @@ warifu mail add <メールアドレス> --host imap.gmail.com   # Gmail のア�
 | `imap` | IMAP | — | `warifu mail add <アドレス> --host <IMAP のホスト>` |
 | `resend` | — | API（0.1.46 から） | `warifu mail add <アドレス> --resend`（アドレスは送るときの From） |
 
+人は割符の画面の［メール］→［控えた口］→［口を足す］でも控えられます（0.1.67）。アドレス・種類・IMAP のホストとポート（`imap` のときだけ）・新しい通の知らせ方（`resend` 以外）・秘密を 1 画面で入れて足します。秘密は空のまま足して、あとで［秘密を入れる］で入れてもかまいません。検査は `warifu mail add` と `mail_account_add` と同じ 1 か所（`warifu_vault::plan_mail_account`）を通ります。
+
 エージェントも MCP の `mail_account_add` で控えられます（札 `mail.account`）。**パスワードと API キーは、どの道でもエージェントを通りません。**
 入れるのは人で、道は 2 つです。
 
