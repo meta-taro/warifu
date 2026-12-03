@@ -223,6 +223,12 @@ fn 通り道を書き置く(session: &warifu_net::Session) {
     session.通り道を見張る(move |出来事| 記録!("{出来事}（文字・{誰}）"));
 }
 
+/// **OS の知らせに出す差出人**（12-03）。席の札・連絡先の呼び名・名乗りの順で、鍵は出さない。
+fn 知らせの差出人(from: &PublicKey, 話し手: Option<&str>) -> String {
+    let 鍵 = key_to_string(*from);
+    notify::差出人の名(&desk::連絡先の組(), claimed::引く(&鍵).as_deref(), &鍵, 話し手)
+}
+
 pub(crate) fn 短く(s: &str) -> String {
     s.chars().take(12).collect::<String>() + "…"
 }
@@ -3270,10 +3276,12 @@ fn 汲む(
                         );
                         // **窓が後ろに居ると、届いたことに気づけない。**押し出す。
                         // **`@` で呼ばれていたら、間を空けずに鳴らす**（0.1.35）
+                        let 知らせの名 = 知らせの差出人(from, 話し手.as_deref());
+                        let 部屋のid = meeting.to_string();
                         if warifu_desk::宛てられたか(body, &profile::人の呼ばれる名()) {
-                            notify::呼ばれたと知らせる(&app, &短く(&key_to_string(*from)));
+                            notify::呼ばれたと知らせる(&app, &知らせの名, Some(&部屋のid));
                         } else {
-                            notify::届いたと知らせる(&app, &短く(&key_to_string(*from)));
+                            notify::届いたと知らせる(&app, &知らせの名, Some(&部屋のid));
                         }
                         // **同じエージェントの AI にも、同じ行を見せる。**
                         // 見せないと、人にだけ見えている話に AI が返事をすることになる
@@ -3380,7 +3388,11 @@ fn 汲む(
                                 印.map(|印| ack::印を字に(&印)),
                             ),
                         );
-                        notify::届いたと知らせる(&app, &短く(&key_to_string(*from)));
+                        notify::画像が届いたと知らせる(
+                            &app,
+                            &知らせの差出人(from, 話し手.as_deref()),
+                            Some(&meeting.to_string()),
+                        );
                         // **会話には札の 1 行だけ流し、画像は番号で覚える**（0.1.43）。
                         // エージェントは札の番号で `chat_image` を呼んで、画像そのものを見る
                         let 聞いた = desk::画像を聞いた(
@@ -5312,6 +5324,11 @@ pub(crate) async fn ルームの並び(bridge: &Bridge) -> Vec<RoomRow> {
 /// 見ていないルームも生きている —— 選び直すだけで、経路は切れない。
 #[tauri::command]
 async fn look_at_room(bridge: State<'_, Bridge>, id: String) -> Answer<bool> {
+    Ok(部屋を見る(&bridge, &id).await)
+}
+
+/// **見る部屋を移す。**知らない部屋なら移さずに `false`（通知を押したときにも使う・12-03）。
+pub(crate) async fn 部屋を見る(bridge: &Bridge, id: &str) -> bool {
     let 選ぶ = bridge
         .conferences
         .lock()
@@ -5321,11 +5338,11 @@ async fn look_at_room(bridge: State<'_, Bridge>, id: String) -> Answer<bool> {
         .copied();
     let Some(選ぶ) = 選ぶ else {
         // **知らないルームを見ていることにしない**
-        return Ok(false);
+        return false;
     };
     *bridge.いまのルーム.lock().await = Some(選ぶ);
-    影へ(&bridge, warifu_app::room::入り口::見る { 部屋: 選ぶ }).await;
-    Ok(true)
+    影へ(bridge, warifu_app::room::入り口::見る { 部屋: 選ぶ }).await;
+    true
 }
 
 /// **いま見ているルームの id。**画面が会話をルームごとに分けるのに使う。
@@ -5801,7 +5818,17 @@ pub fn run() {
         ])
         .build(tauri::generate_context!())
         .expect("warifu の窓を開けませんでした")
-        .run(|_app, 出来事| 終わり方を書く(&出来事));
+        .run(|app, 出来事| {
+            // **知らせを押して窓が前に出たら、その部屋を開く**（12-03）
+            if let tauri::RunEvent::WindowEvent {
+                event: tauri::WindowEvent::Focused(true),
+                ..
+            } = &出来事
+            {
+                notify::前に出たら部屋を開く(app);
+            }
+            終わり方を書く(&出来事);
+        });
 }
 
 /// **どう終わったかを記録に書く**（#43）。
