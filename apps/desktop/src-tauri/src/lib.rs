@@ -2109,6 +2109,9 @@ async fn note_view(
     Ok(())
 }
 
+/// 名簿が動いてから見比べ直すまでの秒。画面が写しを置き直す（2 秒）より後にする。
+const 名簿のあと見比べる秒: u64 = 4;
+
 /// 置かれた写しの通し番号。**最後に置かれた分だけ見比べる**（S04-6「まとめて 2 秒以内」）
 static 写しの番: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
@@ -5440,6 +5443,15 @@ fn 知らせの名(n: &Notice) -> &'static str {
 /// 見ている部屋に「入りました」と並んでいた（10-23）。
 fn emit_events(app: &AppHandle, 部屋: MeetingId, events: &[warifu_app::Event]) {
     主催した部屋の名簿を控える(app, 部屋, events);
+    // **名簿が動いたら、少し待って見比べ直す**（12-03）。点検は画面が写しを置いたときにしか走らず、
+    // 画面が名簿の変化を映さなかったとき（外したのに届く先に残る）、room_status は前の「食い違い：なし」を返し続けた
+    if !events.is_empty() {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_secs(名簿のあと見比べる秒)).await;
+            自己点検(&app).await;
+        });
+    }
     let 部屋id = 部屋;
     let 部屋 = 部屋.to_string();
     for event in events {
