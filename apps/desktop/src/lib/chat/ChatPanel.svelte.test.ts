@@ -54,6 +54,24 @@ describe('ChatPanel', () => {
     console.log(`5,000 行を渡して描き終えるまで ${Math.round(掛かった)} ms（jsdom）`);
   });
 
+  it('本文の #語 を押すと、描く範囲（新しい 300 行）より前の行までそのタグで絞って出す', async () => {
+    // 朝の決まった報告を、夕方に探せなかった（絞りが描く範囲にしか効かなかった）
+    const 会話: 会話行[] = [
+      { who: '集計の席', body: '#朝の統計 朝の数です', mine: false },
+      ...Array.from({ length: 400 }, (_, n) => ({ who: '山田さん', body: `雑談 ${n}`, mine: false })),
+      { who: '集計の席', body: '#朝の統計 夕方の数です', mine: false },
+    ];
+    const { container } = render(ChatPanel, { ...素, 会話 });
+    // 絞る前は、朝の行は描く範囲の外
+    expect(screen.queryByText(/朝の数です/)).toBeNull();
+    const 札 = container.querySelectorAll<HTMLButtonElement>('button.hashtag');
+    expect(札.length).toBe(1);
+    await fireEvent.click(札[0]);
+    expect(screen.getByText(/朝の数です/)).toBeTruthy();
+    expect(screen.getByText(/夕方の数です/)).toBeTruthy();
+    expect(container.querySelectorAll('.bubble').length).toBe(2);
+  });
+
   it('発言ごとに［コピー］があり、押すと本文をそのまま写して「コピーしました」と出る', async () => {
     // 11-11、発言の字を写す手が無かった（選んで写すと名前や時刻まで混ざる）
     const 写した: string[] = [];

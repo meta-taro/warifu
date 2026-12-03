@@ -5,6 +5,7 @@
   import Chart from './Chart.svelte';
   import { 塊に分ける, type 塊, type 字 } from './markdown';
   import { 本文を分ける } from './mention';
+  import { タグで分ける } from './hashtag';
   import { openLink } from '$lib/bridge';
   import { QRにする, 道にする } from './qr';
   import Icon from '$lib/ui/Icon.svelte';
@@ -27,6 +28,10 @@
     自分の呼ばれる名: readonly string[];
     /** グラフの周りの文言（画面の言葉で）。 */
     文言?: { 表で見る: string; 描けない: string; QR?: QRの文言 };
+    /** **本文の `#語` を押した**（0.1.67）。渡さなければ札の見た目だけで押せない */
+    タグを押す?: (タグ: string) => void;
+    /** `#語` の札に添える説明（押すと何が起きるか） */
+    タグの説明?: string;
   };
   let {
     本文 = '',
@@ -34,6 +39,8 @@
     見分ける名,
     自分の呼ばれる名,
     文言 = { 表で見る: '表で見る', 描けない: 'グラフにできません：{why}' },
+    タグを押す,
+    タグの説明 = '',
   }: Props = $props();
 
   const 並び = $derived(塊たち ?? 塊に分ける(本文));
@@ -75,7 +82,15 @@
         class="mention"
         class:cc={片.写し === true}
         class:me={自分の呼ばれる名.includes(片.呼び)}>{片.文}</span
-      >{:else}{片.文}{/if}{/each}{/snippet}
+      >{:else}{@render タグを分ける(片.文)}{/if}{/each}{/snippet}
+
+<!-- **本文の `#語` を札にする**（0.1.67・`./hashtag`）。押すと、そのタグで会話を絞る -->
+{#snippet タグを分ける(文: string)}{#each タグで分ける(文) as 片, k (k)}{#if 片.タグ !== undefined && タグを押す}<button
+        type="button"
+        class="hashtag"
+        title={タグの説明}
+        onclick={() => タグを押す?.(片.タグ ?? '')}>{片.文}</button
+      >{:else if 片.タグ !== undefined}<span class="hashtag">{片.文}</span>{:else}{片.文}{/if}{/each}{/snippet}
 
 {#each 並び as b, i (i)}
   {#if b.種 === '段'}
@@ -97,7 +112,7 @@
   {:else if b.種 === '罫'}
     <hr />
   {:else if b.種 === '引用'}
-    <blockquote><Self 塊たち={b.中} {見分ける名} {自分の呼ばれる名} {文言} /></blockquote>
+    <blockquote><Self 塊たち={b.中} {見分ける名} {自分の呼ばれる名} {文言} {タグを押す} {タグの説明} /></blockquote>
   {:else if b.種 === '箇条'}
     <div class="list">
       {#each b.項 as 項, k (k)}
@@ -345,6 +360,26 @@
     padding: 0 2px;
     background: var(--info-bg);
     border-radius: var(--radius-sm);
+  }
+  /* **本文の `#語`**（0.1.67）。字の流れの中の小さな札。押せるときは押せる形にする */
+  .hashtag {
+    display: inline;
+    padding: 0 4px;
+    font: inherit;
+    color: var(--text-secondary);
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+  }
+  button.hashtag {
+    cursor: pointer;
+  }
+  button.hashtag:hover {
+    color: var(--text-primary);
+  }
+  button.hashtag:focus-visible {
+    outline: 2px solid var(--accent-subtle);
+    outline-offset: 1px;
   }
   /* **写し（cc@名前）**（0.1.47）。宛て先より控えめ（太字にしない） */
   .mention.cc {

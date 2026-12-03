@@ -553,7 +553,14 @@ async fn 口を全部_1回ずつ呼ぶ() {
             .await
         ),
     ));
-    結果.push(("chat_export", format!("{:?}", 口.chat_export().await)));
+    結果.push((
+        "chat_export",
+        format!(
+            "{:?}",
+            口.chat_export(Parameters(warifu_mcp::ExportArgs::default()))
+                .await
+        ),
+    ));
     結果.push(("mail_pending", format!("{:?}", 口.mail_pending().await)));
     結果.push((
         "contact_call",

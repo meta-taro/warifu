@@ -121,6 +121,7 @@ export type MessageKey =
   | 'chat.view.unread'
   | 'chat.view.tags'
   | 'chat.view.tag.title'
+  | 'chat.view.hashtag.title'
   | 'chat.view.size'
   | 'chat.view.size.s'
   | 'chat.view.size.m'
@@ -868,6 +869,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.view.unread': '自分宛てで、まだ開いていない発言: {n} 件',
     'chat.view.tags': 'タグ',
     'chat.view.tag.title': 'このタグの発言だけを出す（もう一度押すと戻す）',
+    'chat.view.hashtag.title': '押すと、このタグの発言だけを出す（会話ぜんぶから探す）',
     'chat.view.size': '文字',
     'chat.view.size.s': '小',
     'chat.view.size.m': '中',
@@ -1522,6 +1524,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.view.unread': 'Unopened messages for you: {n}',
     'chat.view.tags': 'Tags',
     'chat.view.tag.title': 'Show only this tag (press again to clear)',
+    'chat.view.hashtag.title': 'Show only messages with this tag (searches the whole conversation)',
     'chat.view.size': 'Text',
     'chat.view.size.s': 'S',
     'chat.view.size.m': 'M',
@@ -2174,6 +2177,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.view.unread': '未打开的给你的发言：{n} 条',
     'chat.view.tags': '标签',
     'chat.view.tag.title': '只显示此标签（再按一次取消）',
+    'chat.view.hashtag.title': '只显示带此标签的消息（在全部对话中查找）',
     'chat.view.size': '字号',
     'chat.view.size.s': '小',
     'chat.view.size.m': '中',
@@ -2829,6 +2833,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.view.unread': '아직 열지 않은 나에게 온 글: {n}개',
     'chat.view.tags': '태그',
     'chat.view.tag.title': '이 태그만 보기 (다시 누르면 해제)',
+    'chat.view.hashtag.title': '이 태그가 붙은 메시지만 보기 (대화 전체에서 찾기)',
     'chat.view.size': '글자',
     'chat.view.size.s': '작게',
     'chat.view.size.m': '보통',

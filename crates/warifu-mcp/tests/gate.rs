@@ -1299,6 +1299,10 @@ fn 外へ出る引数名は_asciiだけ() {
         &schemars::schema_for!(warifu_mcp::SlotsArgs),
     );
     名を検める("changes", &schemars::schema_for!(warifu_mcp::ChangesArgs));
+    名を検める(
+        "chat_export",
+        &schemars::schema_for!(warifu_mcp::ExportArgs),
+    );
 }
 
 #[tokio::test]
@@ -1398,15 +1402,23 @@ fn 書き出す口は_札が無ければ通らない() {
         .expect("runtime");
     let 無し = format!(
         "{:?}",
-        rt.block_on(用意(&[]).chat_export()).expect_err("札が無い")
+        rt.block_on(
+            用意(&[]).chat_export(rmcp::handler::server::wrapper::Parameters(
+                warifu_mcp::ExportArgs::default()
+            ))
+        )
+        .expect_err("札が無い")
     );
     assert!(無し.contains("chat.export"), "{無し}");
     // **読む札では書き出せない**
-    let 読むだけ = format!(
-        "{:?}",
-        rt.block_on(用意(&["chat.read"]).chat_export())
+    let 読むだけ =
+        format!(
+            "{:?}",
+            rt.block_on(用意(&["chat.read"]).chat_export(
+                rmcp::handler::server::wrapper::Parameters(warifu_mcp::ExportArgs::default())
+            ))
             .expect_err("書き出す札が無い")
-    );
+        );
     assert!(読むだけ.contains("chat.export"), "{読むだけ}");
 }
 

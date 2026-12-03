@@ -405,6 +405,15 @@ pub struct ChangesArgs {
     pub version: Option<String>,
 }
 
+/// [`crate::Warifu::chat_export`] の引数（0.1.67）。
+#[derive(Debug, Clone, Default, Deserialize, JsonSchema)]
+pub struct ExportArgs {
+    /// **本文にこの `#語` を書いた発言だけを返す**（`朝の統計` か `#朝の統計`・英字の大小は問わない）。
+    /// 省くと全部。
+    #[serde(default)]
+    pub tag: Option<String>,
+}
+
 /// [`crate::Warifu::chat_wait`] の引数。
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct WaitArgs {

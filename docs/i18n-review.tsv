@@ -149,7 +149,8 @@ chat.view.size.m	M	中	中	보통
 chat.view.size.s	S	小	小	작게				
 chat.view.size.title	Text size (remembered on this computer)	文字の大きさ（この機械で覚えます）	字号（在这台电脑上记住）	글자 크기 (이 컴퓨터에서 기억)				
 chat.view.size.xl	XL	特大	特大	아주 크게				
-chat.view.tag.title	Show only this tag (press again to clear)	このタグの発言だけを出す（もう一度押すと戻す）	只显示此标签（再按一次取消）	이 태그만 보기 (다시 누르면 해제)				
+chat.view.tag.title	Show only this tag (press again to clear)	このタグの発言だけを出す（もう一度押すと戻す）	只显示此标签（再按一次取消）	이 태그만 보기 (다시 누르면 해제)
+chat.view.hashtag.title	Show only messages with this tag (searches the whole conversation)	押すと、このタグの発言だけを出す（会話ぜんぶから探す）	只显示带此标签的消息（在全部对话中查找）	이 태그가 붙은 메시지만 보기 (대화 전체에서 찾기)				
 chat.view.tags	Tags	タグ	标签	태그				
 chat.view.tags.n	Tags ({n})	タグ（{n}）	标签（{n}）	태그 ({n})				
 chat.view.toMe	For me	自分宛て	给我的	나에게 온 것				

@@ -74,8 +74,8 @@ pub use server::{
     汲んだ送信済み, 送った時刻の言い方, 送信済みの通, 送信済みを汲む手, 送信済みを開く手,
 };
 pub use tools::{
-    AskArgs, AvatarArgs, CallArgs, ChangesArgs, ContactAddArgs, ContactNameArgs, ImageArgs,
-    ImageSendArgs, InviteArgs, JoinArgs, JudgeArgs, KeyGiveArgs, MailAccountAddArgs,
+    AskArgs, AvatarArgs, CallArgs, ChangesArgs, ContactAddArgs, ContactNameArgs, ExportArgs,
+    ImageArgs, ImageSendArgs, InviteArgs, JoinArgs, JudgeArgs, KeyGiveArgs, MailAccountAddArgs,
     MailAccountRemoveArgs, MailSendArgs, OpenArgs, ProfileArgs, ReactArgs, RoomCreateArgs,
     RoomGroupDeleteArgs, RoomGroupListArgs, RoomGroupSetArgs, RoomKickArgs, RoomLeaveArgs,
     RoomRenameArgs, SayArgs, ScreenArgs, SentOpenArgs, SlotsArgs, StatusArgs, TakePassArgs,

@@ -28,6 +28,7 @@
 #![forbid(unsafe_code)]
 
 mod face;
+mod hashtag;
 /// 届いた画像をどれだけ持つか（0.1.63）。
 pub mod image_shelf;
 mod line;
@@ -44,6 +45,7 @@ pub use face::{
     画像の上限, 画像を欠片にする, 顔の上限, 顔の欠片の大きさ, 顔の欠片の字の上限, 顔の継ぎ,
     顔を欠片にする,
 };
+pub use hashtag::{タグを持つか, 本文のタグ};
 pub use line::{
     Error, FromDesk, ToDesk, メールの件名の上限, メールの宛先の上限, メールの待ちの行,
     メールの本文の上限, メールの返り, 写しの上限, 切れの行, 名乗りの上限, 呼ぶ相手の上限, 声の上限,
