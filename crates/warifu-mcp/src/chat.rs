@@ -436,12 +436,14 @@ impl Chat {
                 id,
                 届いた,
                 room,
+                見当たらない,
             } => Ok(流した {
                 人数: to,
                 id,
                 届いた,
                 部屋: room,
                 選び方: None,
+                見当たらない,
             }),
             // **画面には出ている。**同じエージェントの人は読んでいるので、そこまで言う。
             // 「届かなかった」だけだと、言い直しを促すことになる
@@ -1520,6 +1522,7 @@ impl Chat {
                     id,
                     届いた,
                     room,
+                    見当たらない,
                 } => {
                     return Ok(流した {
                         人数: to,
@@ -1527,6 +1530,7 @@ impl Chat {
                         届いた,
                         部屋: room,
                         選び方,
+                        見当たらない,
                     });
                 }
                 FromDesk::Nobody => {
@@ -2163,6 +2167,8 @@ pub struct 流した {
     pub 部屋: Option<String>,
     /// **部屋を指さなかったとき、どう選んだか**（0.1.58）。指したなら `None`。
     pub 選び方: Option<String>,
+    /// **`@` で呼んだのに、その部屋で見当たらなかった呼び**の注意（12-03）。古い机なら空。
+    pub 見当たらない: Vec<String>,
 }
 
 impl 流した {
@@ -2185,8 +2191,15 @@ impl 流した {
             .選び方
             .as_deref()
             .map_or_else(String::new, |訳| format!("（room を省いたので、{訳}）"));
+        // **呼んだ相手が見当たらなければ、流したうえで言う**（12-03）。言わないと、返事が来ないのを
+        // 「相手が黙っている」と読み違える。止めはしない（名を少し違えただけで話が止まる）
+        let 注意: String = self
+            .見当たらない
+            .iter()
+            .map(|文| format!("\n**注意**：{文}。呼んだ相手は起きていません。呼べる名は room_status の名簿か、その部屋の発言の差出人で確かめてください"))
+            .collect();
         format!(
-            "#{} を {} 人へ流しました{部屋}{選び方}: {}{相手}。読まれたかは chat_status で見られます。",
+            "#{} を {} 人へ流しました{部屋}{選び方}: {}{相手}。読まれたかは chat_status で見られます。{注意}",
             self.id,
             self.人数,
             self.届いた.join("・")
@@ -2898,6 +2911,7 @@ mod tests {
             届いた: vec!["画面".to_owned(), "ルームの相手".to_owned()],
             部屋: Some("NBIW3PA2TUQ52DTJNVXSQOL3G4".to_owned()),
             選び方: None,
+            見当たらない: Vec::new(),
         };
         assert_eq!(
             届いた.言い方(),
@@ -2909,6 +2923,7 @@ mod tests {
             届いた: vec!["画面".to_owned()],
             部屋: Some("AFUF2T4ECVKMAAAAAAAAAAAAAA".to_owned()),
             選び方: None,
+            見当たらない: Vec::new(),
         };
         assert!(
             独り.言い方().contains("この部屋に相手は居ません"),
@@ -2921,11 +2936,30 @@ mod tests {
             届いた: vec!["画面".to_owned(), "ルームの相手".to_owned()],
             部屋: None,
             選び方: None,
+            見当たらない: Vec::new(),
         };
         assert_eq!(
             古い.言い方(),
             "#12 を 3 人へ流しました: 画面・ルームの相手。読まれたかは chat_status で見られます。"
         );
+        // **呼んだ相手が見当たらなければ、流したうえで言う**（12-03）
+        let 見当たらない = 流した {
+            人数: 2,
+            id: 13,
+            届いた: vec!["画面".to_owned(), "ルームの相手".to_owned()],
+            部屋: None,
+            選び方: None,
+            見当たらない: vec![
+                "@たろう に当たる人や席が、この部屋に見当たりません（近い名: たろ）".to_owned(),
+            ],
+        };
+        let 文 = 見当たらない.言い方();
+        assert!(文.starts_with("#13 を 2 人へ流しました"), "{文}");
+        assert!(
+            文.contains("@たろう に当たる人や席が、この部屋に見当たりません（近い名: たろ）"),
+            "{文}"
+        );
+        assert!(文.contains("呼んだ相手は起きていません"), "{文}");
     }
 
     #[test]
@@ -3239,6 +3273,7 @@ mod tests {
                 id: 7,
                 届いた: vec!["画面".to_owned()],
                 room: None,
+                見当たらない: Vec::new(),
             }
             .書く(),
         );
@@ -3346,6 +3381,7 @@ mod tests {
                 id: 1,
                 届いた: vec!["画面".to_owned()],
                 room: None,
+                見当たらない: Vec::new(),
             }
             .書く(),
         );
@@ -3358,6 +3394,7 @@ mod tests {
                 id: 1,
                 届いた: vec!["画面".to_owned()],
                 room: None,
+                見当たらない: Vec::new(),
             }
         );
     }

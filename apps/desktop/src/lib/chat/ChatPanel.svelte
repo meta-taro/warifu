@@ -28,7 +28,7 @@
   import { 吹き出しの形, 機械に色を振る, 機械の頭, 畳むか, 図を含むか } from './bubble';
   import Reach from './Reach.svelte';
   import { 秘密らしいもの, 秘密を言う, type 秘密の種類 } from './secret';
-  import { 写しか, 写しの名, 呼べる名に広げる, 候補を入れる, 候補を出す, 宛ての名, 宛てられたか, 頭の呼びを外す, 全員の呼び, 組の候補, 組で呼ばれる名, type 打ちかけ, type 部屋の組 as 組の型 } from './mention';
+  import { 写しか, 写しの名, 呼べる名に広げる, 候補を入れる, 候補を出す, 宛ての名, 宛てられたか, 頭の呼びを外す, 全員の呼び, 組の候補, 組で呼ばれる名, 当たらない呼び, 近い名, type 打ちかけ, type 部屋の組 as 組の型 } from './mention';
   import { 受けを見る, 受ける押し所を出すか } from './ack';
   import { 反応の組, 反応をまとめる } from './react';
   import { 画像をまとめる } from './pic-run';
@@ -255,6 +255,8 @@
       下書きの控え = 替えた.控え;
       下書き = 替えた.下書き;
       見ていた部屋 = 次;
+      // 呼びの注意は、送った部屋のもの。別の部屋へ持ち越さない
+      呼びの注意 = [];
       // **別の部屋の会話を開いたら、最新から見せる**（前の部屋で読み返していた位置は持ち越さない）
       描く数 = 一度に描く行;
       void tick().then(() => 下へ送る(false));
@@ -598,6 +600,11 @@
    * 見つけたらすぐには送らず、打った文は欄に残して確かめてもらう。種類だけを出し、値は繰り返さない
    */
   let 秘密の確かめ = $state<秘密の種類[] | null>(null);
+  /**
+   * **呼んだ名が、この部屋の誰にも当たらなかった**（12-03）。送ったあとに出し、次に送るか閉じるまで残す。
+   * 出さないと、返事が来ないのを「相手が黙っている」と読み違える
+   */
+  let 呼びの注意 = $state<{ 呼び: string; 近い: string[] }[]>([]);
 
   async function 出す(秘密を承知 = false) {
     const body = 下書き.trim();
@@ -611,6 +618,10 @@
       }
     }
     秘密の確かめ = null;
+    // **呼んだ名がこの部屋の誰にも当たらなければ、送ったうえで言う**（12-03）。止めない（名を少し違えただけで話が止まる）
+    呼びの注意 = body
+      ? 当たらない呼び(body, 部屋で呼べる名).map((呼び) => ({ 呼び, 近い: 近い名(呼び, 部屋で呼べる名) }))
+      : [];
     const 返信先 = 返信する?.印;
     下書き = '';
     呼びかけ = null;
@@ -689,6 +700,16 @@
       ...組の候補(部屋の組),
     ],
   );
+  /**
+   * **この部屋で `@` で呼べる名**（12-03）。届く先・この部屋で話した席の名札・自分の名・部屋の組。
+   * 名簿（連絡帳）の名は入れない —— 別の部屋に居る人の名で呼んでも、この部屋では誰も起きない
+   */
+  const 部屋で呼べる名 = $derived([
+    ...呼べる名,
+    ...今のエージェントの札(会話, 話し手の場所.帳).map((a) => a.札),
+    ...自分の呼ばれる名,
+    ...部屋の組.map((g) => g.name),
+  ]);
   /** 印を付けて読む名前。届く相手のほか、名簿の名前と自分の名前も */
   const 見分ける名 = $derived(
     呼べる名に広げる([
@@ -1117,6 +1138,22 @@
         <button type="button" class="quiet" onclick={() => 出す(true)}>{t('chat.secret.send')}</button>
         <button type="button" onclick={直しに戻る}>{t('chat.secret.cancel')}</button>
       </div>
+    </div>
+  {/if}
+  {#if 呼びの注意.length > 0}
+    <!-- **呼んだ名が、この部屋の誰にも当たらなかった**（12-03）。送ってはある。誰も呼ばれていないことを言う -->
+    <div class="mention-miss" role="status">
+      <div class="lines">
+        {#each 呼びの注意 as 注意 (注意.呼び)}
+          <p>{format(t('chat.mention.missing'), { who: `@${注意.呼び}` })}</p>
+          {#if 注意.近い.length > 0}
+            <p class="hint">{format(t('chat.mention.near'), { names: 注意.近い.map((n) => `@${n}`).join('・') })}</p>
+          {/if}
+        {/each}
+      </div>
+      <button type="button" class="copy" aria-label={t('help.close')} title={t('help.close')} onclick={() => (呼びの注意 = [])}
+        ><Icon name="close" size={12} /></button
+      >
     </div>
   {/if}
   {#if 返信する}
@@ -1853,6 +1890,31 @@
     color: var(--text-secondary);
     border: 1px solid var(--border-strong);
     cursor: default;
+  }
+  /* **呼んだ名が部屋の誰にも当たらなかった**（12-03）。送ってはあるので、確かめの枠と同じ注意の色で、押す所は閉じるだけ */
+  .mention-miss {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 8px 12px;
+    color: var(--warning-fg);
+    background: var(--warning-bg);
+    border-radius: var(--radius-md);
+  }
+  .mention-miss .lines {
+    flex: 1;
+    min-width: 0;
+  }
+  .mention-miss p {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .mention-miss .hint {
+    color: var(--warning-fg);
+  }
+  .mention-miss button {
+    flex: none;
+    color: var(--warning-fg);
   }
   /* **呼ぶ相手の候補。**打つ欄のすぐ上に並べる */
   /* **送ったら消せないものの確かめ**（0.1.42）。打つ欄のすぐ上に、注意の色で出す */

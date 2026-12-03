@@ -206,6 +206,149 @@ fn 呼ばれ方(本文: &str, 名前たち: &[String]) -> Option<bool> {
     Some(位置たち.iter().all(|&(_, 写し)| 写し))
 }
 
+/// **その部屋で呼べる名に当たらない呼び**（12-03）。出てきた順・重ねない。
+///
+/// 部屋に居ない名で `@` を打っても、断られも知らされもせず、誰も起きなかった。送った側が
+/// 「相手が黙っている」と読み違えないよう、当たらない呼びを返して、流したうえで知らせる。
+///
+/// - `呼べる名`：その部屋で呼べる名（席の名札・人の名・組の名）。[`呼べる名に広げる`] で広げてから照らす
+/// - `@all`・`@全員`・`@エージェント`・`@人間`（英語の呼びも）は、いつも当たる
+/// - 呼びでない `@` は拾わない：コードの中・語の途中（メールの番地など。`cc@` は写しの呼び）・1 字
+#[must_use]
+pub fn 当たらない呼び(本文: &str, 呼べる名: &[String]) -> Vec<String> {
+    let mut 名たち: Vec<String> = 呼べる名に広げる(呼べる名)
+        .into_iter()
+        .map(|n| n.to_ascii_lowercase())
+        .chain(
+            全員の呼び
+                .iter()
+                .chain(エージェントの呼び.iter())
+                .chain(人の呼び.iter())
+                .map(|n| (*n).to_ascii_lowercase()),
+        )
+        .filter(|n| n.chars().count() >= 2)
+        .collect();
+    名たち.dedup();
+    let mut 出た: Vec<String> = Vec::new();
+    for (i, 印) in 本文.char_indices().filter(|(_, c)| matches!(c, '@' | '＠')) {
+        if コードの中か(本文, i) || 語の途中か(本文, i) {
+            continue;
+        }
+        let 後 = &本文[i + 印.len_utf8()..];
+        let 小さく = 後.to_ascii_lowercase();
+        let 当たる = 名たち.iter().any(|n| {
+            小さく.starts_with(n.as_str())
+                && 小さく[n.len()..]
+                    .chars()
+                    .next()
+                    .is_none_or(|c| !(c.is_ascii_alphanumeric() || c == '_'))
+        });
+        if 当たる {
+            continue;
+        }
+        let 語 = 呼びの語(後);
+        if 語.chars().count() >= 2 && !出た.iter().any(|n| n == 語) {
+            出た.push(語.to_owned());
+        }
+    }
+    出た
+}
+
+/// `@` の直前が語の続き（英数字・`._-/`）か。`cc@` は写しの呼びなので語の途中にしない。
+fn 語の途中か(本文: &str, i: usize) -> bool {
+    let Some(前) = 本文[..i].chars().next_back() else {
+        return false;
+    };
+    (前.is_ascii_alphanumeric() || matches!(前, '_' | '.' | '-' | '/')) && !写しの印か(本文, i)
+}
+
+/// `@` の後ろの、呼びとして打った語。空白・句読点・括弧で切り、末尾の `.` と `-` を落とす。
+fn 呼びの語(後: &str) -> &str {
+    let 切る = |c: char| {
+        c.is_whitespace() || "、。，．,!?！？「」『』()（）:：;；<>[]{}\"'@＠`".contains(c)
+    };
+    let 終わり = 後.find(切る).unwrap_or(後.len());
+    後[..終わり].trim_end_matches(['.', '-'])
+}
+
+/// **近い名**（12-03）。`呼び` に似た名を、似ている順に 3 つまで。1 字も重ならない名は出さない。
+///
+/// ひらがなとカタカナ・英字の大文字と小文字・全角と半角の英数字をそろえてから比べる。
+/// 名は [`呼べる名に広げる`] で広げた形（括弧の前・括弧の中など）とも比べ、いちばん近いもので並べる。
+#[must_use]
+pub fn 近い名(呼び: &str, 候補: &[String]) -> Vec<String> {
+    let 呼び = そろえる(呼び);
+    let mut 点つき: Vec<(f64, &String)> = Vec::new();
+    for 名 in 候補 {
+        if 点つき.iter().any(|(_, n)| *n == 名) {
+            continue;
+        }
+        let 点 = 呼べる名に広げる(std::slice::from_ref(名))
+            .iter()
+            .map(|形| 似ている度合い(&呼び, &そろえる(形)))
+            .fold(0.0_f64, f64::max);
+        if 点 > 0.0 {
+            点つき.push((点, 名));
+        }
+    }
+    点つき.sort_by(|a, b| b.0.total_cmp(&a.0));
+    点つき.into_iter().take(3).map(|(_, n)| n.clone()).collect()
+}
+
+/// **当たらない呼びを、送った側へ言う文にする**（12-03）。呼び 1 つにつき 1 文。当たらない呼びが無ければ空。
+#[must_use]
+pub fn 当たらない呼びの注意(本文: &str, 呼べる名: &[String]) -> Vec<String> {
+    当たらない呼び(本文, 呼べる名)
+        .into_iter()
+        .map(|呼び| {
+            let 近い = 近い名(&呼び, 呼べる名);
+            if 近い.is_empty() {
+                format!("@{呼び} に当たる人や席が、この部屋に見当たりません")
+            } else {
+                format!(
+                    "@{呼び} に当たる人や席が、この部屋に見当たりません（近い名: {}）",
+                    近い.join("・")
+                )
+            }
+        })
+        .collect()
+}
+
+/// 比べる形にそろえる：カタカナ→ひらがな・全角英数→半角・英字は小さく。
+fn そろえる(名: &str) -> Vec<char> {
+    名.trim()
+        .chars()
+        .map(|c| match c {
+            'ァ'..='ヶ' => char::from_u32(c as u32 - 0x60).unwrap_or(c),
+            '！'..='～' => char::from_u32(c as u32 - 0xFEE0).unwrap_or(c),
+            _ => c,
+        })
+        .map(|c| c.to_ascii_lowercase())
+        .collect()
+}
+
+/// 2 つの字の並びの近さ（0〜1）。共通する字の並び（LCS）の長さ × 2 ÷ 両方の長さ。
+fn 似ている度合い(a: &[char], b: &[char]) -> f64 {
+    if a.is_empty() || b.is_empty() {
+        return 0.0;
+    }
+    let mut 前 = vec![0_usize; b.len() + 1];
+    for &x in a {
+        let mut 今 = vec![0_usize; b.len() + 1];
+        for (j, &y) in b.iter().enumerate() {
+            今[j + 1] = if x == y {
+                前[j] + 1
+            } else {
+                今[j].max(前[j + 1])
+            };
+        }
+        前 = 今;
+    }
+    #[allow(clippy::cast_precision_loss)]
+    let 度合い = (前[b.len()] * 2) as f64 / (a.len() + b.len()) as f64;
+    度合い
+}
+
 /// その位置が `` ` `` で囲んだ所（コード）の中か。前にある `` ` `` の数が奇数なら中（0.1.46）。
 ///
 /// 説明の中で `` `@all` `` と書いただけで全席が呼ばれ、呼ばれていない席が起きた。
@@ -453,5 +596,99 @@ mod tests {
         assert!(!宛てられたか("版を上げました cc@all", &名));
         assert!(写しか("版を上げました cc@all", &名));
         assert!(写しか("cc@全員", &[]));
+    }
+
+    fn 名(並び: &[&str]) -> Vec<String> {
+        並び.iter().map(|n| (*n).to_owned()).collect()
+    }
+
+    #[test]
+    fn 部屋で呼べる名に当たらない呼びを拾う() {
+        // その部屋に居ない名で呼んでも、誰も起きない。送った側に言えるよう、当たらない呼びを返す
+        let 呼べる = 名(&["カムスタ（ASUS）（kamu-sta.com）", "はなこ"]);
+        assert_eq!(
+            当たらない呼び("@かみかみ 見てください", &呼べる),
+            名(&["かみかみ"])
+        );
+        assert!(当たらない呼び("@はなこ 見てください", &呼べる).is_empty());
+        // 括弧の前・括弧の中でも呼べる（`呼べる名に広げる` と同じ）
+        assert!(当たらない呼び("@カムスタ（ASUS） と @ASUS へ", &呼べる).is_empty());
+        // 全角の ＠ と写し（cc@）も拾う
+        assert_eq!(
+            当たらない呼び("＠たろう cc@じろう", &呼べる),
+            名(&["たろう", "じろう"])
+        );
+    }
+
+    #[test]
+    fn 全員と決まった組と_部屋の組は_当たるものとして扱う() {
+        let 呼べる = 名(&["はなこ", "男子"]);
+        for 本文 in [
+            "@all",
+            "@全員",
+            "@エージェント",
+            "@agents",
+            "@人間",
+            "@Humans",
+            "@男子 集合",
+        ] {
+            assert!(当たらない呼び(本文, &呼べる).is_empty(), "{本文}");
+        }
+    }
+
+    #[test]
+    fn 呼びでない_at_は拾わない() {
+        let 呼べる = 名(&["はなこ"]);
+        // メールの番地・コードの中・1 字・@ だけ
+        assert!(当たらない呼び("a@example.com へ", &呼べる).is_empty());
+        assert!(当たらない呼び("`@かみかみ` と書く", &呼べる).is_empty());
+        assert!(当たらない呼び("@x と @ だけ", &呼べる).is_empty());
+        // 同じ呼びは 1 回、句読点で切る
+        assert_eq!(
+            当たらない呼び("@たろう、@たろう。", &呼べる),
+            名(&["たろう"])
+        );
+    }
+
+    #[test]
+    fn 近い名を_かなと大文字小文字をそろえて_似ている順に_3_つまで返す() {
+        let 候補 = 名(&[
+            "カムスタ（ASUS）（kamu-sta.com）",
+            "はなこ",
+            "dbboard（mac mini）",
+            "PdM（ドスパラ）",
+            "かみやま",
+        ]);
+        let 近い = 近い名("かみかみ", &候補);
+        assert_eq!(近い.first().map(String::as_str), Some("かみやま"));
+        assert!(近い.len() <= 3);
+        assert!(近い.contains(&"カムスタ（ASUS）（kamu-sta.com）".to_owned()));
+        assert_eq!(
+            近い名("DBBoard", &候補).first().map(String::as_str),
+            Some("dbboard（mac mini）")
+        );
+        assert_eq!(
+            近い名("はなコ", &候補).first().map(String::as_str),
+            Some("はなこ")
+        );
+        // 1 字も重ならない名は出さない
+        assert!(近い名("zzz", &候補).is_empty());
+    }
+
+    #[test]
+    fn 当たらない呼びを_送った側へ言う文にする() {
+        let 候補 = 名(&["かみやま", "はなこ"]);
+        assert_eq!(
+            当たらない呼びの注意("@かみかみ 見て", &候補),
+            vec![
+                "@かみかみ に当たる人や席が、この部屋に見当たりません（近い名: かみやま）"
+                    .to_owned()
+            ]
+        );
+        assert_eq!(
+            当たらない呼びの注意("@zzz 見て", &候補),
+            vec!["@zzz に当たる人や席が、この部屋に見当たりません".to_owned()]
+        );
+        assert!(当たらない呼びの注意("@はなこ 見て", &候補).is_empty());
     }
 }

@@ -986,6 +986,13 @@ pub enum FromDesk {
         /// `Listen` で `部屋も聞く` と名乗った口にだけ付ける。付けないときは欄を書かない。
         #[serde(default, skip_serializing_if = "Option::is_none")]
         room: Option<String>,
+        /// **`@` で呼んだのに、その部屋で当たる人や席が見当たらない呼び**（12-03・送った側への注意）。
+        ///
+        /// 流すのは止めない（名を少し違えただけで話が止まる）。呼んだ相手が起きていないことを、送った側に言う。
+        /// 1 つにつき 1 文（[`crate::当たらない呼びの注意`]）。`Listen` で `組も聞く` と名乗った口
+        /// （0.1.67 以降の口）にだけ付ける。空なら欄を書かない（古い口は知らない欄で 1 行も読めなくなる）。
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        見当たらない: Vec<String>,
     },
     /// **いまの様子**（[`ToDesk::Status様子`] の返り）。
     ///
@@ -2771,17 +2778,34 @@ mod tests {
             id: 1,
             届いた: vec!["画面".to_owned()],
             room: None,
+            見当たらない: Vec::new(),
         };
         assert_eq!(FromDesk::読む(&元.書く()).unwrap(), 元);
         assert!(!元.書く().contains("room"), "部屋が無いなら欄も書かない");
+        assert!(
+            !元.書く().contains("見当たらない"),
+            "注意が無いなら欄も書かない（古い口が読める）"
+        );
         // 流した先の部屋も往復する（0.1.40）
         let 部屋つき = FromDesk::Sent {
             to: 2,
             id: 1,
             届いた: vec!["画面".to_owned()],
             room: Some("NBIW3PA2TUQ52DTJNVXSQOL3G4".to_owned()),
+            見当たらない: Vec::new(),
         };
         assert_eq!(FromDesk::読む(&部屋つき.書く()).unwrap(), 部屋つき);
+        // 呼んだ相手が部屋に見当たらないという注意も往復する（12-03）
+        let 注意つき = FromDesk::Sent {
+            to: 2,
+            id: 1,
+            届いた: vec!["画面".to_owned()],
+            room: None,
+            見当たらない: vec![
+                "@たろう に当たる人や席が、この部屋に見当たりません".to_owned(),
+            ],
+        };
+        assert_eq!(FromDesk::読む(&注意つき.書く()).unwrap(), 注意つき);
     }
 
     #[test]

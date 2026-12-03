@@ -146,6 +146,7 @@ async fn 画像は欠片に分けて運び_部屋と返信は終わりの行に�
             id: 41,
             届いた: Vec::new(),
             room: Some("ABCDEFGH".to_owned()),
+            見当たらない: Vec::new(),
         },
     })
     .await;

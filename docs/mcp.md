@@ -356,6 +356,7 @@ The MCP server states its version on connect.
 ### Seeing how far a line got (**D76**)
 
 `chat_send` returns the line's number, who received it and which room it went to. **Numbers are issued per machine**, not per room and not globally: #12 on another machine is a different line. If the room had nobody else in it, the reply says so (「この部屋に相手は居ません」) — do not read that as delivered.
+If an `@name` matches no one in that room, the line is still sent and the reply adds a warning (「注意：@名 に当たる人や席が、この部屋に見当たりません（近い名: …）」, 0.1.67). Nobody was woken: do not read the silence as the other side ignoring you — mention them again with one of the similar names.
 
 ```
 chat_send {"body": "connected"}

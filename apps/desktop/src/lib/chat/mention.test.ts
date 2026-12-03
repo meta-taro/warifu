@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   写しか,
+  当たらない呼び,
+  近い名,
   写しの名,
   呼べる名に広げる,
   候補を入れる,
@@ -254,5 +256,40 @@ describe('組で呼ばれる', () => {
 
   it('候補に組の名と決まった組を出す', () => {
     expect(組の候補(組たち)).toEqual(['男子', '女子', '係', 'エージェント', '人間']);
+  });
+});
+
+describe('部屋で呼べる名に当たらない呼び（12-03・warifu-desk と同じ規則）', () => {
+  const 呼べる = ['カムスタ（ASUS）（kamu-sta.com）', 'はなこ'];
+
+  it('当たらない呼びを拾う（全角の ＠ と cc@ も）', () => {
+    expect(当たらない呼び('@かみかみ 見てください', 呼べる)).toEqual(['かみかみ']);
+    expect(当たらない呼び('@はなこ 見てください', 呼べる)).toEqual([]);
+    expect(当たらない呼び('@カムスタ（ASUS） と @ASUS へ', 呼べる)).toEqual([]);
+    expect(当たらない呼び('＠たろう cc@じろう', 呼べる)).toEqual(['たろう', 'じろう']);
+  });
+
+  it('全員・決まった組・部屋の組は当たる', () => {
+    for (const 本文 of ['@all', '@全員', '@エージェント', '@agents', '@人間', '@Humans', '@男子 集合']) {
+      expect(当たらない呼び(本文, ['はなこ', '男子'])).toEqual([]);
+    }
+  });
+
+  it('呼びでない @ は拾わない（メールの番地・コードの中・1 字）。同じ呼びは 1 回', () => {
+    expect(当たらない呼び('a@example.com へ', 呼べる)).toEqual([]);
+    expect(当たらない呼び('`@かみかみ` と書く', 呼べる)).toEqual([]);
+    expect(当たらない呼び('@x と @ だけ', 呼べる)).toEqual([]);
+    expect(当たらない呼び('@たろう、@たろう。', 呼べる)).toEqual(['たろう']);
+  });
+
+  it('近い名を、かなと大文字小文字をそろえて、似ている順に 3 つまで返す', () => {
+    const 候補 = ['カムスタ（ASUS）（kamu-sta.com）', 'はなこ', 'dbboard（mac mini）', 'PdM（ドスパラ）', 'かみやま'];
+    const 近い = 近い名('かみかみ', 候補);
+    expect(近い[0]).toBe('かみやま');
+    expect(近い.length).toBeLessThanOrEqual(3);
+    expect(近い).toContain('カムスタ（ASUS）（kamu-sta.com）');
+    expect(近い名('DBBoard', 候補)[0]).toBe('dbboard（mac mini）');
+    expect(近い名('はなコ', 候補)[0]).toBe('はなこ');
+    expect(近い名('zzz', 候補)).toEqual([]);
   });
 });

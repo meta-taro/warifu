@@ -115,6 +115,7 @@ fn 机を立てる(mut 待ち: 受け口) -> tokio::task::JoinHandle<Vec<String>
                     id: 1,
                     届いた: vec!["画面".to_owned()],
                     room: None,
+                    見当たらない: Vec::new(),
                 }),
                 ToDesk::Status { id } => Some(FromDesk::Status {
                     id,
@@ -156,6 +157,7 @@ fn 机を立てる(mut 待ち: 受け口) -> tokio::task::JoinHandle<Vec<String>
                     id: 1,
                     届いた: Vec::new(),
                     room: None,
+                    見当たらない: Vec::new(),
                 }),
                 // 0.1.40：部屋の片付けの 3 つの口
                 ToDesk::部屋たち => Some(FromDesk::部屋たち {

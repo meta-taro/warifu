@@ -324,6 +324,7 @@ mod 試験 {
             id: 42,
             届いた: vec![],
             room: Some("NBIW3PA2TUQ52DTJNVXSQOL3G4".to_owned()),
+            見当たらない: Vec::new(),
         })
         .unwrap();
         assert_eq!(文, "#42 を 3 人へ流しました（部屋 NBIW3PA2TUQ5…）。");

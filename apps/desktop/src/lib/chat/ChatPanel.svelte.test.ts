@@ -200,6 +200,30 @@ describe('ChatPanel', () => {
     expect((押し所 as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it('部屋の誰にも当たらない @ で送ると、送ったうえで見当たらないと言い、近い名を出す', async () => {
+    // 12-03。居ない名で呼んでも何も言われず、返事が来ないのを「相手が黙っている」と読み違えた
+    const 送る = vi.fn();
+    const { rerender } = render(ChatPanel, { ...素, 送る, 届く先: ['山田さん', 'かみやま'], 部屋: 'A' });
+    await 打つ('@かみかみ 見てください');
+    await fireEvent.keyDown(打つ欄(), { key: 'Enter' });
+    expect(送る).toHaveBeenCalledWith('@かみかみ 見てください', false);
+    const 注意 = screen.getByRole('status');
+    expect(注意.textContent).toContain(ja['chat.mention.missing'].replace('{who}', '@かみかみ'));
+    expect(注意.textContent).toContain('@かみやま');
+
+    // 当たる名で送れば、注意は消える
+    await 打つ('@山田さん 見てください');
+    await fireEvent.keyDown(打つ欄(), { key: 'Enter' });
+    expect(screen.queryByRole('status')).toBeNull();
+
+    // 別の部屋へ持ち越さない
+    await 打つ('@かみかみ もう一度');
+    await fireEvent.keyDown(打つ欄(), { key: 'Enter' });
+    expect(screen.getByRole('status')).toBeTruthy();
+    await rerender({ ...素, 送る, 届く先: ['山田さん', 'かみやま'], 部屋: 'B' });
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
   it('部屋を替えても打ちかけの文は混ざらず、戻れば前の文が出る', async () => {
     const { rerender } = render(ChatPanel, { ...素, 部屋: 'A' });
     await 打つ('A に書きかけ');

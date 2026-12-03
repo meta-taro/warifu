@@ -102,6 +102,8 @@ export type MessageKey =
   | 'chat.mention.all'
   | 'chat.mention.cc'
   | 'chat.mention.ccTo'
+  | 'chat.mention.missing'
+  | 'chat.mention.near'
   | 'chat.mention.ccMe'
   | 'chat.mention.me'
   | 'chat.ack.press'
@@ -848,6 +850,8 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.mention.all': '全員',
     'chat.mention.cc': 'cc',
     'chat.mention.ccTo': '{who} に写しを送ります（起こしません・返事は要りません。ルームの全員に見えます）',
+    'chat.mention.missing': '{who} に当たる相手が、このルームに見当たりません。送りましたが、誰も呼ばれていません',
+    'chat.mention.near': '近い名前: {names}',
     'chat.mention.ccMe': '写し',
     'chat.ack.press': '受けました',
     'chat.ack.by': '{who} が受けた',
@@ -1500,6 +1504,8 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.mention.all': 'Everyone',
     'chat.mention.cc': 'Cc',
     'chat.mention.ccTo': 'Copying {who} (no wake-up, no reply needed; everyone in the room can see it)',
+    'chat.mention.missing': 'No one in this room matches {who}. The message was sent, but no one was mentioned',
+    'chat.mention.near': 'Similar names: {names}',
     'chat.mention.ccMe': 'Cc to you',
     'chat.ack.press': 'Got it',
     'chat.ack.by': '{who} got it',
@@ -2150,6 +2156,8 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.mention.all': '所有人',
     'chat.mention.cc': '抄送',
     'chat.mention.ccTo': '抄送给 {who}（不会唤醒，无需回复；房间内所有人都能看到）',
+    'chat.mention.missing': '此房间中没有与 {who} 对应的人或席位。消息已发送，但没有提及任何人',
+    'chat.mention.near': '相近的名字：{names}',
     'chat.mention.ccMe': '抄送给你',
     'chat.ack.press': '收到',
     'chat.ack.by': '{who} 已收到',
@@ -2803,6 +2811,8 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.mention.all': '모두',
     'chat.mention.cc': '참조',
     'chat.mention.ccTo': '{who} 님에게 참조로 보냅니다 (깨우지 않음·답장 불필요. 방의 모두가 볼 수 있습니다)',
+    'chat.mention.missing': '이 방에 {who}에 해당하는 사람이나 자리가 없습니다. 메시지는 보냈지만 아무도 불리지 않았습니다',
+    'chat.mention.near': '비슷한 이름: {names}',
     'chat.mention.ccMe': '참조',
     'chat.ack.press': '확인했어요',
     'chat.ack.by': '{who} 님이 확인함',
@@ -3291,6 +3301,7 @@ export const CRITICAL_KEYS: readonly MessageKey[] = [
   'setup.bg.failed',
   'chat.mention.to',
   'chat.mention.ccTo',
+  'chat.mention.missing',
   'handoff.hint',
   'link.gift.declined',
   'link.gift.hint',
@@ -3419,6 +3430,8 @@ export const TRANSLATOR_NOTES: Partial<Record<MessageKey, string>> = {
     '`@all` / `@全員` で全員を呼んだとき、呼んだ相手の所に出る語。',
   'chat.mention.ccTo':
     '`cc@名前` で写しを送るときの入力欄の案内。**届く先は変わらない**ことと、写しの相手は起こされず返事も要らないことを残す。',
+  'chat.mention.missing':
+    '`@` で呼んだ名が、その部屋の誰にも当たらなかったときの注意。**送ったこと**と、**誰も呼ばれていない（起こされていない）**ことを必ず残す。「送れませんでした」と読める訳にすると、人は送り直して同じ発言が 2 つ並ぶ。',
   'chat.mention.cc':
     '発言の上の「呼んだ相手」の行で、写し（メールの CC）の相手の前に置く短い札。',
   'chat.mention.pick':

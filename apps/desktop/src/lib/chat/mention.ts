@@ -252,3 +252,85 @@ export function 頭の呼びを外す(本文: string, 名前たち: readonly str
   const 残り = 本文.slice(i).trimStart();
   return 残り === '' ? 本文 : 残り;
 }
+
+/**
+ * **その部屋で呼べる名に当たらない呼び**（12-03）。出てきた順・重ねない。`warifu-desk` の `当たらない呼び` と同じ規則。
+ *
+ * 部屋に居ない名で `@` を打っても、何も言われずに流れ、誰も起きなかった。送った人が
+ * 「相手が黙っている」と読み違えないよう、流したうえで知らせるのに使う。
+ * `@all`・`@全員`・`@エージェント`・`@人間`（英語の呼びも）はいつも当たる。
+ * 呼びでない `@` は拾わない：コードの中・語の途中（メールの番地など。`cc@` は写しの呼び）・1 字。
+ */
+export function 当たらない呼び(本文: string, 呼べる名: readonly string[]): string[] {
+  const 名たち = [
+    ...new Set(
+      [...呼べる名に広げる(呼べる名), ...全員の呼び, ...エージェントの呼び, ...人の呼び]
+        .map((n) => 英字を小さく(n.trim()))
+        .filter((n) => [...n].length >= 2),
+    ),
+  ];
+  const 出た: string[] = [];
+  for (let i = 0; i < 本文.length; i++) {
+    if (!呼ぶ印か(本文[i]) || コードの中か(本文, i) || 語の途中か(本文, i)) continue;
+    const 後 = 本文.slice(i + 1);
+    const 小さく = 英字を小さく(後);
+    const 当たる = 名たち.some((n) => 小さく.startsWith(n) && !続きの字.test(小さく[n.length] ?? ''));
+    if (当たる) continue;
+    const 語 = 呼びの語(後);
+    if ([...語].length >= 2 && !出た.includes(語)) 出た.push(語);
+  }
+  return 出た;
+}
+
+/** `@` の直前が語の続き（英数字・`._-/`）か。`cc@` は写しの呼びなので語の途中にしない。 */
+function 語の途中か(本文: string, i: number): boolean {
+  if (i === 0) return false;
+  return /[A-Za-z0-9_.\-/]/.test(本文[i - 1]) && !写しの印か(本文, i);
+}
+
+/** `@` の後ろの、呼びとして打った語。空白・句読点・括弧で切り、末尾の `.` と `-` を落とす。 */
+function 呼びの語(後: string): string {
+  const 終わり = 後.search(/[\s、。，．,!?！？「」『』()（）:：;；<>[\]{}"'@＠`]/);
+  return (終わり === -1 ? 後 : 後.slice(0, 終わり)).replace(/[.-]+$/, '');
+}
+
+/** 比べる形にそろえる：カタカナ→ひらがな・全角英数→半角・英字は小さく。 */
+function そろえる(名: string): string[] {
+  return [...名.trim()].map((c) => {
+    const n = c.codePointAt(0) ?? 0;
+    if (n >= 0x30a1 && n <= 0x30f6) return String.fromCodePoint(n - 0x60);
+    if (n >= 0xff01 && n <= 0xff5e) return 英字を小さく(String.fromCodePoint(n - 0xfee0));
+    return 英字を小さく(c);
+  });
+}
+
+/** 2 つの字の並びの近さ（0〜1）。共通する字の並び（LCS）の長さ × 2 ÷ 両方の長さ。 */
+function 似ている度合い(a: readonly string[], b: readonly string[]): number {
+  if (a.length === 0 || b.length === 0) return 0;
+  let 前 = new Array<number>(b.length + 1).fill(0);
+  for (const x of a) {
+    const 今 = new Array<number>(b.length + 1).fill(0);
+    b.forEach((y, j) => {
+      今[j + 1] = x === y ? 前[j] + 1 : Math.max(今[j], 前[j + 1]);
+    });
+    前 = 今;
+  }
+  return (前[b.length] * 2) / (a.length + b.length);
+}
+
+/**
+ * **近い名**（12-03）。`呼び` に似た名を、似ている順に 3 つまで。1 字も重ならない名は出さない。
+ * 名は `呼べる名に広げる` で広げた形とも比べ、いちばん近いもので並べる。`warifu-desk` の `近い名` と同じ。
+ */
+export function 近い名(呼び: string, 候補: readonly string[]): string[] {
+  const 打った = そろえる(呼び);
+  return [...new Set(候補)]
+    .map((名) => ({
+      名,
+      点: Math.max(0, ...呼べる名に広げる([名]).map((形) => 似ている度合い(打った, そろえる(形)))),
+    }))
+    .filter((x) => x.点 > 0)
+    .sort((a, b) => b.点 - a.点)
+    .slice(0, 3)
+    .map((x) => x.名);
+}

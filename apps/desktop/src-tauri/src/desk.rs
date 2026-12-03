@@ -939,6 +939,7 @@ async fn 応じる(
                     id,
                     届いた,
                     room: 流した先.map(|m| m.to_string()),
+                    見当たらない: Vec::new(),
                 },
                 Err(訳) if 訳 == 誰も居ない => FromDesk::Nobody,
                 Err(訳) => {
@@ -1723,12 +1724,27 @@ async fn 応じる(
             // **必ず返事をする。**返さないと、言った側は待ち続ける（**D49**）
             let 返事 = match 流す(app, &body, 自分, 呼び方(名乗り.as_deref()), 部屋, 返信先).await
             {
-                Ok((id, 届いた, 流した先)) => FromDesk::Sent {
-                    to: 届いた.len(),
-                    id,
-                    届いた,
-                    room: 流した先.map(|m| m.to_string()),
-                },
+                Ok((id, 届いた, 流した先)) => {
+                    // **呼んだ相手が部屋に見当たらなければ、流したうえで言う**（12-03）。
+                    // 知らない名で呼んでも何も言われず、送った側は「相手が黙っている」と読み違えた。
+                    // 欄は 0.1.67 以降の口（`組も聞く` と名乗った口）にだけ付ける
+                    let 見当たらない = match 流した先 {
+                        Some(m) if 聞き方.組 => {
+                            warifu_desk::当たらない呼びの注意(&body, &部屋で呼べる名(app, m).await)
+                        }
+                        _ => Vec::new(),
+                    };
+                    for 文 in &見当たらない {
+                        記録!("呼び: {文}（流しました）");
+                    }
+                    FromDesk::Sent {
+                        to: 届いた.len(),
+                        id,
+                        届いた,
+                        room: 流した先.map(|m| m.to_string()),
+                        見当たらない,
+                    }
+                }
                 Err(訳) => {
                     記録!("この機械からの発言を流せませんでした: {訳}");
                     // 相手が居ないのと、会議そのものが無いのは違う。**混ぜない**
@@ -1879,6 +1895,59 @@ fn 返信先の差出人(番号: u64) -> Option<String> {
         FromDesk::Heard { id, from, .. } if *id == 番号 => Some(from.clone()),
         _ => None,
     })
+}
+
+/// **その部屋で `@` で呼べる名**（12-03・呼んだ相手が見当たらないと言うため）。
+///
+/// 部屋の面々の機械で話した席の名札・この機械の席の名札・面々の呼び名と名乗り・この PC の人の名・部屋の組。
+/// 相手の機械の席は、発言を見たものしか分からない（名簿は機械の鍵しか持たない）。
+async fn 部屋で呼べる名(app: &AppHandle, 部屋: MeetingId) -> Vec<String> {
+    let bridge = app.state::<Bridge>();
+    let この機械 = crate::key_to_string(bridge.device.public_key());
+    let 面々: Vec<String> = bridge
+        .conferences
+        .lock()
+        .await
+        .get(&部屋)
+        .map(|c| c.members().iter().map(|k| crate::key_to_string(*k)).collect())
+        .unwrap_or_default();
+    let 居る = |頭: &str| {
+        !頭.is_empty() && (この機械.starts_with(頭) || 面々.iter().any(|k| k.starts_with(頭)))
+    };
+    let mut 名たち: Vec<String> = 直近の発言
+        .lock()
+        .map(|発言| {
+            発言
+                .iter()
+                .filter_map(|(_, 一つ)| match 一つ {
+                    FromDesk::Heard { from, .. } => crate::mention_room::席の名札を分ける(from)
+                        .filter(|(頭, _)| 居る(頭))
+                        .map(|(_, 札)| 札.to_owned()),
+                    _ => None,
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    名たち.extend(
+        つながっている顔ぶれ()
+            .iter()
+            .map(|呼び方| crate::profile::エージェントの名札(呼び方)),
+    );
+    let 帳 = 連絡先の組();
+    for 鍵 in &面々 {
+        if let Some((_, 名)) = 帳.iter().find(|(k, _)| k == 鍵) {
+            名たち.push(名.clone());
+        }
+        if let Some(名) = crate::claimed::引く(鍵) {
+            名たち.push(名);
+        }
+    }
+    名たち.extend(crate::profile::人の呼ばれる名());
+    名たち.extend(crate::room_group::組の名前たち(&部屋.to_string()));
+    名たち.retain(|n| !n.trim().is_empty());
+    名たち.sort();
+    名たち.dedup();
+    名たち
 }
 
 /// **呼んだ相手が、流す部屋に居ないか**（11-11・`mention_room`）。居ない・分かるときだけ断る文を返す。
@@ -3449,11 +3518,13 @@ fn 部屋を落とすか(行: FromDesk, 部屋も聞く: bool) -> FromDesk {
             id,
             届いた,
             room: Some(_),
+            見当たらない,
         } if !部屋も聞く => FromDesk::Sent {
             to,
             id,
             届いた,
             room: None,
+            見当たらない,
         },
         他 => 他,
     }
