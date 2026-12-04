@@ -52,7 +52,9 @@ describe('ChatPanel', () => {
     expect(container.querySelectorAll('.bubble').length).toBe(600);
     expect(screen.getByText('行 4400')).toBeTruthy();
     console.log(`5,000 行を渡して描き終えるまで ${Math.round(掛かった)} ms（jsdom）`);
-  });
+    // 確かめているのは描く行の数で、速さではない。全部の試験を並べて流すと jsdom が混み、
+    // 時間帯の地を足す前から既定の 5 秒の際（5.2 秒）にいた
+  }, 20_000);
 
   it('本文の #語 を押すと、描く範囲（新しい 300 行）より前の行までそのタグで絞って出す', async () => {
     // 朝の決まった報告を、夕方に探せなかった（絞りが描く範囲にしか効かなかった）

@@ -94,6 +94,11 @@ export type MessageKey =
   | 'chat.desk'
   | 'chat.placeholder.desk'
   | 'chat.late'
+  | 'chat.tod.late'
+  | 'chat.tod.morning'
+  | 'chat.tod.day'
+  | 'chat.tod.evening'
+  | 'chat.tod.night'
   | 'chat.more'
   | 'chat.earlier'
   | 'chat.less'
@@ -855,6 +860,11 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.desk': 'この PC のエージェントがつながっています。ルームに人が入っていなくても話しかけられます。',
     'chat.placeholder.desk': 'マイ PC エージェントに話しかける（改行は Shift+Enter）',
     'chat.late': '留守中',
+    'chat.tod.late': '深夜',
+    'chat.tod.morning': '朝',
+    'chat.tod.day': '昼',
+    'chat.tod.evening': '夕方',
+    'chat.tod.night': '夜',
     'chat.more': 'もっと見る',
     'chat.earlier': '前の {n} 件を読む',
     'chat.less': 'たたむ',
@@ -1523,6 +1533,11 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.desk': 'An agent on this computer is connected. You can talk to it even with nobody else in the room.',
     'chat.placeholder.desk': 'Talk to an agent on this computer (Shift+Enter for a new line)',
     'chat.late': 'while away',
+    'chat.tod.late': 'Late night',
+    'chat.tod.morning': 'Morning',
+    'chat.tod.day': 'Daytime',
+    'chat.tod.evening': 'Evening',
+    'chat.tod.night': 'Night',
     'chat.more': 'Show more',
     'chat.earlier': 'Load {n} earlier messages',
     'chat.less': 'Show less',
@@ -2189,6 +2204,11 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.desk': '这台电脑的智能体已连上。即使 room 里没有其他人，也可以对它说话。',
     'chat.placeholder.desk': '对这台电脑的代理说话（换行用 Shift+Enter）',
     'chat.late': '离线期间',
+    'chat.tod.late': '深夜',
+    'chat.tod.morning': '早上',
+    'chat.tod.day': '白天',
+    'chat.tod.evening': '傍晚',
+    'chat.tod.night': '晚上',
     'chat.more': '展开',
     'chat.earlier': '加载前 {n} 条',
     'chat.less': '收起',
@@ -2858,6 +2878,11 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.desk': '이 PC의 에이전트가 연결되어 있습니다. 룸에 사람이 없어도 말을 걸 수 있습니다.',
     'chat.placeholder.desk': '이 PC 의 에이전트에게 말을 걸기 (줄바꿈은 Shift+Enter)',
     'chat.late': '부재 중',
+    'chat.tod.late': '심야',
+    'chat.tod.morning': '아침',
+    'chat.tod.day': '낮',
+    'chat.tod.evening': '저녁',
+    'chat.tod.night': '밤',
     'chat.more': '더 보기',
     'chat.earlier': '이전 {n}개 불러오기',
     'chat.less': '접기',

@@ -140,7 +140,13 @@ chat.to.none	Cannot send right now	いま送れません	现在无法发送	지�
 chat.to.room	To {name} ({n} people)	{name}（{n} 人）へ	发送给 {name}（{n} 人）	{name}（{n}명）에게				
 chat.to.room.nth	To room {nth} ({n} people)	ルーム {nth}（{n} 人）へ	发送给 房间 {nth}（{n} 人）	룸 {nth}（{n}명）에게				
 chat.to.sealed	To {name} only (held for while they are away)	{name} だけへ（留守中の受け取りに預けます）	仅发送给 {name}（对方不在时代为保管）	{name}에게만 (자리를 비운 동안 맡아 둡니다)				
+chat.tod.day	Daytime	昼	白天	낮				
+chat.tod.evening	Evening	夕方	傍晚	저녁				
+chat.tod.late	Late night	深夜	深夜	심야				
+chat.tod.morning	Morning	朝	早上	아침				
+chat.tod.night	Night	夜	晚上	밤				
 chat.view.clear	Clear filters	絞りを外す	清除筛选	필터 해제				
+chat.view.hashtag.title	Show only messages with this tag (searches the whole conversation)	押すと、このタグの発言だけを出す（会話ぜんぶから探す）	只显示带此标签的消息（在全部对话中查找）	이 태그가 붙은 메시지만 보기 (대화 전체에서 찾기)				
 chat.view.label	Filters	絞り込み	筛选	필터				
 chat.view.none	No messages match these filters	絞った条件に合う発言はありません	没有符合筛选条件的发言	필터에 맞는 글이 없습니다				
 chat.view.size	Text	文字	字号	글자				
@@ -149,8 +155,7 @@ chat.view.size.m	M	中	中	보통
 chat.view.size.s	S	小	小	작게				
 chat.view.size.title	Text size (remembered on this computer)	文字の大きさ（この機械で覚えます）	字号（在这台电脑上记住）	글자 크기 (이 컴퓨터에서 기억)				
 chat.view.size.xl	XL	特大	特大	아주 크게				
-chat.view.tag.title	Show only this tag (press again to clear)	このタグの発言だけを出す（もう一度押すと戻す）	只显示此标签（再按一次取消）	이 태그만 보기 (다시 누르면 해제)
-chat.view.hashtag.title	Show only messages with this tag (searches the whole conversation)	押すと、このタグの発言だけを出す（会話ぜんぶから探す）	只显示带此标签的消息（在全部对话中查找）	이 태그가 붙은 메시지만 보기 (대화 전체에서 찾기)				
+chat.view.tag.title	Show only this tag (press again to clear)	このタグの発言だけを出す（もう一度押すと戻す）	只显示此标签（再按一次取消）	이 태그만 보기 (다시 누르면 해제)				
 chat.view.tags	Tags	タグ	标签	태그				
 chat.view.tags.n	Tags ({n})	タグ（{n}）	标签（{n}）	태그 ({n})				
 chat.view.toMe	For me	自分宛て	给我的	나에게 온 것				
@@ -291,19 +296,19 @@ link.screenless	They joined without a screen (text only). Video and audio are no
 link.unknown	Unknown	不明	未知	알 수 없음				
 mail.accounts.none	No mail accounts yet. Add one with “Add account” below, or ask the agent to add one with mail_account_add (or run warifu mail add <address>).	控えた口はありません。下の［口を足す］で足すか、エージェントに mail_account_add で控えてもらいます（ターミナルなら warifu mail add <アドレス>）。	还没有登记邮箱。可用下方的“添加邮箱”添加，或让代理用 mail_account_add 登记（终端可运行 warifu mail add <地址>）。	등록한 메일이 없습니다. 아래 「메일 추가」로 추가하거나 에이전트에게 mail_account_add 로 등록을 부탁하세요(터미널은 warifu mail add <주소>).		コマンド名と口の名前は訳さない。		
 mail.accounts.title	Current addresses	いまのアドレス	已登记的邮箱	등록한 메일				
-mail.add.open	Add account	口を足す	添加邮箱	메일 추가				
-mail.add.title	Add a new account	新しい口を足す	添加新邮箱	새 메일 추가				
 mail.add.address	Address	アドレス	地址	주소				
-mail.add.kind	Kind	種類	类型	종류				
 mail.add.host	IMAP host	IMAP のホスト	IMAP 主机	IMAP 호스트				
-mail.add.port	Port	ポート	端口	포트				
+mail.add.kind	Kind	種類	类型	종류				
 mail.add.notify	Notify on new mail	新しい通の知らせ方	新邮件的通知方式	새 메일 알림 방식				
-mail.add.notify.important	Important only (orders, inquiries, invoices, unsorted, suspected spoofing)	大事なものだけ（受注・問い合わせ・請求・未分類・なりすまし疑い）	只通知重要的（订单・咨询・账单・未分类・疑似冒充）	중요한 것만(주문・문의・청구・미분류・사칭 의심)				
 mail.add.notify.all	All	すべて	全部	전부				
+mail.add.notify.important	Important only (orders, inquiries, invoices, unsorted, suspected spoofing)	大事なものだけ（受注・問い合わせ・請求・未分類・なりすまし疑い）	只通知重要的（订单・咨询・账单・未分类・疑似冒充）	중요한 것만(주문・문의・청구・미분류・사칭 의심)				
 mail.add.notify.none	None (do not watch)	知らせない（見張らない）	不通知（不监视）	알리지 않음(감시하지 않음)		「知らせない」は受信箱を見張らないこと。メールを受け取らない意味ではない。		
+mail.add.open	Add account	口を足す	添加邮箱	메일 추가				
+mail.add.port	Port	ポート	端口	포트				
 mail.add.secret	Secret (password or API key)	秘密（パスワード・API キー）	密钥（密码・API 密钥）	비밀(비밀번호・API 키)				
 mail.add.secret.later	You can leave it empty and enter it later with “Enter secret”.	空のまま足して、あとで［秘密を入れる］で入れることもできます。	也可以先留空添加，之后用“输入密钥”再填。	비워 두고 추가한 뒤 나중에 「비밀 입력」으로 넣을 수도 있습니다.		秘密は空でも足せる。あとで入れる道があることを残す。ボタンの名前（秘密を入れる）は画面の字と揃える。		
 mail.add.submit	Add this account	この口を足す	添加这个邮箱	이 메일 추가				
+mail.add.title	Add a new account	新しい口を足す	添加新邮箱	새 메일 추가				
 mail.addresses	Addresses	アドレス	地址	주소				
 mail.agentReads.off	Agents ask each time they read	エージェントは読むたびに聞く	代理每次读取前都会询问	에이전트가 읽을 때마다 묻기				
 mail.agentReads.on	Agents can read (until revoked)	エージェントが読める（取り消すまで）	代理可以读取（直到撤销）	에이전트가 읽을 수 있음(취소할 때까지)				

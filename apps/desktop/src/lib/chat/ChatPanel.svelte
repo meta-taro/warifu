@@ -22,6 +22,7 @@
   import { tick, untrack, type Snippet } from 'svelte';
   import { 画像を拾う } from './image';
   import { 時刻の札 } from './history';
+  import { 区切りを見る, 地の色, 帯の札, 行の時を読む, type 区切り, type 行の時 } from './time-band';
   import Markdown from './Markdown.svelte';
   import { 上限で止めたか, 欄の高さ } from './grow';
   import { 部屋を替える, type 下書きの控え as 下書きの控えの型 } from './draft';
@@ -503,6 +504,32 @@
     絞りに合う行(会話, { タグ: 選んだタグ, 自分宛てだけ, 自分の名: 自分の呼ばれる名, 札: 呼べる札 }) ??
       描く行.map((_, j) => j),
   );
+  /**
+   * **会話欄の地を時間帯で塗る**（0.1.67）。見せる行ごとに、地の色と、帯や日が変わった所の区切り。
+   * 時刻の無い行（知らせ）は前の行の時を受け継ぐ（地が途切れないように）
+   */
+  const 時の帯 = $derived.by(() => {
+    const 今日 = new Date(今);
+    const 今日の頭 = new Date(今日.getFullYear(), 今日.getMonth(), 今日.getDate()).getTime();
+    let 前: 行の時 | null = null;
+    const 並び = 見せる行.map((j) => {
+      const 読めた = 描く行[j] ? 行の時を読む(描く行[j], 今日) : null;
+      const 区 = 読めた === null ? null : 区切りを見る(前, 読めた, 今日の頭);
+      if (読めた !== null) 前 = 読めた;
+      return { 色: 地の色(前), 区切り: 区 };
+    });
+    // 行の上端はその行の色、下端は次の行の色。段にならず、縦になめらかに移る
+    return 並び.map((r, n) => {
+      const 次 = 並び[n + 1]?.色 ?? r.色;
+      return { 地: r.色 === null ? null : `linear-gradient(${r.色}, ${次 ?? r.色})`, 区切り: r.区切り };
+    });
+  });
+  function 区切りの名(区: 区切り): string {
+    const 帯 = t(`chat.tod.${帯の札[区.帯]}` as MessageKey);
+    if (区.日 === null) return 帯;
+    const d = new Date(区.日);
+    return `${d.getMonth() + 1}/${d.getDate()} ${帯}`;
+  }
   /**
    * **自分宛ての未読の印**。部屋を開いた時点の分と、自分宛てを開いて見た分は数えない
    * （戻した古い会話で数が付かないように）
@@ -1053,8 +1080,13 @@
     {#if 絞っている && 見せる行.length === 0 && 会話.length > 0}
       <p class="hint view-none">{t('chat.view.none')} <button type="button" class="btn small quiet" onclick={() => { 自分宛てだけ = false; 選んだタグ = null; }}>{t('chat.view.clear')}</button></p>
     {/if}
-    {#each 見せる行 as j (頭 + j)}
-      {@render 行を描く(j)}
+    {#each 見せる行 as j, n (頭 + j)}
+      {@const 帯 = 時の帯[n]}
+      <!-- **吹き出しの外の地を、その行の時間帯の色にする**（0.1.67）。帯が変わる所に線と名を置く（色だけに頼らない） -->
+      <div class="tod" style:background={帯?.地 ?? undefined}>
+        {#if 帯?.区切り}<p class="tod-sep"><span>{区切りの名(帯.区切り)}</span></p>{/if}
+        {@render 行を描く(j)}
+      </div>
     {/each}
     </div>
     <!-- **新しい発言が来たことを、読み返している人にも知らせる。**
@@ -1586,7 +1618,8 @@
   .talk {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    /* 行どうしの間は .tod の上の余白で取る（地の色が途切れないように） */
+    gap: 0;
     /* **溢れたら中で動く。**外側（画面全体）を伸ばさない。
        空でも読める高さを持つ —— 0 だと潰れて 1 行すら切れる。
        **240px にした**（2026-09-12・会話欄が狭かった）——
@@ -1612,6 +1645,26 @@
     background: var(--bg-app);
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
+  }
+  /* **時間帯の地**（0.1.67）。会話欄の端から端まで敷く（.talk の内側の余白を打ち消す） */
+  .tod {
+    margin-inline: calc(-1 * var(--space-2));
+    padding: 4px var(--space-2) 0;
+  }
+  /* 帯が変わる所の線。名を真ん中に置き、両脇に細い線 */
+  .tod-sep {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 4px 0 6px;
+    font-size: var(--text-2xs-size);
+    color: var(--text-secondary);
+  }
+  .tod-sep::before,
+  .tod-sep::after {
+    content: '';
+    flex: 1;
+    border-top: 1px solid var(--border);
   }
   /* **1 通＝1 つの吹き出し**（0.1.36）。上に名前と時刻、下に本文。
      ぶら下げ（字下げ）で揃えていた頃は、長い発言ほど区切りが読めなかった */

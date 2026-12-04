@@ -36,6 +36,13 @@
   --bg-sunken: #f2ebe1;
   --bg-elevated: #fffdfa;
   --bg-hover: #f5eee4;
+  /* **会話欄の地の時間帯の色**（0.1.67）。帯の真ん中の色で、あいだは画面が混ぜる（lib/chat/time-band.ts）。
+     吹き出しの外だけに敷く。薄い字（--text-tertiary）が 3 : 1 を割らない濃さまで */
+  --tod-late: #e9ebf3;
+  --tod-morning: #fdf5d8;
+  --tod-day: #fffdfa;
+  --tod-evening: #fce9d8;
+  --tod-night: #eeedf7;
   --border: #e7ddd0;
   --border-strong: #d5c6b3;
   --text-primary: #241d16;
@@ -159,6 +166,11 @@
   --bg-sunken: #211a14;
   --bg-elevated: #231c16;
   --bg-hover: #2b231b;
+  --tod-late: #0d0f18;
+  --tod-morning: #1d190d;
+  --tod-day: #16120d;
+  --tod-evening: #21150c;
+  --tod-night: #13121e;
   --border: #31281f;
   --border-strong: #42362b;
   --text-primary: #f6f1ea;
