@@ -51,6 +51,7 @@ mod inflight;
 pub mod mail_judge;
 mod mail_reply;
 pub mod push;
+mod read_budget;
 mod reading;
 mod seat_name;
 mod server;
@@ -76,11 +77,11 @@ pub use server::{
 pub use tools::{
     AskArgs, AvatarArgs, CallArgs, ChangesArgs, ContactAddArgs, ContactNameArgs, ExportArgs,
     ImageArgs, ImageSendArgs, InviteArgs, JoinArgs, JudgeArgs, KeyGiveArgs, MailAccountAddArgs,
-    MailAccountRemoveArgs, MailSendArgs, OpenArgs, ProfileArgs, ReactArgs, RoomCreateArgs,
-    RoomGroupDeleteArgs, RoomGroupListArgs, RoomGroupSetArgs, RoomKickArgs, RoomLeaveArgs,
-    RoomRenameArgs, SayArgs, ScreenArgs, SecretGetArgs, SecretListArgs, SecretWaitArgs,
-    SentOpenArgs, SlotsArgs, StatusArgs, TakePassArgs, ToolError, VoiceArgs, WaitArgs,
-    WaitPassArgs, 会話の画像を読む, 顔の画像を読む,
+    MailAccountRemoveArgs, MailSendArgs, OpenArgs, ProfileArgs, ReactArgs, ReadArgs,
+    RoomCreateArgs, RoomGroupDeleteArgs, RoomGroupListArgs, RoomGroupSetArgs, RoomKickArgs,
+    RoomLeaveArgs, RoomRenameArgs, SayArgs, ScreenArgs, SecretGetArgs, SecretListArgs,
+    SecretWaitArgs, SentOpenArgs, SlotsArgs, StatusArgs, TakePassArgs, ToolError, VoiceArgs,
+    WaitArgs, WaitPassArgs, 会話の画像を読む, 顔の画像を読む,
 };
 
 #[cfg(test)]

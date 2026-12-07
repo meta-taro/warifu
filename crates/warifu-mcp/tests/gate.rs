@@ -645,7 +645,11 @@ async fn 断り方に_総当たりの手がかりを足さない() {
     // **要る札は「呼んだ口の名前」そのもの**である。
     // 呼んだ側がすでに知っているものしか言わない —— **知らない札の名前は並べない**
     let 口 = 用意(&[]);
-    let 出た = 口.chat_read().await;
+    let 出た = 口
+        .chat_read(rmcp::handler::server::wrapper::Parameters(
+            warifu_mcp::ReadArgs::default(),
+        ))
+        .await;
     let 文 = format!("{:?}", 出た.unwrap_err());
     assert!(文.contains("--allow chat.read"), "{文}");
     // ほかの口の札を、断りのついでに教えない
@@ -783,7 +787,14 @@ async fn 客を外すのは_外す札が無ければできず_抜ける札では
 #[tokio::test]
 async fn 札が無ければ_会話を読めない() {
     let 口 = 用意(&[]);
-    let 文 = format!("{:?}", 口.chat_read().await.unwrap_err());
+    let 文 = format!(
+        "{:?}",
+        口.chat_read(rmcp::handler::server::wrapper::Parameters(
+            warifu_mcp::ReadArgs::default()
+        ))
+        .await
+        .unwrap_err()
+    );
     assert!(文.contains("が無いので断りました"), "{文}");
 }
 
@@ -1143,7 +1154,12 @@ async fn 何も無いときは_いつからつながっているかを言う() {
         .await
         .expect("つながれる");
     tokio::time::sleep(std::time::Duration::from_millis(300)).await;
-    let 出た = 口.chat_read().await.expect("読める");
+    let 出た = 口
+        .chat_read(rmcp::handler::server::wrapper::Parameters(
+            warifu_mcp::ReadArgs::default(),
+        ))
+        .await
+        .expect("読める");
     assert!(出た.contains("新しい発言はありません"), "{出た}");
     assert!(出た.contains("09:05 からつながっています"), "{出た}");
 

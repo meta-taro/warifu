@@ -2194,15 +2194,18 @@ pub(crate) async fn 線へ渡す(
     )
 }
 
-/// 面々へ同じ知らせを**同時に**渡す。詰まった線は `待てる` で諦めて「渡せなかった」に数える。
+/// **添え物と発言を、相手ごとに順に渡す**（12-07）。返りは相手ごとに「発言を渡せたか」。
 ///
-/// **全体でも `待てる` を少し越えるだけ**にする（相手の数に比例して延びない）。
-async fn 皆へ渡す(
+/// 相手ごとに 1 本の仕事で、添え物 → 発言の順に送る（同じ線なので受け手にもこの順で着く）。
+/// **1 人あたりの持ち時間は全部で `待てる`**。詰まった線では途中で諦め、発言を渡せなかったに数える。
+/// 相手どうしは同時に進むので、全体でも `待てる` を少し越えるだけで返る。
+async fn 皆へ順に渡す(
     面々: Vec<(
         warifu_core::PublicKey,
         Option<tokio::sync::mpsc::Sender<warifu_meeting::Notice>>,
     )>,
-    知らせ: &warifu_meeting::Notice,
+    添え物: Vec<warifu_meeting::Notice>,
+    発言: &warifu_meeting::Notice,
     待てる: std::time::Duration,
 ) -> Vec<(warifu_core::PublicKey, bool)> {
     let mut 組 = tokio::task::JoinSet::new();
@@ -2212,12 +2215,19 @@ async fn 皆へ渡す(
             渡せたか.push((鍵, false));
             continue;
         };
-        let 知らせ = 知らせ.clone();
+        let 並び: Vec<_> = 添え物.iter().cloned().chain([発言.clone()]).collect();
         組.spawn(async move {
-            let 渡せた = matches!(
-                tokio::time::timeout(待てる, tx.send(知らせ)).await,
-                Ok(Ok(()))
-            );
+            let 期限 = tokio::time::Instant::now() + 待てる;
+            let 渡せた = tokio::time::timeout_at(期限, async {
+                for 知らせ in 並び {
+                    if tx.send(知らせ).await.is_err() {
+                        return false;
+                    }
+                }
+                true
+            })
+            .await
+            .unwrap_or(false);
             (鍵, 渡せた)
         });
     }
@@ -2360,24 +2370,28 @@ pub(crate) async fn 流す(
         話し手: Some(名札.clone()),
         body: body.to_owned(),
     };
-    // **返信の印を、発言より先に送る**（11-11）。同じ線なので、受け手には印が先に着く
+    // **添え物は発言より先に、同じ線で送る**（受け手には添え物が先に着く）。
+    // - 返信の印（11-11）
+    // - 送った時刻（0.1.53・受け手の画面が受け取った時刻を出さないように）
+    // - 話し手の場所（0.1.52・受け手が名乗り直しても 1 人にまとめられるように）
+    // **相手ごとに 1 本の仕事で順に渡し、全体で `線を待てる` に収める**（12-07）。
+    // 前は添え物ごとに `線を待てる` まで待っていたので、詰まった相手が 1 人居ると 4 回待って 6 秒になり、
+    // 口（`chat_send`）が 5 秒で諦めて、届いているのに「未確認」を返していた
+    let mut 添え物 = Vec::new();
     if let (Some(先), Some(行)) = (返信先, 行の印)
         && 先 != 行
     {
-        let 線たち: Vec<_> = 面々.iter().filter_map(|(_, 線)| 線.clone()).collect();
-        crate::reply::送る(&線たち, meeting, 自分, 行, 先).await;
+        添え物.push(crate::reply::知らせ(meeting, 自分, 行, 先));
     }
-    // **送った時刻も、発言より先に送る**（0.1.53）。受け手の画面が受け取った時刻を出さないように
     if let Some(刻んだ) = 刻んだ {
-        let 線たち: Vec<_> = 面々.iter().filter_map(|(_, 線)| 線.clone()).collect();
-        crate::sent_at::送る(&線たち, meeting, 自分, 刻んだ).await;
+        添え物.push(crate::sent_at::知らせ(meeting, 自分, 刻んだ));
     }
-    // **話し手の場所も、発言より先に送る**（0.1.52）。受け手が名乗り直しても 1 人にまとめられるように
-    if let Some(場所) = crate::speaker_place::呼び方から場所(&呼び方) {
-        let 線たち: Vec<_> = 面々.iter().filter_map(|(_, 線)| 線.clone()).collect();
-        crate::speaker_place::送る(&線たち, meeting, 自分, &名札, 場所).await;
+    if let Some(知らせ) = crate::speaker_place::呼び方から場所(&呼び方)
+        .and_then(|場所| crate::speaker_place::知らせ(meeting, 自分, &名札, 場所))
+    {
+        添え物.push(知らせ);
     }
-    let 渡せたか = 皆へ渡す(面々, &文字, 線を待てる).await;
+    let 渡せたか = 皆へ順に渡す(面々, 添え物, &文字, 線を待てる).await;
     let 部屋の主催 = bridge.主催たち.lock().await.get(&meeting).copied();
     let 主催だ = crate::roster_sync::主催か(部屋の主催.as_ref(), &自分);
     let 主催へ渡せた = 渡せたか
@@ -5479,9 +5493,12 @@ mod tests {
     }
 
     /// **詰まった相手が居ても、口の待ち（5 秒）より先に返る**（0.1.42・11-02）。
+    ///
+    /// **添え物が 3 つ付いても、1 人あたりの持ち時間は全部で `待てる`**（12-07）。
+    /// 前は添え物ごとに待ち、詰まった相手が 1 人居ると 4 回待って口の 5 秒を越えていた
     #[tokio::test]
     async fn 詰まった線は諦めて_他の相手には渡し_口の待ちより先に返る() {
-        use super::皆へ渡す;
+        use super::皆へ順に渡す;
         use warifu_core::Seed;
         let 鍵 = |b: u8| {
             Seed::from_bytes([b; 32])
@@ -5506,7 +5523,8 @@ mod tests {
 
         let 始め = std::time::Instant::now();
         let 待てる = std::time::Duration::from_millis(300);
-        let mut 渡せたか = 皆へ渡す(面々, &知らせ, 待てる).await;
+        let 添え物 = vec![知らせ.clone(), 知らせ.clone(), 知らせ.clone()];
+        let mut 渡せたか = 皆へ順に渡す(面々, 添え物, &知らせ, 待てる).await;
         let かかった = 始め.elapsed();
 
         渡せたか.sort_by_key(|(k, _)| k.to_string());
@@ -5519,10 +5537,14 @@ mod tests {
         ];
         期待.sort_by_key(|(k, _)| k.to_string());
         assert_eq!(渡せたか, 期待);
-        assert!(空きの受け.try_recv().is_ok(), "空いている相手には届く");
+        let mut 届いた数 = 0;
+        while 空きの受け.try_recv().is_ok() {
+            届いた数 += 1;
+        }
+        assert_eq!(届いた数, 4, "空いている相手には添え物 3 つと発言が届く");
         assert!(
             かかった < 待てる * 2,
-            "詰まった 3 本を順に待たない（{かかった:?}）"
+            "詰まった 3 本も、添え物の数も、順に待たない（{かかった:?}）"
         );
     }
 }

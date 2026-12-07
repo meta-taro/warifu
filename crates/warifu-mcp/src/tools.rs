@@ -414,6 +414,32 @@ pub struct ExportArgs {
     pub tag: Option<String>,
 }
 
+/// [`crate::Warifu::chat_read`] の引数（12-07）。**どれも省ける**（省くと、自分宛てを先に、ほかは新しい 50 件まで）。
+#[derive(Debug, Clone, Default, Deserialize, JsonSchema)]
+pub struct ReadArgs {
+    /// 自分宛て（`@名前`・組での呼び・写し）だけを読む。ほかは残す（次に読むと出る）。
+    #[serde(default)]
+    pub mine_only: Option<bool>,
+    /// 自分宛てでない発言を、新しい順に何件まで読むか。省くと 50。自分宛ては件数に数えず先に出す。
+    #[serde(default)]
+    pub limit: Option<u32>,
+    /// 読まなかった残りを捨てる（もう読まない）。たまった古い発言が要らないときに。
+    #[serde(default)]
+    pub discard_rest: Option<bool>,
+}
+
+impl ReadArgs {
+    /// 区切り方にする。
+    #[must_use]
+    pub fn 読み方(&self) -> crate::read_budget::読み方 {
+        crate::read_budget::読み方 {
+            宛てだけ: self.mine_only.unwrap_or(false),
+            件数: self.limit.map(|n| n as usize),
+            残りを捨てる: self.discard_rest.unwrap_or(false),
+        }
+    }
+}
+
 /// [`crate::Warifu::chat_wait`] の引数。
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct WaitArgs {

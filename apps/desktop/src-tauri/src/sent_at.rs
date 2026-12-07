@@ -89,19 +89,26 @@ pub(crate) fn 刻む(文: &Notice) -> Option<(印, u64)> {
     Some((行, ミリ秒))
 }
 
+/// 刻んだ時刻の知らせ（12-07・机は発言と一緒に相手ごとに順に渡す。`desk::皆へ順に渡す`）。
+pub(crate) fn 知らせ(
+    部屋: MeetingId, 自分: PublicKey, (行, ミリ秒): (印, u64)
+) -> Notice {
+    Notice::送った時刻 {
+        meeting: 部屋,
+        from: 自分,
+        行,
+        ミリ秒,
+    }
+}
+
 /// 刻んだ時刻を、その部屋の面々へ渡す。**発言より先に呼ぶ**（同じ線なので順が保たれる）。
 pub(crate) async fn 送る(
     面々: &[tokio::sync::mpsc::Sender<Notice>],
     部屋: MeetingId,
     自分: PublicKey,
-    (行, ミリ秒): (印, u64),
+    刻んだ: (印, u64),
 ) {
-    let 知らせ = Notice::送った時刻 {
-        meeting: 部屋,
-        from: 自分,
-        行,
-        ミリ秒,
-    };
+    let 知らせ = 知らせ(部屋, 自分, 刻んだ);
     // 届かない相手が居ても止めない。**詰まった線で机を止めない**（同時に・時間を区切って渡す）
     crate::desk::添え物を配る(面々, &知らせ).await;
 }

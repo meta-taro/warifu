@@ -403,7 +403,16 @@ async fn 口を全部_1回ずつ呼ぶ() {
             .await
         ),
     ));
-    結果.push(("chat_read", format!("{:?}", 口.chat_read().await)));
+    結果.push((
+        "chat_read",
+        format!(
+            "{:?}",
+            口.chat_read(rmcp::handler::server::wrapper::Parameters(
+                warifu_mcp::ReadArgs::default()
+            ))
+            .await
+        ),
+    ));
     結果.push((
         "chat_image",
         format!(

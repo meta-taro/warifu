@@ -21,26 +21,22 @@ pub fn 呼び方から場所(呼び方: &str) -> Option<&str> {
         .filter(|s| !s.is_empty())
 }
 
-/// **発言と一緒に送る。**届かない相手が居ても止めない（落ちても発言は届く）。
-pub(crate) async fn 送る(
-    線たち: &[tokio::sync::mpsc::Sender<Notice>],
+/// **発言と一緒に送る知らせ。**組めないもの（長すぎる・行を壊す）は `None`（送らない）。
+///
+/// 机は発言と一緒に、相手ごとに順に渡す（12-07・`desk::皆へ順に渡す`）。届かない相手が居ても止めない。
+pub(crate) fn 知らせ(
     meeting: MeetingId,
     自分: PublicKey,
     札: &str,
     場所: &str,
-) {
+) -> Option<Notice> {
     let 知らせ = Notice::話し手の場所 {
         meeting,
         from: 自分,
         札: 札.to_owned(),
         場所: 場所.to_owned(),
     };
-    // **組めないもの（長すぎる・行を壊す）は送らない**
-    if 知らせ.to_intent().is_err() {
-        return;
-    }
-    // 届かない相手が居ても止めない。**詰まった線で机を止めない**（同時に・時間を区切って渡す）
-    crate::desk::添え物を配る(線たち, &知らせ).await;
+    知らせ.to_intent().is_ok().then_some(知らせ)
 }
 
 /// **届いた。**画面へ出し、主催ならほかの面々へ配る。差出人の確かめは呼ぶ側が済ませてある。

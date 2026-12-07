@@ -72,4 +72,3 @@ overflow-checks = true
 # macOS は OS が動いている割符へリンクを渡すので入れない
 [target.'cfg(any(windows, target_os = "linux"))'.dependencies]
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
-
