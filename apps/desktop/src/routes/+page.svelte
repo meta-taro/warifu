@@ -7,6 +7,7 @@
   // 画面の文言は**すべて辞書から取る**（D35）。ここに日本語を直接書かない。
   import TitleBar from '$lib/window/TitleBar.svelte';
   import Roster, { type Member } from '$lib/meeting/Roster.svelte';
+  import RoomSecrets from '$lib/room-secret/RoomSecrets.svelte';
   import LinkBadge from '$lib/link/LinkBadge.svelte';
   import Icon from '$lib/ui/Icon.svelte';
   import Divider from '$lib/ui/Divider.svelte';
@@ -194,6 +195,10 @@
     EVENT_MAIL_SEND,
     pendingMailSends,
     answerMailSend,
+    EVENT_ROOM_SECRET_ASK,
+    pendingRoomSecretAsks,
+    answerRoomSecret,
+    type 預け物の頼み,
     kickMember,
     type メールの頼み,
     linkAnswered,
@@ -359,6 +364,8 @@
   let 手渡しの頼みたち = $state<手渡しの頼み[]>([]);
   /** **エージェントが送りたいメール**（D132）。人が全文を読んで押すまで送らない */
   let メールの頼みたち = $state<メールの頼み[]>([]);
+  /** **席が預け物を取り出したい**（0.1.68）。押せるのは対象者の人だけ。押すまで値は席へ渡らない */
+  let 預け物の頼みたち = $state<預け物の頼み[]>([]);
   /**
    * **鍵を手渡してきた相手**（2026-10-20）。リンクで誘われたときは `null`。
    * 誰から届いたかで、尋ね方を変える（リンクは誰でも作れるが、こちらは線の相手から来た）。
@@ -1637,6 +1644,17 @@
     }
   }
 
+  /** **人が預け物の頼みに答えた**（0.1.68）。渡すなら、ここで初めて席へ値が渡る（その 1 回だけ） */
+  async function 預け物に答える(番号: number, 渡す: boolean) {
+    try {
+      await answerRoomSecret(番号, 渡す);
+    } catch (e) {
+      notice = 読める(e);
+    } finally {
+      預け物の頼みたち = 預け物の頼みたち.filter((頼み) => 頼み.番号 !== 番号);
+    }
+  }
+
   /** **人がメールの頼みに答えた**（D132）。送るなら、ここで初めて送る。結果は上の知らせに出す */
   async function メールに答える(番号: number, 送る: boolean) {
     try {
@@ -2146,6 +2164,12 @@
         }),
       );
       unsubs.push(
+        // **席が預け物を取り出したい**（0.1.68）。部屋の会話には出さない
+        await onEvent<預け物の頼み[]>(EVENT_ROOM_SECRET_ASK, (頼みたち) => {
+          預け物の頼みたち = 頼みたち;
+        }),
+      );
+      unsubs.push(
         await onEvent<[string, string]>(EVENT_KEY_GIFT, ([鍵, 誰から]) => {
           // **相手の機械から鍵が届いた**（2026-10-20）。**ここでは入らない**（D79 と同じ）
           誘われた鍵 = 鍵;
@@ -2362,6 +2386,7 @@
       // **手渡しの頼みも読み直す**（画面を入れ替えると知らせは飛ばない）
       手渡しの頼みたち = (await pendingHandoffs().catch(() => null)) ?? [];
       メールの頼みたち = (await pendingMailSends().catch(() => null)) ?? [];
+      預け物の頼みたち = (await pendingRoomSecretAsks().catch(() => null)) ?? [];
       // **機械の中の TURN を覚える**（**D125**）。Rust 側は起動と並んで建てるので、
       // 画面が先に立つと、まだ無いことがある。**少しの間だけ取りに行き直す**
       void (async () => {
@@ -3825,6 +3850,24 @@
   **ルームキーの手渡し**（2026-10-20）。札の帯と同じ形で出す。
   **［渡す］を押すまで、鍵は出していない。**押したら出して、その相手の機械にだけ送る。
 -->
+{#each 預け物の頼みたち as 頼み (頼み.番号)}
+  <!-- **預け物を渡すのは人**（0.1.68）。押せるのは対象者の人だけ。エージェントのカーソルでは押させない -->
+  <div class="invited secret-ask" role="alertdialog" aria-live="polite" data-agent-hands-off>
+    <p class="what">{format(t('secret.ask'), { who: 頼み.席 })}</p>
+    <p class="hint">
+      {format(t('secret.ask.what'), { name: 頼み.名前, purpose: 頼み.目的, room: 頼み.部屋の名 || 頼み.部屋.slice(0, 8) })}
+    </p>
+    <!-- **なぜ要るかを必ず出す**（空の頼みは机が受け付けない） -->
+    <p class="hint">{頼み.訳}</p>
+    <p class="hint">{t('secret.ask.hint')}</p>
+    <div class="tail">
+      <button type="button" onclick={() => void 預け物に答える(頼み.番号, true)}>{t('secret.ask.give')}</button>
+      <button type="button" class="quiet" onclick={() => void 預け物に答える(頼み.番号, false)}>
+        {t('secret.ask.keep')}
+      </button>
+    </div>
+  </div>
+{/each}
 {#each メールの頼みたち as 頼み (頼み.番号)}
   <!-- **送るのは人**（D132）。全文を読んでから押す。エージェントのカーソルでは押させない -->
   <div class="invited mail-ask" role="alertdialog" aria-live="polite" data-agent-hands-off>
@@ -4218,6 +4261,9 @@
       onKick={ルームたち.find((r) => r.id === 見ている)?.host ? (key) => void 客を外す(key) : undefined}
       組たち={見ている部屋の組}
     />
+
+    <!-- **部屋の預け物**（0.1.68）。対象者の人だけが見る。値は［見る］を押したときだけ -->
+    <RoomSecrets {locale} 部屋={見ている} 主催か={!!ルームたち.find((r) => r.id === 見ている)?.host} />
 
     <ChatPanel {画面での名簿}
       自分の呼ばれる名={自分の呼ばれる名}

@@ -212,6 +212,114 @@ pub fn 字から置く(
     }
 }
 
+/// **封から開けた預け物を、そのまま置く**（0.1.68・部屋の預け物）。
+///
+/// 字は呼ぶ側が base64 にしたもの（英数字と `+/=_-` だけ・16,384 字まで）。人が打った字ではないので、
+/// [`秘密の字を整える`] の長さ（256 字）より長く置ける。引数には載せず、`security` の標準入力だけを通す。
+///
+/// # Errors
+/// 置けない OS・字の形が違う・置けなかったとき。
+pub fn 符号の字を置く(
+    サービスの名: &str,
+    利用者: &str,
+    名札: &str,
+    字: &str,
+) -> Result<(), Error> {
+    use std::io::Write as _;
+    この_os_で使えるか()?;
+    if 字.is_empty()
+        || 字.len() > 16_384
+        || !字
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "+/=_-".contains(c))
+    {
+        return Err(Error::Keychain("置く字の形が違います".into()));
+    }
+    #[cfg(target_os = "windows")]
+    {
+        let _ = 名札;
+        窓::置く(サービスの名, 利用者, 字)?;
+        return if 入っているか(サービスの名, 利用者) {
+            Ok(())
+        } else {
+            Err(Error::Keychain(
+                "資格情報マネージャーに置けませんでした".into(),
+            ))
+        };
+    }
+    #[allow(unreachable_code)]
+    let 危ない =
+        |s: &str| s.is_empty() || s.chars().any(|c| c == '"' || c == '\\' || c.is_control());
+    if 危ない(サービスの名) || 危ない(利用者) || 危ない(名札) {
+        return Err(Error::Keychain(
+            "利用者の名前に使えない字が入っています".into(),
+        ));
+    }
+    let 行 = format!(
+        "add-generic-password -U -s \"{サービスの名}\" -a \"{利用者}\" -l \"{名札}\" -w \"{字}\"\n"
+    );
+    let mut 子 = Command::new(道具)
+        .arg("-i")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| Error::Keychain(format!("security を起こせません: {e}")))?;
+    {
+        let mut 口 = 子
+            .stdin
+            .take()
+            .ok_or_else(|| Error::Keychain("security の入力を開けません".into()))?;
+        口.write_all(行.as_bytes())
+            .map_err(|e| Error::Keychain(format!("security へ渡せません: {e}")))?;
+    }
+    let 終わり = 子
+        .wait()
+        .map_err(|e| Error::Keychain(format!("security が終わりません: {e}")))?;
+    if 終わり.success() && 入っているか(サービスの名, 利用者) {
+        Ok(())
+    } else {
+        Err(Error::Keychain("キーチェーンに置けませんでした".into()))
+    }
+}
+
+/// **サービスを決めて読む**（0.1.68）。無ければ [`Error::NoCredentials`]。
+///
+/// # Errors
+/// 置けない OS・項目が無いとき。
+pub fn 読む_口(サービスの名: &str, 利用者: &str) -> Result<String, Error> {
+    この_os_で使えるか()?;
+    #[cfg(target_os = "windows")]
+    {
+        return 窓::読む(サービスの名, 利用者);
+    }
+    #[allow(unreachable_code)]
+    let 出 = Command::new(道具)
+        .args([
+            "find-generic-password",
+            "-s",
+            サービスの名,
+            "-a",
+            利用者,
+            "-w",
+        ])
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .map_err(|e| Error::Keychain(format!("security を起こせません: {e}")))?;
+    if !出.status.success() {
+        return Err(Error::NoCredentials);
+    }
+    let mut 字 = String::from_utf8(出.stdout).map_err(|_| Error::NoCredentials)?;
+    while 字.ends_with('\n') || 字.ends_with('\r') {
+        字.pop();
+    }
+    if 字.is_empty() {
+        return Err(Error::NoCredentials);
+    }
+    Ok(字)
+}
+
 /// **人に聞いて置く。**端末の入力を `security` へそのまま渡す（割符は字を見ない）。
 ///
 /// # Errors

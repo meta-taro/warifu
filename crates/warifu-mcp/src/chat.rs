@@ -995,6 +995,62 @@ impl Chat {
         }
     }
 
+    /// **部屋の預け物を聞く**（0.1.68）。この席が宛先のものだけが返る。
+    ///
+    /// # Errors
+    /// 部屋が無い・この機械が返事をしないとき。
+    pub async fn 預け物を聞く(
+        &self,
+        部屋: Option<&str>,
+    ) -> Result<(String, Vec<warifu_desk::預け物の行>), crate::ToolError> {
+        let 行 = ToDesk::預け物を聞く {
+            部屋: 部屋.map(|r| r.trim().to_owned()),
+        };
+        match self.頼んで待つ(行, 預け物たちの返事, 返事を待つ秒).await? {
+            FromDesk::預け物たち { 部屋, 行 } => Ok((部屋, 行)),
+            FromDesk::Denied { why } => Err(crate::ToolError::Unavailable(why)),
+            他 => Err(crate::ToolError::Unavailable(format!(
+                "この機械が想定しない返事をしました: {他:?}"
+            ))),
+        }
+    }
+
+    /// **預け物の値を頼む・待つ**（0.1.68）。机は人が押すか `秒` が過ぎるまで返さない。
+    ///
+    /// # Errors
+    /// 形が悪い・部屋が無い・この機械が返事をしないとき。
+    pub async fn 預け物の答えを待つ(
+        &self,
+        行: ToDesk,
+        秒: u64,
+    ) -> Result<warifu_desk::預け物の返り, crate::ToolError> {
+        let 行 = ToDesk::読む(&行.書く()).map_err(|e| crate::ToolError::BadArgs(e.to_string()))?;
+        let (返す, 待つ) = oneshot::channel();
+        self.返事待ち
+            .lock()
+            .expect("毒されていない")
+            .push_back(返事の待ち {
+                返す,
+                受ける: 預け物の返事,
+                長い: 秒 > 0,
+            });
+        self.送り
+            .send(行)
+            .await
+            .map_err(|_| crate::ToolError::Unavailable("この機械が閉じています".to_owned()))?;
+        let 返事 = tokio::time::timeout(std::time::Duration::from_secs(秒 + 返事を待つ秒), 待つ)
+            .await
+            .map_err(|_| crate::ToolError::Unavailable("この機械が返事をしません".to_owned()))?
+            .map_err(|_| crate::ToolError::Unavailable("この機械が閉じました".to_owned()))?;
+        match 返事 {
+            FromDesk::預け物 { 結果 } => Ok(結果),
+            FromDesk::Denied { why } => Err(crate::ToolError::Unavailable(why)),
+            他 => Err(crate::ToolError::Unavailable(format!(
+                "この機械が想定しない返事をしました: {他:?}"
+            ))),
+        }
+    }
+
     /// **控えた部屋の組**（0.1.67）。部屋の id → 組。
     #[must_use]
     pub fn 控えた組(&self) -> HashMap<String, Vec<warifu_desk::部屋の組>> {
@@ -1910,6 +1966,12 @@ fn 抜けるの返事(中身: &FromDesk) -> bool {
 fn 建てるの返事(中身: &FromDesk) -> bool {
     matches!(中身, FromDesk::建てた { .. } | FromDesk::Denied { .. })
 }
+fn 預け物たちの返事(中身: &FromDesk) -> bool {
+    matches!(中身, FromDesk::預け物たち { .. } | FromDesk::Denied { .. })
+}
+fn 預け物の返事(中身: &FromDesk) -> bool {
+    matches!(中身, FromDesk::預け物 { .. } | FromDesk::Denied { .. })
+}
 fn 組の返事(中身: &FromDesk) -> bool {
     matches!(中身, FromDesk::組たち { .. } | FromDesk::Denied { .. })
 }
@@ -2119,6 +2181,9 @@ fn 仕分ける(
             | FromDesk::名付けた { .. }
             // **部屋の組も返事である**（0.1.67・`room_group_*` の返り）
             | FromDesk::組たち { .. }
+            // **部屋の預け物も返事である**（0.1.68・`secret_*` の返り）
+            | FromDesk::預け物たち { .. }
+            | FromDesk::預け物 { .. }
             // **更新の様子も返事である**（0.1.41）
             | FromDesk::更新 { .. }
             | FromDesk::入れ替え { .. }
@@ -2349,6 +2414,59 @@ fn 古い机に断られたら名乗り直す(
 /// 行に付ける部屋の札。部屋が無ければ空。
 fn 部屋の札(部屋: Option<&str>) -> String {
     部屋.map_or_else(String::new, |r| format!("\t部屋 {}", 部屋の頭(r)))
+}
+
+/// **預け物の並び**を言う（0.1.68）。値は持たない。
+#[must_use]
+pub fn 預け物を並べる(部屋: &str, 行: &[warifu_desk::預け物の行]) -> String {
+    if 行.is_empty() {
+        return format!(
+            "部屋 {} に、この席が取り出せる預け物はありません。",
+            部屋の頭(部屋)
+        );
+    }
+    let 並び: Vec<String> = 行
+        .iter()
+        .map(|r| {
+            format!(
+                "- {}：{}（預けた人 {}・宛先 {}・{}）",
+                r.名前,
+                r.目的,
+                r.預けた人,
+                r.宛先.join("・"),
+                r.預けた日
+            )
+        })
+        .collect();
+    format!(
+        "部屋 {} の、この席が取り出せる預け物（取り出すたびに人が押す・secret_get で頼む）:\n{}",
+        部屋の頭(部屋),
+        並び.join("\n")
+    )
+}
+
+/// **預け物の頼みの答え**を言う（0.1.68）。値はここでだけ返す。
+#[must_use]
+pub fn 預け物の返りの言い方(結果: &warifu_desk::預け物の返り) -> String {
+    use warifu_desk::預け物の返り as 返り;
+    match 結果 {
+        返り::渡した {
+            名前, 値, 押した人
+        } => format!(
+            "{名前} の値（{押した人} が押しました・この 1 回だけ）:\n{値}\n\n**この値を会話・Issue・コミット・ファイルに書かないでください。**"
+        ),
+        返り::まだ { 番号 } => format!(
+            "まだ押されていません（番号 {番号}）。この PC の画面に頼みが出ています。secret_wait に number {番号} を渡して待ってください。同じ頼みを出し直さないでください。"
+        ),
+        返り::断った => {
+            "この PC の人が、渡さないと決めました。同じ頼みを繰り返さないでください。".to_owned()
+        }
+        返り::見当たらない => {
+            "その名前の預け物は見当たりません（secret_list で取り出せるものを見られます）。"
+                .to_owned()
+        }
+        返り::渡せない { 訳 } => format!("渡せません: {訳}"),
+    }
 }
 
 /// 会議 id の頭（人が見分ける分）。
@@ -2618,7 +2736,10 @@ pub fn 部屋ごとの宛ても見て並べる(
             | FromDesk::反応たち { .. }
             // **部屋の組も会話の行ではない**（0.1.67）
             | FromDesk::組たち { .. }
-            | FromDesk::組が変わった { .. } => String::new(),
+            | FromDesk::組が変わった { .. }
+            // **預け物は会話の行ではない。値を会話に並べない**（0.1.68）
+            | FromDesk::預け物たち { .. }
+            | FromDesk::預け物 { .. } => String::new(),
             FromDesk::Nobody => "\t\t（まだ誰も居ません）".to_owned(),
             FromDesk::Denied { why } => format!("\t\t（断られました: {why}）"),
             FromDesk::Wrote { who } => format!("\t\t（{who} として書きました）"),

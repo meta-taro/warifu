@@ -586,6 +586,51 @@ schedule.save	Save	置く	保存	저장
 schedule.time	Start	始まり	开始	시작				
 schedule.title	Schedule	予定	日程	일정				
 schedule.what	What it is	何の予定か	是什么日程	무슨 일정인지				
+secret.add	Deposit	預ける	寄存	맡기기				
+secret.add.title	Deposit a new value	新しく預ける	寄存新的值	새 값 맡기기				
+secret.ask	{who} wants to take a shared secret	{who} が預け物を取り出したいと言っています	{who} 想取出一项寄存	{who} 이(가) 맡긴 값을 꺼내려고 합니다				
+secret.ask.give	Give	渡す	交给	건네기				
+secret.ask.hint	Only this one time. The value goes only to that agent, not to the chat.	渡すのはこの 1 回だけ。値はそのエージェントにだけ渡り、会話には流れません。	只此一次。值只交给该代理，不会出现在对话中。	이번 한 번만입니다. 값은 그 에이전트에게만 가고 대화에는 나오지 않습니다.				
+secret.ask.keep	Do not give	渡さない	不交给	건네지 않기				
+secret.ask.what	"{name}" ({purpose}) in room {room}	「{name}」（{purpose}）・ルーム {room}	「{name}」（{purpose}）・房间 {room}	「{name}」({purpose}) · 방 {room}				
+secret.bad.name	Write a name of 1–64 characters without spaces.	名前は 1〜64 字で、空白を入れずに書いてください。	名称为 1–64 个字符，不含空格。	이름은 공백 없이 1~64자로 쓰세요.				
+secret.bad.purpose	Write what it is for in one line (up to 200 characters).	何のための値かを 1 行（200 字まで）で書いてください。	请用一行（最多 200 字）写明用途。	무엇을 위한 값인지 한 줄(200자까지)로 쓰세요.				
+secret.bad.to	Choose at least one recipient.	宛先を 1 人以上選んでください。	请至少选择一位接收者。	받는 사람을 한 명 이상 고르세요.				
+secret.bad.value	Enter a value of 1–4096 characters without line breaks.	値は 1〜4096 字で、改行を入れずに入れてください。	值为 1–4096 个字符，不含换行。	값은 줄바꿈 없이 1~4096자로 넣으세요.				
+secret.cancel	Cancel	やめる	取消	취소				
+secret.copied	Copied	写しました	已复制	복사했습니다				
+secret.copy	Copy	写す	复制	복사				
+secret.edit	Edit	直す	修改	수정				
+secret.edit.save	Save changes	直す	保存修改	수정 저장				
+secret.edit.value	New value (leave empty to keep)	新しい値（変えないなら空のまま）	新的值（不改则留空）	새 값 (바꾸지 않으면 비워 두기)				
+secret.empty	Nothing in this room that you can see.	このルームに、あなたが見られる預け物はありません。	此房间里没有你能查看的寄存。	이 방에 볼 수 있는 맡긴 값이 없습니다.				
+secret.from	From {who} to {to}	{who} から {to} へ	由 {who} 给 {to}	{who} 이(가) {to} 에게				
+secret.here	This room	このルーム	此房间	이 방				
+secret.hide	Hide	隠す	隐藏	숨기기				
+secret.hostOnly	For now, you can deposit only in rooms this PC hosts.	いまは、この PC が主催しているルームにだけ預けられます。	目前只能在本机主持的房间里寄存。	지금은 이 PC가 주최하는 방에만 맡길 수 있습니다.				
+secret.log	History	記録	记录	기록				
+secret.log.empty	Nobody has looked at it yet.	まだ誰も見ていません。	还没有人查看过。	아직 아무도 보지 않았습니다.				
+secret.log.other	{when} {who}: {what}	{when} {who}：{what}	{when} {who}：{what}	{when} {who}: {what}				
+secret.log.refused	{when} {pressed} refused {who}	{when} {who} の頼みを {pressed} が断った	{when} {pressed} 拒绝了 {who}	{when} {pressed} 가 {who} 의 요청을 거절				
+secret.log.saw	{when} {who} looked	{when} {who} が見た	{when} {who} 查看	{when} {who} 봄				
+secret.log.took	{when} {who} took it ({pressed} allowed)	{when} {who} が取り出した（{pressed} が押した）	{when} {who} 取出（{pressed} 允许）	{when} {who} 꺼냄 ({pressed} 허락)				
+secret.mine	What I deposited	自分が預けたもの	我寄存的	내가 맡긴 것				
+secret.mineEmpty	You have not deposited anything yet.	まだ預けたものはありません。	你还没有寄存任何东西。	아직 맡긴 것이 없습니다.				
+secret.name	Name	名前	名称	이름				
+secret.name.hint	e.g. shop-develop/admin (no spaces)	例：shop-develop/admin（空白なし）	例：shop-develop/admin（不含空格）	예: shop-develop/admin (공백 없이)				
+secret.other	other PC	別の PC	其他电脑	다른 PC				
+secret.purpose	What it is for (one line)	何のための値か（1 行）	用途（一行）	무엇을 위한 값인지 (한 줄)				
+secret.revoke	Withdraw	取り消す	撤回	취소하기				
+secret.revoke.confirm	Really withdraw	本当に取り消す	确认撤回	정말 취소하기				
+secret.room	Room {room}	ルーム {room}	房间 {room}	방 {room}				
+secret.save	Deposit this	この内容で預ける	按此寄存	이대로 맡기기				
+secret.seat	agent	エージェント	代理	에이전트				
+secret.show	Show	見る	查看	보기				
+secret.title	Shared secrets	預け物	寄存	맡긴 값				
+secret.to	Recipients	宛先	接收者	받는 사람				
+secret.to.hint	Only the depositor and recipients can see it. Agents ask every time, and a person presses to allow.	見られるのは預けた人と宛先だけ。エージェントは取り出すたびに頼み、人が押します。	只有寄存者和接收者能查看。代理每次取出都要请求，由人按下允许。	맡긴 사람과 받는 사람만 볼 수 있습니다. 에이전트는 꺼낼 때마다 요청하고 사람이 눌러 허락합니다.				
+secret.value	Value (password, API key, ...)	値（パスワード・API キーなど）	值（密码、API 密钥等）	값 (비밀번호, API 키 등)				
+secret.when	Deposited {date}	預けた日 {date}	寄存于 {date}	맡긴 날 {date}				
 send.absent	Not here right now. Set up a mailbox and messages will reach them later.	いま届きません。留守中の受け取りを設定すると、留守でも届きます。	对方现在不在。设置寄存处后，离线期间也能送达。	지금 없습니다. 보관소를 두면 부재 중에도 전달됩니다.	★	**まだ送れていない。**「送信しました」「あとで届きます」と読める訳にしないこと。預かり所を置いていない状態なので、打った言葉はどこにも残っていない。「預かり所を置くと」は条件であって、約束ではない。		
 settings.hint	Set once and mostly forgotten. Click to open.	一度決めたら、たいてい触りません。押すと開きます。	设定一次后基本不会再动。点击展开。	한 번 정하면 대개 그대로입니다. 누르면 열립니다.				
 settings.title	Settings you rarely touch	ふだんは触らない設定	平时不会碰的设置	평소에는 건드리지 않는 설정				

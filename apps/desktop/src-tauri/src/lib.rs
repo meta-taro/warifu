@@ -132,6 +132,8 @@ mod reply;
 mod claimed;
 mod sent_at;
 mod room_group;
+mod room_secret;
+mod room_secret_ask;
 mod room_name;
 mod room_rule;
 mod speaker_place;
@@ -5171,6 +5173,8 @@ pub(crate) async fn 部屋を畳む(bridge: &Bridge, meeting: MeetingId) {
     影へ(bridge, warifu_app::room::入り口::畳む { 部屋: meeting }).await;
     // **その部屋の組も消す**（0.1.67）。使わない控えを持ち続けない
     room_group::畳む(&meeting.to_string());
+    // **その部屋の預け物も消す**（0.1.68）。封の束・写し（OS の置き場から）・見た記録
+    room_secret::畳む(&meeting.to_string());
     // **その部屋の合言葉も落とす**（**D118**）——
     // **抜けた部屋へ、証しで入り直せてしまう。**
     // 使わない秘密を持ち続けない（`issued.tsv` と同じ構え）
@@ -5811,6 +5815,15 @@ pub fn run() {
             mail_send::answer_mail_send,
             kick::kick_member,
             mail_send::pending_mail_sends,
+            room_secret_ask::pending_room_secret_asks,
+            room_secret_ask::answer_room_secret,
+            room_secret_ask::room_secret_list,
+            room_secret_ask::room_secret_reveal,
+            room_secret_ask::room_secret_log,
+            room_secret_ask::room_secret_candidates,
+            room_secret_ask::room_secret_deposit,
+            room_secret_ask::room_secret_edit,
+            room_secret_ask::room_secret_cancel,
             mail_send::mail_terminal_sends,
             mail_send::set_mail_terminal_send,
             mail_send::set_mail_sender,

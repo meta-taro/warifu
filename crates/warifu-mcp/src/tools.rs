@@ -604,6 +604,42 @@ pub struct RoomGroupListArgs {
     pub room: Option<String>,
 }
 
+/// [`crate::Warifu::secret_list`] の引数（0.1.68）。
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SecretListArgs {
+    /// どの部屋の預け物か（`room_list` の行の頭でよい）。省けば画面が見ている部屋。
+    #[serde(default)]
+    pub room: Option<String>,
+}
+
+/// [`crate::Warifu::secret_get`] の引数（0.1.68）。
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SecretGetArgs {
+    /// どの部屋の預け物か。省けば画面が見ている部屋。
+    #[serde(default)]
+    pub room: Option<String>,
+    /// 預け物の名前（`secret_list` に出る名前）。
+    pub name: String,
+    /// **なぜ要るか**（必須・140 字まで）。人が押すときに読む。
+    pub why: String,
+    /// 人が押すまで何秒待つか（1〜300）。省くと待たずに番号を返す（`secret_wait` で待つ）。
+    #[serde(default)]
+    pub seconds: Option<u64>,
+}
+
+/// [`crate::Warifu::secret_wait`] の引数（0.1.68）。
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SecretWaitArgs {
+    /// `secret_get` が返した番号。
+    pub number: u64,
+    /// 何秒待つか（1〜300・省くと 30）。
+    #[serde(default)]
+    pub seconds: Option<u64>,
+}
+
 /// [`crate::Warifu::contact_name`] の引数（0.1.40）。
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct ContactNameArgs {

@@ -465,6 +465,35 @@ pub enum ToDesk {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         部屋: Option<String>,
     },
+    /// **部屋の預け物を聞く**（0.1.68）。返りは [`FromDesk::預け物たち`]。
+    ///
+    /// 返すのは、この口の席が宛先に入っている預け物の名前と目的だけ。宛先でない預け物は、有ることも返さない。
+    預け物を聞く {
+        /// 部屋の id（全文か頭）。省けば見ている部屋。
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        部屋: Option<String>,
+    },
+    /// **預け物の値を頼む**（0.1.68）。宛先の席でも、取り出すたびにこの PC の人が押す。返りは [`FromDesk::預け物`]。
+    預け物を頼む {
+        /// 部屋の id（全文か頭）。省けば見ている部屋。
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        部屋: Option<String>,
+        /// 預け物の名前。上限は [`預け物の名前の上限`]（文字）。
+        名前: String,
+        /// **なぜ要るか。**人が押すときに読む。[`訳の上限`] まで・空は受けない。
+        訳: String,
+        /// 人の答えを何秒まで待つか。省くと待たない。**上限は [`札を待てる秒`]。**
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        秒: Option<u64>,
+    },
+    /// **頼んだ預け物の答えを待つ**（0.1.68）。押されたら値が返る。返りは [`FromDesk::預け物`]。
+    預け物を待つ {
+        /// [`預け物の返り::まだ`] の番号。
+        番号: u64,
+        /// 何秒まで待つか。省くと 30 秒。**上限は [`札を待てる秒`]。**
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        秒: Option<u64>,
+    },
     /// **向こうに新しい版があるか尋ねる**（0.1.41・内部の Issue 027）。
     ///
     /// 人が画面のメニューを押す以外に、版を確かめる道が無かった。
@@ -1255,6 +1284,18 @@ pub enum FromDesk {
         /// その部屋の、いまの組（全部）。空なら組は無い。
         組: Vec<組の行>,
     },
+    /// **部屋の預け物**（[`ToDesk::預け物を聞く`] の返り・0.1.68）。この席が宛先のものだけ。
+    預け物たち {
+        /// 部屋の id（全文）。
+        部屋: String,
+        /// この席が取り出せる預け物（名前の順）。
+        行: Vec<預け物の行>,
+    },
+    /// **預け物の頼みの答え**（[`ToDesk::預け物を頼む`]・[`ToDesk::預け物を待つ`] の返り・0.1.68）。
+    預け物 {
+        /// 答え。
+        結果: 預け物の返り,
+    },
     /// **名前を付けた**（[`ToDesk::名前を付ける`] の返り）。付けられなければ [`FromDesk::Denied`]。
     付けた {
         /// 部屋の id（全文）。
@@ -1358,6 +1399,93 @@ pub struct 切れの行 {
     pub 名前: Option<String>,
     /// 切れてからの秒。
     pub 秒: u64,
+}
+
+/// 部屋の預け物の 1 件（[`FromDesk::預け物たち`]・0.1.68）。値は持たない。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct 預け物の行 {
+    /// 名前（取り出すときに指す）。
+    pub 名前: String,
+    /// 何のための値か（1 行）。
+    pub 目的: String,
+    /// 預けた人。
+    pub 預けた人: String,
+    /// 宛先（人の名乗り・席の名札）。
+    pub 宛先: Vec<String>,
+    /// 預けた日（`YYYY-MM-DD`）。
+    pub 預けた日: String,
+}
+
+/// **預け物の頼みの答え**（0.1.68）。
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum 預け物の返り {
+    /// **押された。**値を返す（この 1 回だけ）。
+    渡した {
+        /// 預け物の名前。
+        名前: String,
+        /// 値。**会話・記録に写さない。**
+        値: String,
+        /// 押した人。
+        押した人: String,
+    },
+    /// **まだ人が答えていない。**頼みは画面に残る。この番号で [`ToDesk::預け物を待つ`] を呼ぶ。
+    まだ {
+        /// 待つときに指す番号。
+        番号: u64,
+    },
+    /// **人が渡さないと決めた。**同じ頼みを繰り返さない。
+    断った,
+    /// **見当たらない。**無いのか、この席が宛先でないのかを分けて言わない。
+    見当たらない,
+    /// **渡せない**（押せる人がこの PC に居ない・番号が違うなど）。
+    渡せない {
+        /// なぜか（人が読む）。
+        訳: String,
+    },
+}
+
+/// **値を記録に出さない**（`{:?}` で値が写らないように）。
+impl std::fmt::Debug for 預け物の返り {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::渡した {
+                名前, 押した人,
+            ..
+            } => f
+                .debug_struct("渡した")
+                .field("名前", 名前)
+                .field("値", &"（伏せ字）")
+                .field("押した人", 押した人)
+                .finish(),
+            Self::まだ { 番号 } => f.debug_struct("まだ").field("番号", 番号).finish(),
+            Self::断った => f.write_str("断った"),
+            Self::見当たらない => f.write_str("見当たらない"),
+            Self::渡せない { 訳 } => f.debug_struct("渡せない").field("訳", 訳).finish(),
+        }
+    }
+}
+
+/// 預け物の名前の長さ（文字・0.1.68）。
+pub const 預け物の名前の上限: usize = 64;
+
+fn 預け物の名前を検める(名前: &str) -> Result<(), Error> {
+    let 数 = 名前.chars().count();
+    if 数 == 0 {
+        return Err(Error::Empty);
+    }
+    if 数 > 預け物の名前の上限 {
+        return Err(Error::長すぎる {
+            何: "預け物の名前",
+            数,
+            上限: 預け物の名前の上限,
+            単位: "文字",
+        });
+    }
+    if 名前.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        return Err(Error::Malformed);
+    }
+    Ok(())
 }
 
 /// 部屋の組の 1 つ（[`FromDesk::組たち`]・0.1.67）。
@@ -1688,6 +1816,25 @@ impl ToDesk {
                 部屋: Some(部屋)
             } => 部屋を検める(部屋)?,
             Self::組を聞く { 部屋: None } => {}
+            Self::預け物を聞く { 部屋 } => {
+                if let Some(部屋) = 部屋 {
+                    部屋を検める(部屋)?;
+                }
+            }
+            Self::預け物を頼む {
+                部屋, 名前, 訳, 秒
+            } => {
+                if let Some(部屋) = 部屋 {
+                    部屋を検める(部屋)?;
+                }
+                預け物の名前を検める(名前)?;
+                if 訳.trim().is_empty() {
+                    return Err(Error::Empty);
+                }
+                訳を検める(訳)?;
+                待つ秒を検める(*秒)?;
+            }
+            Self::預け物を待つ { 秒, .. } => 待つ秒を検める(*秒)?,
             Self::画面を指す {
                 action,
                 target,
@@ -3645,4 +3792,47 @@ fn 指しを検める(
     seconds: u8,
 ) -> Result<(), Error> {
     指しの訳(action, target, value, message, seconds).map_err(|_| Error::Malformed)
+}
+
+/// **部屋の預け物の行**（0.1.68）。
+#[cfg(test)]
+mod 預け物の試験 {
+    use super::*;
+
+    #[test]
+    fn 頼む行は_名前と訳を書き手の側で検める() {
+        let 行 = |名前: &str, 訳: &str, 秒: Option<u64>| ToDesk::預け物を頼む {
+            部屋: None,
+            名前: 名前.into(),
+            訳: 訳.into(),
+            秒,
+        };
+        let 良い = 行("shop-develop/admin", "管理画面に入るため", Some(30));
+        assert_eq!(ToDesk::読む(&良い.書く()).unwrap(), 良い);
+        assert!(
+            ToDesk::読む(&行("a b", "訳", None).書く()).is_err(),
+            "名前に空白"
+        );
+        assert!(ToDesk::読む(&行("k", "  ", None).書く()).is_err(), "訳が空");
+        assert!(
+            ToDesk::読む(&行("k", "訳", Some(301)).書く()).is_err(),
+            "待つ秒が長すぎる"
+        );
+        let 待つ = ToDesk::預け物を待つ {
+            番号: 3,
+            秒: Some(300),
+        };
+        assert_eq!(ToDesk::読む(&待つ.書く()).unwrap(), 待つ);
+    }
+
+    #[test]
+    fn 渡した値は_書き表しに出ない() {
+        let 返り = 預け物の返り::渡した {
+            名前: "k".into(),
+            値: "pa55-secret".into(),
+            押した人: "人".into(),
+        };
+        assert!(!format!("{返り:?}").contains("pa55-secret"));
+        assert!(!format!("{:?}", FromDesk::預け物 { 結果: 返り }).contains("pa55-secret"));
+    }
 }

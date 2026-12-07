@@ -362,6 +362,9 @@ fn 出している口を_数えて名前で押さえる() {
     // 0.1.67 に room_group_set / room_group_delete / room_group_list を足した（`@男子` のような組での呼び）——
     // 決める・消すは**別の札 room.group**（1 回ごとに消える）。居る人みんなの呼び方を変えるので、名前を付ける
     // room.rename と同じ札にしない。見るのは会話を読むのと同じ重さなので **chat.read**。
+    // 0.1.68 に secret_list / secret_get / secret_wait を足した（部屋の預け物）—— **札は要らない**。
+    // 許しは預けた人が決めた宛先で、取り出すたびにこの PC の対象者の人が画面で押す（札より狭い）。
+    // 札で閉じると、宛先の席が自分宛ての預け物を見ることすらできない。預ける・直す口はエージェントに無い。
     let mut 名前 = Warifu::tool_names();
     名前.sort();
 
@@ -412,6 +415,9 @@ fn 出している口を_数えて名前で押さえる() {
             "room_status",
             "rules_list",
             "screen",
+            "secret_get",
+            "secret_list",
+            "secret_wait",
             "sent_list",
             "sent_open",
             "update_check",
@@ -1272,6 +1278,18 @@ fn 外へ出る引数名は_asciiだけ() {
     );
     名を検める("inbox_open", &schemars::schema_for!(warifu_mcp::OpenArgs));
     名を検める("mail_judge", &schemars::schema_for!(warifu_mcp::JudgeArgs));
+    名を検める(
+        "secret_list",
+        &schemars::schema_for!(warifu_mcp::SecretListArgs),
+    );
+    名を検める(
+        "secret_get",
+        &schemars::schema_for!(warifu_mcp::SecretGetArgs),
+    );
+    名を検める(
+        "secret_wait",
+        &schemars::schema_for!(warifu_mcp::SecretWaitArgs),
+    );
     名を検める(
         "sent_open",
         &schemars::schema_for!(warifu_mcp::SentOpenArgs),

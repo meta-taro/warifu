@@ -882,3 +882,53 @@ export type 足す口 = {
 };
 /** **人が画面から口を足す**（12-03）。エージェントの口からは呼べない。 */
 export const mailAccountAdd = (口: 足す口) => invoke<控えた口>('mail_account_add', 口);
+
+/**
+ * **部屋の預け物**（0.1.68）。開発・試しの ID・パスワード・API キーを、部屋の決めた相手にだけ渡す。
+ * 値は一覧に載らない。見るのは［見る］を押したときだけ（見た記録が残る）。
+ */
+export type 預け物の相手 = { 種: '人' | '席'; 鍵: string; 名: string };
+export type 預け物 = {
+  部屋: string;
+  部屋の名: string;
+  id: string;
+  名前: string;
+  目的: string;
+  預けた人: string;
+  宛先: 預け物の相手[];
+  預けた日: string;
+  版: number;
+  自分が預けた: boolean;
+};
+export type 預け物の候補 = 預け物の相手 & { この機械: boolean };
+export type 預け物の記録 = { 何: string; 誰: string; 押した: string; いつ: string };
+/** 席が取り出しを頼んで、人の答えを待っているもの（値は持たない）。 */
+export type 預け物の頼み = {
+  番号: number;
+  部屋: string;
+  部屋の名: string;
+  名前: string;
+  目的: string;
+  席: string;
+  訳: string;
+  頼んだ時刻: string;
+};
+/** 頼みの並びが変わった。 */
+export const EVENT_ROOM_SECRET_ASK = 'warifu://room-secret-ask';
+/** 預け物が変わった（一覧を読み直す）。 */
+export const EVENT_ROOM_SECRET = 'warifu://room-secret';
+export const roomSecretList = () => invoke<預け物[]>('room_secret_list');
+export const roomSecretReveal = (部屋: string, id: string) => invoke<string>('room_secret_reveal', { 部屋, id });
+export const roomSecretLog = (部屋: string, id: string) => invoke<預け物の記録[]>('room_secret_log', { 部屋, id });
+export const roomSecretCandidates = (部屋: string) => invoke<預け物の候補[]>('room_secret_candidates', { 部屋 });
+export const roomSecretDeposit = (部屋: string, 名前: string, 目的: string, 値: string, 宛先: 預け物の相手[]) =>
+  invoke<void>('room_secret_deposit', { 部屋, 名前, 目的, 値, 宛先 });
+export const roomSecretEdit = (
+  部屋: string,
+  id: string,
+  直し: { 目的?: string | null; 値?: string | null; 宛先?: 預け物の相手[] | null },
+) => invoke<void>('room_secret_edit', { 部屋, id, 目的: 直し.目的 ?? null, 値: 直し.値 ?? null, 宛先: 直し.宛先 ?? null });
+export const roomSecretCancel = (部屋: string, id: string) => invoke<void>('room_secret_cancel', { 部屋, id });
+export const pendingRoomSecretAsks = () => invoke<預け物の頼み[]>('pending_room_secret_asks');
+/** **人が席の頼みに答えた。**渡すなら、ここで初めて席へ値が渡る。押せるのは対象者の人だけ。 */
+export const answerRoomSecret = (番号: number, 渡す: boolean) => invoke<void>('answer_room_secret', { 番号, 渡す });

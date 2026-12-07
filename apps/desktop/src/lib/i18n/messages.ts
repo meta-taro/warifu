@@ -99,6 +99,51 @@ export type MessageKey =
   | 'chat.tod.day'
   | 'chat.tod.evening'
   | 'chat.tod.night'
+  | 'secret.title'
+  | 'secret.here'
+  | 'secret.mine'
+  | 'secret.empty'
+  | 'secret.mineEmpty'
+  | 'secret.add'
+  | 'secret.add.title'
+  | 'secret.name'
+  | 'secret.name.hint'
+  | 'secret.purpose'
+  | 'secret.value'
+  | 'secret.to'
+  | 'secret.to.hint'
+  | 'secret.seat'
+  | 'secret.other'
+  | 'secret.save'
+  | 'secret.cancel'
+  | 'secret.show'
+  | 'secret.hide'
+  | 'secret.copy'
+  | 'secret.copied'
+  | 'secret.log'
+  | 'secret.log.empty'
+  | 'secret.log.saw'
+  | 'secret.log.took'
+  | 'secret.log.refused'
+  | 'secret.log.other'
+  | 'secret.edit'
+  | 'secret.edit.value'
+  | 'secret.edit.save'
+  | 'secret.revoke'
+  | 'secret.revoke.confirm'
+  | 'secret.from'
+  | 'secret.when'
+  | 'secret.room'
+  | 'secret.ask'
+  | 'secret.ask.what'
+  | 'secret.ask.hint'
+  | 'secret.ask.give'
+  | 'secret.ask.keep'
+  | 'secret.bad.name'
+  | 'secret.bad.purpose'
+  | 'secret.bad.value'
+  | 'secret.bad.to'
+  | 'secret.hostOnly'
   | 'chat.more'
   | 'chat.earlier'
   | 'chat.less'
@@ -865,6 +910,51 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.tod.day': '昼',
     'chat.tod.evening': '夕方',
     'chat.tod.night': '夜',
+    'secret.title': '預け物',
+    'secret.here': 'このルーム',
+    'secret.mine': '自分が預けたもの',
+    'secret.empty': 'このルームに、あなたが見られる預け物はありません。',
+    'secret.mineEmpty': 'まだ預けたものはありません。',
+    'secret.add': '預ける',
+    'secret.add.title': '新しく預ける',
+    'secret.name': '名前',
+    'secret.name.hint': '例：shop-develop/admin（空白なし）',
+    'secret.purpose': '何のための値か（1 行）',
+    'secret.value': '値（パスワード・API キーなど）',
+    'secret.to': '宛先',
+    'secret.to.hint': '見られるのは預けた人と宛先だけ。エージェントは取り出すたびに頼み、人が押します。',
+    'secret.seat': 'エージェント',
+    'secret.other': '別の PC',
+    'secret.save': 'この内容で預ける',
+    'secret.cancel': 'やめる',
+    'secret.show': '見る',
+    'secret.hide': '隠す',
+    'secret.copy': '写す',
+    'secret.copied': '写しました',
+    'secret.log': '記録',
+    'secret.log.empty': 'まだ誰も見ていません。',
+    'secret.log.saw': '{when} {who} が見た',
+    'secret.log.took': '{when} {who} が取り出した（{pressed} が押した）',
+    'secret.log.refused': '{when} {who} の頼みを {pressed} が断った',
+    'secret.log.other': '{when} {who}：{what}',
+    'secret.edit': '直す',
+    'secret.edit.value': '新しい値（変えないなら空のまま）',
+    'secret.edit.save': '直す',
+    'secret.revoke': '取り消す',
+    'secret.revoke.confirm': '本当に取り消す',
+    'secret.from': '{who} から {to} へ',
+    'secret.when': '預けた日 {date}',
+    'secret.room': 'ルーム {room}',
+    'secret.ask': '{who} が預け物を取り出したいと言っています',
+    'secret.ask.what': '「{name}」（{purpose}）・ルーム {room}',
+    'secret.ask.hint': '渡すのはこの 1 回だけ。値はそのエージェントにだけ渡り、会話には流れません。',
+    'secret.ask.give': '渡す',
+    'secret.ask.keep': '渡さない',
+    'secret.bad.name': '名前は 1〜64 字で、空白を入れずに書いてください。',
+    'secret.bad.purpose': '何のための値かを 1 行（200 字まで）で書いてください。',
+    'secret.bad.value': '値は 1〜4096 字で、改行を入れずに入れてください。',
+    'secret.bad.to': '宛先を 1 人以上選んでください。',
+    'secret.hostOnly': 'いまは、この PC が主催しているルームにだけ預けられます。',
     'chat.more': 'もっと見る',
     'chat.earlier': '前の {n} 件を読む',
     'chat.less': 'たたむ',
@@ -1538,6 +1628,51 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.tod.day': 'Daytime',
     'chat.tod.evening': 'Evening',
     'chat.tod.night': 'Night',
+    'secret.title': 'Shared secrets',
+    'secret.here': 'This room',
+    'secret.mine': 'What I deposited',
+    'secret.empty': 'Nothing in this room that you can see.',
+    'secret.mineEmpty': 'You have not deposited anything yet.',
+    'secret.add': 'Deposit',
+    'secret.add.title': 'Deposit a new value',
+    'secret.name': 'Name',
+    'secret.name.hint': 'e.g. shop-develop/admin (no spaces)',
+    'secret.purpose': 'What it is for (one line)',
+    'secret.value': 'Value (password, API key, ...)',
+    'secret.to': 'Recipients',
+    'secret.to.hint': 'Only the depositor and recipients can see it. Agents ask every time, and a person presses to allow.',
+    'secret.seat': 'agent',
+    'secret.other': 'other PC',
+    'secret.save': 'Deposit this',
+    'secret.cancel': 'Cancel',
+    'secret.show': 'Show',
+    'secret.hide': 'Hide',
+    'secret.copy': 'Copy',
+    'secret.copied': 'Copied',
+    'secret.log': 'History',
+    'secret.log.empty': 'Nobody has looked at it yet.',
+    'secret.log.saw': '{when} {who} looked',
+    'secret.log.took': '{when} {who} took it ({pressed} allowed)',
+    'secret.log.refused': '{when} {pressed} refused {who}',
+    'secret.log.other': '{when} {who}: {what}',
+    'secret.edit': 'Edit',
+    'secret.edit.value': 'New value (leave empty to keep)',
+    'secret.edit.save': 'Save changes',
+    'secret.revoke': 'Withdraw',
+    'secret.revoke.confirm': 'Really withdraw',
+    'secret.from': 'From {who} to {to}',
+    'secret.when': 'Deposited {date}',
+    'secret.room': 'Room {room}',
+    'secret.ask': '{who} wants to take a shared secret',
+    'secret.ask.what': '"{name}" ({purpose}) in room {room}',
+    'secret.ask.hint': 'Only this one time. The value goes only to that agent, not to the chat.',
+    'secret.ask.give': 'Give',
+    'secret.ask.keep': 'Do not give',
+    'secret.bad.name': 'Write a name of 1–64 characters without spaces.',
+    'secret.bad.purpose': 'Write what it is for in one line (up to 200 characters).',
+    'secret.bad.value': 'Enter a value of 1–4096 characters without line breaks.',
+    'secret.bad.to': 'Choose at least one recipient.',
+    'secret.hostOnly': 'For now, you can deposit only in rooms this PC hosts.',
     'chat.more': 'Show more',
     'chat.earlier': 'Load {n} earlier messages',
     'chat.less': 'Show less',
@@ -2209,6 +2344,51 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.tod.day': '白天',
     'chat.tod.evening': '傍晚',
     'chat.tod.night': '晚上',
+    'secret.title': '寄存',
+    'secret.here': '此房间',
+    'secret.mine': '我寄存的',
+    'secret.empty': '此房间里没有你能查看的寄存。',
+    'secret.mineEmpty': '你还没有寄存任何东西。',
+    'secret.add': '寄存',
+    'secret.add.title': '寄存新的值',
+    'secret.name': '名称',
+    'secret.name.hint': '例：shop-develop/admin（不含空格）',
+    'secret.purpose': '用途（一行）',
+    'secret.value': '值（密码、API 密钥等）',
+    'secret.to': '接收者',
+    'secret.to.hint': '只有寄存者和接收者能查看。代理每次取出都要请求，由人按下允许。',
+    'secret.seat': '代理',
+    'secret.other': '其他电脑',
+    'secret.save': '按此寄存',
+    'secret.cancel': '取消',
+    'secret.show': '查看',
+    'secret.hide': '隐藏',
+    'secret.copy': '复制',
+    'secret.copied': '已复制',
+    'secret.log': '记录',
+    'secret.log.empty': '还没有人查看过。',
+    'secret.log.saw': '{when} {who} 查看',
+    'secret.log.took': '{when} {who} 取出（{pressed} 允许）',
+    'secret.log.refused': '{when} {pressed} 拒绝了 {who}',
+    'secret.log.other': '{when} {who}：{what}',
+    'secret.edit': '修改',
+    'secret.edit.value': '新的值（不改则留空）',
+    'secret.edit.save': '保存修改',
+    'secret.revoke': '撤回',
+    'secret.revoke.confirm': '确认撤回',
+    'secret.from': '由 {who} 给 {to}',
+    'secret.when': '寄存于 {date}',
+    'secret.room': '房间 {room}',
+    'secret.ask': '{who} 想取出一项寄存',
+    'secret.ask.what': '「{name}」（{purpose}）・房间 {room}',
+    'secret.ask.hint': '只此一次。值只交给该代理，不会出现在对话中。',
+    'secret.ask.give': '交给',
+    'secret.ask.keep': '不交给',
+    'secret.bad.name': '名称为 1–64 个字符，不含空格。',
+    'secret.bad.purpose': '请用一行（最多 200 字）写明用途。',
+    'secret.bad.value': '值为 1–4096 个字符，不含换行。',
+    'secret.bad.to': '请至少选择一位接收者。',
+    'secret.hostOnly': '目前只能在本机主持的房间里寄存。',
     'chat.more': '展开',
     'chat.earlier': '加载前 {n} 条',
     'chat.less': '收起',
@@ -2883,6 +3063,51 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.tod.day': '낮',
     'chat.tod.evening': '저녁',
     'chat.tod.night': '밤',
+    'secret.title': '맡긴 값',
+    'secret.here': '이 방',
+    'secret.mine': '내가 맡긴 것',
+    'secret.empty': '이 방에 볼 수 있는 맡긴 값이 없습니다.',
+    'secret.mineEmpty': '아직 맡긴 것이 없습니다.',
+    'secret.add': '맡기기',
+    'secret.add.title': '새 값 맡기기',
+    'secret.name': '이름',
+    'secret.name.hint': '예: shop-develop/admin (공백 없이)',
+    'secret.purpose': '무엇을 위한 값인지 (한 줄)',
+    'secret.value': '값 (비밀번호, API 키 등)',
+    'secret.to': '받는 사람',
+    'secret.to.hint': '맡긴 사람과 받는 사람만 볼 수 있습니다. 에이전트는 꺼낼 때마다 요청하고 사람이 눌러 허락합니다.',
+    'secret.seat': '에이전트',
+    'secret.other': '다른 PC',
+    'secret.save': '이대로 맡기기',
+    'secret.cancel': '취소',
+    'secret.show': '보기',
+    'secret.hide': '숨기기',
+    'secret.copy': '복사',
+    'secret.copied': '복사했습니다',
+    'secret.log': '기록',
+    'secret.log.empty': '아직 아무도 보지 않았습니다.',
+    'secret.log.saw': '{when} {who} 봄',
+    'secret.log.took': '{when} {who} 꺼냄 ({pressed} 허락)',
+    'secret.log.refused': '{when} {pressed} 가 {who} 의 요청을 거절',
+    'secret.log.other': '{when} {who}: {what}',
+    'secret.edit': '수정',
+    'secret.edit.value': '새 값 (바꾸지 않으면 비워 두기)',
+    'secret.edit.save': '수정 저장',
+    'secret.revoke': '취소하기',
+    'secret.revoke.confirm': '정말 취소하기',
+    'secret.from': '{who} 이(가) {to} 에게',
+    'secret.when': '맡긴 날 {date}',
+    'secret.room': '방 {room}',
+    'secret.ask': '{who} 이(가) 맡긴 값을 꺼내려고 합니다',
+    'secret.ask.what': '「{name}」({purpose}) · 방 {room}',
+    'secret.ask.hint': '이번 한 번만입니다. 값은 그 에이전트에게만 가고 대화에는 나오지 않습니다.',
+    'secret.ask.give': '건네기',
+    'secret.ask.keep': '건네지 않기',
+    'secret.bad.name': '이름은 공백 없이 1~64자로 쓰세요.',
+    'secret.bad.purpose': '무엇을 위한 값인지 한 줄(200자까지)로 쓰세요.',
+    'secret.bad.value': '값은 줄바꿈 없이 1~4096자로 넣으세요.',
+    'secret.bad.to': '받는 사람을 한 명 이상 고르세요.',
+    'secret.hostOnly': '지금은 이 PC가 주최하는 방에만 맡길 수 있습니다.',
     'chat.more': '더 보기',
     'chat.earlier': '이전 {n}개 불러오기',
     'chat.less': '접기',

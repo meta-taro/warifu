@@ -211,6 +211,27 @@ fn 机を立てる(mut 待ち: 受け口) -> tokio::task::JoinHandle<Vec<String>
                     部屋: "ROOMAAAAAAAAAAAAAAAAAAAAAA".to_owned(),
                     組: vec![],
                 }),
+                // 0.1.68：部屋の預け物。聞いたら 1 件、頼んだら「まだ」、待ったら値
+                ToDesk::預け物を聞く { .. } => Some(FromDesk::預け物たち {
+                    部屋: "ROOMAAAAAAAAAAAAAAAAAAAAAA".to_owned(),
+                    行: vec![warifu_desk::預け物の行 {
+                        名前: "dev/admin".to_owned(),
+                        目的: "試しの管理画面".to_owned(),
+                        預けた人: "試験の人".to_owned(),
+                        宛先: vec!["試験の席".to_owned()],
+                        預けた日: "2026-12-07".to_owned(),
+                    }],
+                }),
+                ToDesk::預け物を頼む { .. } => Some(FromDesk::預け物 {
+                    結果: warifu_desk::預け物の返り::まだ { 番号: 7 },
+                }),
+                ToDesk::預け物を待つ { .. } => Some(FromDesk::預け物 {
+                    結果: warifu_desk::預け物の返り::渡した {
+                        名前: "dev/admin".to_owned(),
+                        値: "smoke-value".to_owned(),
+                        押した人: "試験の人".to_owned(),
+                    },
+                }),
                 // 0.1.53：部屋を建てる口
                 ToDesk::建てる { 名前 } => Some(FromDesk::建てた {
                     部屋: "ROOMBBBBBBBBBBBBBBBBBBBBBB".to_owned(),
@@ -677,6 +698,38 @@ async fn 口を全部_1回ずつ呼ぶ() {
         ),
     ));
     結果.push((
+        "secret_list",
+        format!(
+            "{:?}",
+            口.secret_list(Parameters(warifu_mcp::SecretListArgs { room: None }))
+                .await
+        ),
+    ));
+    結果.push((
+        "secret_get",
+        format!(
+            "{:?}",
+            口.secret_get(Parameters(warifu_mcp::SecretGetArgs {
+                room: None,
+                name: "dev/admin".to_owned(),
+                why: "煙の確かめ".to_owned(),
+                seconds: None,
+            }))
+            .await
+        ),
+    ));
+    結果.push((
+        "secret_wait",
+        format!(
+            "{:?}",
+            口.secret_wait(Parameters(warifu_mcp::SecretWaitArgs {
+                number: 7,
+                seconds: Some(1),
+            }))
+            .await
+        ),
+    ));
+    結果.push((
         "room_group_delete",
         format!(
             "{:?}",
@@ -739,6 +792,30 @@ async fn 口を全部_1回ずつ呼ぶ() {
     for (名, 返り) in &結果 {
         時間切れでないこと(名, 返り);
     }
+    // **預け物：頼んだだけでは値が返らず、押されたら（待つ口で）返る**（0.1.68）
+    let 返り = |名: &str| {
+        結果
+            .iter()
+            .find(|(n, _)| *n == 名)
+            .expect("呼んだ")
+            .1
+            .clone()
+    };
+    assert!(
+        返り("secret_list").contains("dev/admin"),
+        "{}",
+        返り("secret_list")
+    );
+    assert!(
+        返り("secret_get").contains("番号 7") && !返り("secret_get").contains("smoke-value"),
+        "{}",
+        返り("secret_get")
+    );
+    assert!(
+        返り("secret_wait").contains("smoke-value"),
+        "{}",
+        返り("secret_wait")
+    );
     // **送った返りに、その通の Message-ID が付く**（0.1.59・送信済みと突き合わせるため）
     let 送った = &結果
         .iter()

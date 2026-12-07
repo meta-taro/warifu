@@ -21,6 +21,8 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 # 画像をエージェントへ渡す 1 行に詰める（0.1.43・`desk::画像を見る`）。rmcp が既に使っている版
 base64 = "0.22"
+# 部屋の預け物の id（0.1.68）。木にもうある版
+getrandom = "0.3"
 
 # 判定と進行は workspace 側のクレートが持つ。**ここには規則を書かない**（baseline §9）。
 # この crate がやるのは「画面から呼べる形に直す」ことだけである。
@@ -70,3 +72,4 @@ overflow-checks = true
 # macOS は OS が動いている割符へリンクを渡すので入れない
 [target.'cfg(any(windows, target_os = "linux"))'.dependencies]
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
+

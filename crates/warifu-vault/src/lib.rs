@@ -47,6 +47,8 @@ pub use mail_plan::{MAIL_IMAP_PORT, MailPlan, plan_mail_account};
 mod mail_senders;
 pub use mail_senders::MAIL_SENDERS_MAX;
 mod profile;
+mod room_secret;
+pub use room_secret::{ROOM_SECRET_LOG_MAX, RoomSecretBundle, RoomSecretCopy, RoomSecretLog};
 mod schedule;
 
 use std::ffi::OsStr;

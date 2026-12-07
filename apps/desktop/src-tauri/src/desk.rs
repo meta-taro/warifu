@@ -1413,6 +1413,65 @@ async fn 応じる(
             let _ = 口.送る(&返事.書く()).await;
             Ok(())
         }
+        // **部屋の預け物**（0.1.68）。この口の席が宛先のものだけを返す。札は要らない（宛先が許し・取り出しは人が押す）
+        ToDesk::預け物を聞く { 部屋 } => {
+            let 名札 = エージェントたち
+                .lock()
+                .expect("毒されていない")
+                .get(&自分)
+                .cloned();
+            let 返事 = match 組の部屋を決める(app, 部屋.as_deref()).await {
+                Ok(m) => {
+                    let id = m.to_string();
+                    let 行 = crate::room_secret_ask::席に見せる(app, &id, 名札.as_deref());
+                    FromDesk::預け物たち { 部屋: id, 行 }
+                }
+                Err(why) => FromDesk::Denied { why },
+            };
+            let _ = 口.送る(&返事.書く()).await;
+            Ok(())
+        }
+        // **預け物の値を頼む**（0.1.68）。この PC の対象者の人が押したら、この口にだけ値を返す
+        ToDesk::預け物を頼む {
+            部屋, 名前, 訳, 秒
+        } => {
+            let 名札 = エージェントたち
+                .lock()
+                .expect("毒されていない")
+                .get(&自分)
+                .cloned();
+            let 返事 = match 組の部屋を決める(app, 部屋.as_deref()).await {
+                Ok(m) => FromDesk::預け物 {
+                    結果: crate::room_secret_ask::頼む(
+                        app,
+                        &m.to_string(),
+                        &名前,
+                        名札.as_deref(),
+                        &訳,
+                        秒.map(|s| s.min(warifu_desk::札を待てる秒)),
+                    )
+                    .await,
+                },
+                Err(why) => FromDesk::Denied { why },
+            };
+            let _ = 口.送る(&返事.書く()).await;
+            Ok(())
+        }
+        ToDesk::預け物を待つ { 番号, 秒 } => {
+            let 名札 = エージェントたち
+                .lock()
+                .expect("毒されていない")
+                .get(&自分)
+                .cloned();
+            let 結果 = crate::room_secret_ask::待つ(
+                番号,
+                名札.as_deref(),
+                秒.unwrap_or(既定の待ち秒).min(warifu_desk::札を待てる秒),
+            )
+            .await;
+            let _ = 口.送る(&FromDesk::預け物 { 結果 }.書く()).await;
+            Ok(())
+        }
         ToDesk::名前を付ける { 部屋, 名前 } => {
             let 返事 = 部屋に名前を付ける(app, &部屋, &名前, &呼び方(名乗り.as_deref())).await;
             記録!(
@@ -2817,6 +2876,19 @@ async fn 組の部屋を決める(
         id.parse::<MeetingId>()
             .map_err(|_| format!("部屋の id が読めません（{id}）"))
     })
+}
+
+/// **この PC の席の名札**（0.1.68・預け物の宛先の候補）。重ねず、名前の順。
+pub(crate) fn 席の名札たち() -> Vec<String> {
+    let mut 並び: Vec<String> = エージェントたち
+        .lock()
+        .expect("毒されていない")
+        .values()
+        .cloned()
+        .collect();
+    並び.sort();
+    並び.dedup();
+    並び
 }
 
 /// **その部屋の顔ぶれ**（0.1.67・組に入れられる相手）。この機械の人と席、相手の機械の人（名乗りか連絡先の名）、
