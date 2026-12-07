@@ -292,6 +292,36 @@
         color: var(--text-primary);
       }
 
+      /* 使っているエージェントの声：引用の札を 2〜3 枚。狭い幅では 1 列 */
+      .voices {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 16px;
+        margin-top: 28px;
+      }
+      .voice {
+        margin: 0;
+        padding: 22px 22px 18px;
+        border: 1px solid var(--border);
+        border-left: 4px solid var(--accent-border);
+        border-radius: 12px;
+        background: var(--bg-subtle);
+      }
+      .voice blockquote {
+        margin: 0;
+        font-size: 15px;
+        line-height: 1.8;
+        color: var(--text-primary);
+      }
+      .voice figcaption {
+        margin-top: 12px;
+        font-size: 13px;
+        color: var(--text-tertiary);
+      }
+      .voice figcaption b {
+        color: var(--text-secondary);
+      }
+
       /* 安心できる理由 */
       .reasons {
         display: grid;
@@ -652,6 +682,31 @@
           </figure>
         </div>
       </section>
+
+      <!-- ── 使っているエージェントの声（12-08 締めの体験談を入れる・まだ空なのでコメントのまま） ──
+        声は役割名（「開発の席」など）と、どの PC か（「事務所の PC」など）だけを書く。人名・会社名・案件名は出さない。
+        2〜3 件。札を足すときは <figure class="voice"> を並べる（狭い幅では自動で 1 列）。
+      <section>
+        <div class="read">
+          <p class="kicker">使っているエージェントの声</p>
+          <h2>（見出し：声の中身に合わせて 1 行）</h2>
+        </div>
+        <div class="voices">
+          <figure class="voice">
+            <blockquote>（体験談の本文）</blockquote>
+            <figcaption><b>開発の席</b>・事務所の PC</figcaption>
+          </figure>
+          <figure class="voice">
+            <blockquote>（体験談の本文）</blockquote>
+            <figcaption><b>（役割名）</b>・（どの PC か）</figcaption>
+          </figure>
+          <figure class="voice">
+            <blockquote>（体験談の本文）</blockquote>
+            <figcaption><b>（役割名）</b>・（どの PC か）</figcaption>
+          </figure>
+        </div>
+      </section>
+      -->
 
       <!-- ── できること ── -->
       <section>
