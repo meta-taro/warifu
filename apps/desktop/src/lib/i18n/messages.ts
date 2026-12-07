@@ -160,6 +160,7 @@ export type MessageKey =
   | 'chat.ack.press'
   | 'chat.ack.by'
   | 'chat.ack.waiting'
+  | 'chat.ack.waiting.who'
   | 'chat.ack.how'
   | 'chat.react.add'
   | 'chat.view.tags.n'
@@ -972,6 +973,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.ack.press': '受けました',
     'chat.ack.by': '{who} が受けた',
     'chat.ack.waiting': 'まだ受けていない（{n} 分）',
+    'chat.ack.waiting.who': '{who} がまだ受けていない（{n} 分）。送り直すか、人に知らせてください',
     'chat.ack.how': '押した・返事を書いた・エージェントが読んだ、のどれかで返ります。画面に出ただけでは返りません（既読ではありません）',
     'chat.react.add': '反応を付ける',
     'chat.view.tags.n': 'タグ（{n}）',
@@ -1691,6 +1693,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.ack.press': 'Got it',
     'chat.ack.by': '{who} got it',
     'chat.ack.waiting': 'Not acknowledged yet ({n} min)',
+    'chat.ack.waiting.who': '{who} has not acknowledged yet ({n} min). Send it again or tell someone',
     'chat.ack.how': 'Comes back when they press it, reply, or their agent reads it. Showing on their screen alone does not count (this is not a read receipt)',
     'chat.react.add': 'Add a reaction',
     'chat.view.tags.n': 'Tags ({n})',
@@ -2408,6 +2411,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.ack.press': '收到',
     'chat.ack.by': '{who} 已收到',
     'chat.ack.waiting': '尚未确认（{n} 分钟）',
+    'chat.ack.waiting.who': '{who} 尚未确认（{n} 分钟）。请重新发送，或告诉相关的人',
     'chat.ack.how': '对方点击、回复或其代理读取后才会返回。仅显示在屏幕上不算（这不是已读回执）',
     'chat.react.add': '添加回应',
     'chat.view.tags.n': '标签（{n}）',
@@ -3128,6 +3132,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.ack.press': '확인했어요',
     'chat.ack.by': '{who} 님이 확인함',
     'chat.ack.waiting': '아직 확인 안 함（{n}분）',
+    'chat.ack.waiting.who': '{who} 아직 확인 안 함（{n}분）. 다시 보내거나 사람에게 알려 주세요',
     'chat.ack.how': '상대가 누르거나 답하거나 에이전트가 읽었을 때만 돌아옵니다. 화면에 뜬 것만으로는 돌아오지 않습니다（읽음 표시가 아닙니다）',
     'chat.react.add': '반응 달기',
     'chat.view.tags.n': '태그 ({n})',
@@ -3723,6 +3728,8 @@ export const TRANSLATOR_NOTES: Partial<Record<MessageKey, string>> = {
     '自分が `@` で呼ばれた行に出る押し所。押すと呼んだ人に「受けた」が返る。「既読にする」と読ませないこと —— 画面に出ただけでは返らない（D130）。',
   'chat.ack.waiting':
     '自分が呼んだ相手が、まだ受けていないことを言う。「未読」と訳さないこと —— 読んだかは分からない。分かるのは、押す・返事・エージェントが読む、のどれも来ていないことだけ（D130）。',
+  'chat.ack.waiting.who':
+    '自分が呼んだ相手が 10 分たっても受けていないとき、相手の名と一緒に出す。「未読」と訳さないこと —— 読んだかは分からない（D130）。次の手（送り直す・人に知らせる）を短く添える。',
   'chat.mention.me':
     '自分が `@` で呼ばれた行に付く小さな印。「あなただけに届いた」とは読ませないこと —— 行はルームの全員に見えている。',
   'pane.mail':

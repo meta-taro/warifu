@@ -999,7 +999,10 @@
                 >{:else if 受け?.種 === 'まだ'}<span
                   class="mark"
                   class:none={受け.知らせる}
-                  title={t('chat.ack.how')}>{format(t('chat.ack.waiting'), { n: String(受け.分) })}</span
+                  title={t('chat.ack.how')}
+                  >{受け.知らせる && 呼んだ.length > 0
+                    ? format(t('chat.ack.waiting.who'), { who: 呼んだ.map((名) => `@${見せる名(名)}`).join('・'), n: String(受け.分) })
+                    : format(t('chat.ack.waiting'), { n: String(受け.分) })}</span
                 >{/if}
               {#if line.届き}<span
                   class="mark"

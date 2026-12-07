@@ -51,6 +51,7 @@ chat.ack.by	{who} got it	{who} が受けた	{who} 已收到	{who} 님이 확인�
 chat.ack.how	Comes back when they press it, reply, or their agent reads it. Showing on their screen alone does not count (this is not a read receipt)	押した・返事を書いた・エージェントが読んだ、のどれかで返ります。画面に出ただけでは返りません（既読ではありません）	对方点击、回复或其代理读取后才会返回。仅显示在屏幕上不算（这不是已读回执）	상대가 누르거나 답하거나 에이전트가 읽었을 때만 돌아옵니다. 화면에 뜬 것만으로는 돌아오지 않습니다（읽음 표시가 아닙니다）				
 chat.ack.press	Got it	受けました	收到	확인했어요		自分が `@` で呼ばれた行に出る押し所。押すと呼んだ人に「受けた」が返る。「既読にする」と読ませないこと —— 画面に出ただけでは返らない（D130）。		
 chat.ack.waiting	Not acknowledged yet ({n} min)	まだ受けていない（{n} 分）	尚未确认（{n} 分钟）	아직 확인 안 함（{n}분）		自分が呼んだ相手が、まだ受けていないことを言う。「未読」と訳さないこと —— 読んだかは分からない。分かるのは、押す・返事・エージェントが読む、のどれも来ていないことだけ（D130）。		
+chat.ack.waiting.who	{who} has not acknowledged yet ({n} min). Send it again or tell someone	{who} がまだ受けていない（{n} 分）。送り直すか、人に知らせてください	{who} 尚未确认（{n} 分钟）。请重新发送，或告诉相关的人	{who} 아직 확인 안 함（{n}분）. 다시 보내거나 사람에게 알려 주세요		自分が呼んだ相手が 10 分たっても受けていないとき、相手の名と一緒に出す。「未読」と訳さないこと —— 読んだかは分からない（D130）。次の手（送り直す・人に知らせる）を短く添える。		
 chat.agent	My PC agents	マイ PC エージェント	我的电脑代理	내 PC 에이전트				
 chat.agentOf	{name} (agent)	{name} のエージェント	{name} 的智能体	{name}의 에이전트		会話の差出人が、この PC につながったエージェントのとき。{name} はエージェントが動いている場所の名前（フォルダ名など）。人の名前ではない。		
 chat.chart.cannot	Cannot draw a chart: {why}	グラフにできません：{why}	无法绘制图表：{why}	그래프로 그릴 수 없습니다: {why}		発言の中のグラフの書き方が読めなかったとき。{why} は理由（日本語のまま入る）。		

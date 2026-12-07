@@ -103,6 +103,12 @@ pub struct Chat {
     ///
     /// `@組` で呼ばれたかは、ここにある組と自分の名で見分ける（`warifu_desk::組で呼ばれる名`）。
     組の控え: 組の棚,
+    /// **`@` で呼ばれて知らせた発言と、知らせた時**（12-07・`followup`）。読まないまま 10 分たったら起こし直す
+    呼ばれた控え: Arc<Mutex<Vec<(FromDesk, std::time::Instant)>>>,
+    /// **`@` を書いて流した発言**（12-07・`followup`）。10 分たったら、同じ機械の名指しした席が読んだかを見る
+    呼んだ控え: Arc<Mutex<Vec<crate::followup::呼んだ控え>>>,
+    /// **呼んだ側へ言うこと**（12-07）。次の `chat_read` / `chat_wait` の頭に出す
+    呼んだ側への知らせ: Arc<Mutex<Vec<String>>>,
 }
 
 /// **部屋を受けて、その部屋での呼ばれ方を返す**（0.1.67）。前は自分の名、後ろはその部屋で入っている組の名。
@@ -341,7 +347,98 @@ impl Chat {
             部屋を使える,
             組の控え,
             告げ残し: Arc::new(Mutex::new(None)),
+            呼ばれた控え: Arc::new(Mutex::new(Vec::new())),
+            呼んだ控え: Arc::new(Mutex::new(Vec::new())),
+            呼んだ側への知らせ: Arc::new(Mutex::new(Vec::new())),
         })
+    }
+
+    /// **`@` で呼ばれて知らせた発言を控える**（12-07）。同じ行は 1 回だけ。
+    pub(crate) fn 呼ばれたと控える(&self, 行たち: &[FromDesk]) {
+        let 今 = std::time::Instant::now();
+        let mut 控え = self.呼ばれた控え.lock().expect("毒されていない");
+        for 行 in 行たち {
+            if !控え.iter().any(|(m, _)| m == 行) {
+                控え.push((行.clone(), 今));
+            }
+        }
+    }
+
+    /// **呼ばれたのに読まないまま 10 分たった発言**を取り出す（12-07）。1 つの呼びにつき 1 回だけ。
+    pub(crate) fn 読まれていない呼びを取る(&self) -> Vec<FromDesk> {
+        let 箱 = self.聞いた.lock().expect("毒されていない");
+        let mut 控え = self.呼ばれた控え.lock().expect("毒されていない");
+        crate::followup::読まれていない呼びを分ける(
+            &mut 控え,
+            &箱,
+            std::time::Instant::now(),
+            crate::followup::待つ長さ,
+        )
+    }
+
+    /// **`@` を書いて流した発言を控える**（12-07）。`@` が無ければ控えない。
+    pub(crate) fn 呼んだと控える(&self, id: u64, 本文: &str) {
+        if id == 0 || !crate::followup::呼んでいるか(本文) {
+            return;
+        }
+        self.呼んだ控え
+            .lock()
+            .expect("毒されていない")
+            .push(crate::followup::呼んだ控え {
+                id,
+                本文: 本文.to_owned(),
+                時: std::time::Instant::now(),
+            });
+    }
+
+    /// **呼んだのに、同じ機械の名指しした席が 10 分読んでいない**ものを確かめる（12-07）。
+    ///
+    /// 言うことがあれば返し、次の `chat_read` の頭にも積む。届き方を尋ねられなければ黙る
+    /// （次の確かめは無い。1 つの呼びにつき 1 回だけ）。
+    pub(crate) async fn 呼んだ相手を確かめる(&self) -> Vec<String> {
+        let 時が来た = {
+            let mut 控え = self.呼んだ控え.lock().expect("毒されていない");
+            crate::followup::確かめる時が来た(
+                &mut 控え,
+                std::time::Instant::now(),
+                crate::followup::待つ長さ,
+            )
+        };
+        let mut 言うこと = Vec::new();
+        for 一つ in 時が来た {
+            let Ok(届き方) = self.届き方(一つ.id).await else {
+                continue;
+            };
+            let 相手 = crate::followup::読んでいない相手(
+                &一つ.本文,
+                &届き方.届いた,
+                &届き方.読んだ,
+            );
+            if !相手.is_empty() {
+                言うこと.push(crate::followup::呼んだ側への一言(一つ.id, &相手));
+            }
+        }
+        if !言うこと.is_empty() {
+            self.呼んだ側への知らせ
+                .lock()
+                .expect("毒されていない")
+                .extend(言うこと.iter().cloned());
+        }
+        言うこと
+    }
+
+    /// **呼んだ側へ言うこと**を取り出す（`chat_read` / `chat_wait` の頭に付ける形）。無ければ空。
+    pub(crate) fn 呼んだ側への知らせを取る(&self) -> String {
+        let 言うこと: Vec<String> = self
+            .呼んだ側への知らせ
+            .lock()
+            .expect("毒されていない")
+            .drain(..)
+            .collect();
+        if 言うこと.is_empty() {
+            return String::new();
+        }
+        format!("{}\n\n", 言うこと.join("\n"))
     }
 
     /// 会話へ 1 行流す。**届いた人数を返す。**

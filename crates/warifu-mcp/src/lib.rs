@@ -43,6 +43,7 @@
 
 mod chat;
 pub mod dup_send;
+mod followup;
 mod handshake;
 mod heard;
 /// 届いた画像をファイルに書き出す（0.1.63・`chat_image` の `save_to`）。

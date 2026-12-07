@@ -296,8 +296,8 @@ describe('ChatPanel', () => {
     expect(押し所).toHaveLength(1);
     await fireEvent.click(押し所[0]);
     expect(受ける).toHaveBeenCalledWith('aa', undefined);
-    // 30 分を過ぎた「まだ」は注意の色（字でも言う）
-    const まだ = screen.getByText('まだ受けていない（40 分）');
+    // 10 分を過ぎた「まだ」は注意の色で、呼んだ相手の名と次の手も字で言う（12-07）
+    const まだ = screen.getByText('@山田さん がまだ受けていない（40 分）。送り直すか、人に知らせてください');
     expect(まだ.classList.contains('none')).toBe(true);
     expect(screen.getByText('山田さん が受けた')).toBeTruthy();
   });
