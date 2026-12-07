@@ -51,7 +51,7 @@ function 写しの印か(本文: string, i: number): boolean {
 
 const 英字を小さく = (s: string) => s.replace(/[A-Z]/g, (c) => c.toLowerCase());
 
-function ここで呼んでいるか(本文: string, i: number, 名: string): boolean {
+function ここで呼んでいるか(本文: string, i: number, 名: string, 名たち: readonly string[] = []): boolean {
   if (!呼ぶ印か(本文[i])) return false;
   if (コードの中か(本文, i)) return false;
   const 打った = 本文.slice(i + 1, i + 1 + 名.length);
@@ -60,7 +60,25 @@ function ここで呼んでいるか(本文: string, i: number, 名: string): bo
   const 当たる = 英字を小さく(打った) === 英字を小さく(名);
   if (!当たる) return false;
   const 次 = 本文[i + 1 + 名.length];
-  return 次 === undefined || !続きの字.test(次);
+  if (次 !== undefined && 続きの字.test(次)) return false;
+  return !別の機械の名が続くか(本文.slice(i + 1 + 名.length), 名, 名たち);
+}
+
+/**
+ * **`@名（機械）` の機械が、名前たちのものでないか**（12-07・`warifu-desk` と同じ）。
+ *
+ * 同じ名札の席が 2 つの機械に居ると、`@見積くん（PC-A）` が PC-B の `見積くん` にも当たっていた。
+ * 名の直後に `（…）` が続き、`名（…）` も括弧の中も名前たちに無ければ、別の機械の同じ名を呼んだものとみる。
+ */
+function 別の機械の名が続くか(後: string, 名: string, 名たち: readonly string[]): boolean {
+  if (名たち.length === 0) return false;
+  const m = /^[（(]([^（）()]+)[）)]/.exec(後);
+  if (!m) return false;
+  const 中 = m[1].trim();
+  if (中 === '' || [...中].length > 32) return false;
+  const 小 = (s: string) => 英字を小さく(s);
+  const 候補 = [中, `${名}（${中}）`, `${名}(${中})`].map(小);
+  return !名たち.some((n) => 候補.includes(小(n)));
 }
 
 /**
@@ -165,7 +183,7 @@ export function 本文を分ける(本文: string, 名前たち: readonly string
   let 頭 = 0;
   let i = 次の印(本文, 0);
   while (i !== -1 && 名.length > 0) {
-    const 当たり = 名.find((n) => ここで呼んでいるか(本文, i, n));
+    const 当たり = 名.find((n) => ここで呼んでいるか(本文, i, n, 名));
     if (当たり) {
       const 写し = 写しの印か(本文, i);
       const 始め = 写し ? i - 2 : i;

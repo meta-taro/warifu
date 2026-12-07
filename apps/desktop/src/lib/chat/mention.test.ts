@@ -110,7 +110,9 @@ describe('呼べる名に広げる', () => {
     // 席はフォルダ名（`docs-site`）でも起きる。画面だけが見分けず、→ の札に出なかった
     const 名 = 呼べる名に広げる(['docs-site 担当AI（B の PC）']);
     expect(名).toContain('docs-site');
-    expect(宛ての名('@docs-site（地図） @人A 見て', [...名, '人A'])).toEqual(['docs-site', '人A']);
+    expect(宛ての名('@docs-site @人A 見て', [...名, '人A'])).toEqual(['docs-site', '人A']);
+    // 括弧に別の機械を書いたら、その機械の docs-site を呼んだもの（12-07）
+    expect(宛ての名('@docs-site（地図） 見て', 名)).toEqual([]);
     // 日本語で始まる名札は広げない
     expect(呼べる名に広げる(['クロちゃん 相談役'])).toEqual(['クロちゃん 相談役']);
   });
@@ -260,12 +262,12 @@ describe('組で呼ばれる', () => {
 });
 
 describe('部屋で呼べる名に当たらない呼び（12-03・warifu-desk と同じ規則）', () => {
-  const 呼べる = ['カムスタ（ASUS）（kamu-sta.com）', 'はなこ'];
+  const 呼べる = ['カムスタ（PC-A）（kamu-sta.com）', 'はなこ'];
 
   it('当たらない呼びを拾う（全角の ＠ と cc@ も）', () => {
     expect(当たらない呼び('@かみかみ 見てください', 呼べる)).toEqual(['かみかみ']);
     expect(当たらない呼び('@はなこ 見てください', 呼べる)).toEqual([]);
-    expect(当たらない呼び('@カムスタ（ASUS） と @ASUS へ', 呼べる)).toEqual([]);
+    expect(当たらない呼び('@カムスタ（PC-A） と @PC-A へ', 呼べる)).toEqual([]);
     expect(当たらない呼び('＠たろう cc@じろう', 呼べる)).toEqual(['たろう', 'じろう']);
   });
 
@@ -283,13 +285,26 @@ describe('部屋で呼べる名に当たらない呼び（12-03・warifu-desk �
   });
 
   it('近い名を、かなと大文字小文字をそろえて、似ている順に 3 つまで返す', () => {
-    const 候補 = ['カムスタ（ASUS）（kamu-sta.com）', 'はなこ', 'dbboard（mac mini）', 'PdM（ドスパラ）', 'かみやま'];
+    const 候補 = ['カムスタ（PC-A）（kamu-sta.com）', 'はなこ', 'dbboard（mac mini）', 'PdM（ドスパラ）', 'かみやま'];
     const 近い = 近い名('かみかみ', 候補);
     expect(近い[0]).toBe('かみやま');
     expect(近い.length).toBeLessThanOrEqual(3);
-    expect(近い).toContain('カムスタ（ASUS）（kamu-sta.com）');
+    expect(近い).toContain('カムスタ（PC-A）（kamu-sta.com）');
     expect(近い名('DBBoard', 候補)[0]).toBe('dbboard（mac mini）');
     expect(近い名('はなコ', 候補)[0]).toBe('はなこ');
     expect(近い名('zzz', 候補)).toEqual([]);
+  });
+});
+
+describe('同じ名札でも、括弧の機械が違えば呼ばない（12-07・warifu-desk と同じ）', () => {
+  const 二台目 = 呼べる名に広げる(['見積くん（PC-B）']);
+  it('別の機械の括弧なら当たらない', () => {
+    expect(宛てられたか('@見積くん（PC-A） 見てください', 二台目)).toBe(false);
+    expect(宛てられたか('@見積くん(PC-A) 見てください', 二台目)).toBe(false);
+  });
+  it('自分の機械・括弧なし・括弧の中が自分の名なら当たる', () => {
+    expect(宛てられたか('@見積くん（PC-B） 見てください', 二台目)).toBe(true);
+    expect(宛てられたか('@見積くん 見てください', 二台目)).toBe(true);
+    expect(宛てられたか('@連動（docs）へ', ['連動', 'docs'])).toBe(true);
   });
 });

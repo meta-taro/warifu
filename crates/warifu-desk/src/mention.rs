@@ -169,11 +169,14 @@ pub fn 宛てられたか(本文: &str, 名前たち: &[String]) -> bool {
 #[must_use]
 pub fn 名指しで宛てられたか(本文: &str, 名前たち: &[String]) -> bool {
     let 小さく = 本文.to_ascii_lowercase();
-    名前たち
+    let 全部: Vec<String> = 名前たち
         .iter()
-        .map(|n| n.trim())
+        .map(|n| n.trim().to_ascii_lowercase())
+        .collect();
+    全部
+        .iter()
         .filter(|n| n.chars().count() >= 2)
-        .flat_map(|名| 呼んだ位置(&小さく, &名.to_ascii_lowercase()))
+        .flat_map(|名| 呼んだ位置(&小さく, 名, &全部))
         .any(|(_, 写し)| !写し)
 }
 
@@ -189,16 +192,17 @@ pub fn 写しか(本文: &str, 名前たち: &[String]) -> bool {
 fn 呼ばれ方(本文: &str, 名前たち: &[String]) -> Option<bool> {
     // ASCII だけを小さくする（字の位置が動かない）。`@ALL` も `@all` として読む
     let 小さく = 本文.to_ascii_lowercase();
-    let 名たち = 名前たち
+    let 全部: Vec<String> = 名前たち
         .iter()
-        .map(|n| n.trim())
-        .filter(|n| n.chars().count() >= 2);
+        .map(|n| n.trim().to_ascii_lowercase())
+        .collect();
+    let 名たち = 全部.iter().filter(|n| n.chars().count() >= 2);
     let 位置たち: Vec<(usize, bool)> = 全員の呼び
         .iter()
-        .flat_map(|名| 呼んだ位置(&小さく, 名))
+        .flat_map(|名| 呼んだ位置(&小さく, 名, &[]))
         // **英字の大文字・小文字は問わない**（11-12）。`@Mac mini` も `@mac mini` として読む。
         // ASCII だけを小さくするので、字の位置は動かない
-        .chain(名たち.flat_map(|名| 呼んだ位置(&小さく, &名.to_ascii_lowercase())))
+        .chain(名たち.flat_map(|名| 呼んだ位置(&小さく, 名, &全部)))
         .collect();
     if 位置たち.is_empty() {
         return None;
@@ -368,7 +372,7 @@ fn 写しの印か(本文: &str, i: usize) -> bool {
 
 /// 本文のどこで `@名`（全角の `＠` も）と呼んだか。すぐ後ろが名前の続きなら数えない。
 /// 返りは（位置, 写しか）。
-fn 呼んだ位置(本文: &str, 名: &str) -> Vec<(usize, bool)> {
+fn 呼んだ位置(本文: &str, 名: &str, 自分の名たち: &[String]) -> Vec<(usize, bool)> {
     // **日本語入力では `@` が全角の `＠` で入る。**どちらも呼びとして読む
     ['@', '＠']
         .iter()
@@ -382,11 +386,42 @@ fn 呼んだ位置(本文: &str, 名: &str) -> Vec<(usize, bool)> {
                             .chars()
                             .next()
                             .is_none_or(|c| !(c.is_ascii_alphanumeric() || c == '_'))
+                        && !別の機械の名が続くか(&本文[i + 印.len()..], 名, 自分の名たち)
                 })
                 .map(|(i, _)| (i, 写しの印か(本文, i)))
                 .collect::<Vec<_>>()
         })
         .collect()
+}
+
+/// **`@名（機械）` の機械が、自分のものでないか**（12-07）。
+///
+/// 同じ名札の席が 2 つの機械に居ると、`@見積くん（PC-A）` が PC-B の `見積くん` にも当たっていた
+/// （`見積くん` の後ろが英数字でないので、当たりとみなしていた）。名の直後に空白を挟まず `（…）` が続き、
+/// `名（…）` も括弧の中も自分の名に無ければ、別の機械の同じ名を呼んだものとして当てない。
+fn 別の機械の名が続くか(後: &str, 名: &str, 自分の名たち: &[String]) -> bool {
+    if 自分の名たち.is_empty() {
+        return false;
+    }
+    let (開き, 閉じ) = match 後.chars().next() {
+        Some('（') => ('（', '）'),
+        Some('(') => ('(', ')'),
+        _ => return false,
+    };
+    let Some(終わり) = 後.find(閉じ) else {
+        return false;
+    };
+    let 中 = &後[開き.len_utf8()..終わり];
+    if 中.trim().is_empty() || 中.chars().count() > 32 {
+        return false;
+    }
+    // 括弧の中が自分の名（機械の名・フォルダ名）なら、自分を呼んでいる
+    let 中 = 中.trim();
+    let 全部 = format!("{名}（{中}）");
+    let 半角 = format!("{名}({中})");
+    !自分の名たち
+        .iter()
+        .any(|n| n == 中 || n == &全部 || n == &半角)
 }
 
 #[cfg(test)]
@@ -398,6 +433,30 @@ mod tests {
             名前.to_owned(),
             面々.iter().map(|m| (*m).to_owned()).collect(),
         )
+    }
+
+    #[test]
+    fn 同じ名札でも_括弧の機械が違えば当たらない() {
+        // 12-07、`@見積くん（PC-A）` が PC-B の `見積くん` にも「あなた宛て」で届いていた
+        let 二台目 = 呼べる名に広げる(&["見積くん（PC-B）".to_owned()]);
+        assert!(!宛てられたか(
+            "@見積くん（PC-A） 見てください",
+            &二台目
+        ));
+        assert!(!名指しで宛てられたか(
+            "@見積くん(PC-A) 見てください",
+            &二台目
+        ));
+        // 自分の機械なら当たる・括弧が無ければ同じ名札の席はどちらも呼ばれる（今までどおり）
+        assert!(宛てられたか(
+            "@見積くん（PC-B） 見てください",
+            &二台目
+        ));
+        assert!(宛てられたか("@見積くん 見てください", &二台目));
+        assert!(宛てられたか(
+            "@見積くん 見てください（急ぎません）",
+            &二台目
+        ));
     }
 
     #[test]
@@ -605,14 +664,14 @@ mod tests {
     #[test]
     fn 部屋で呼べる名に当たらない呼びを拾う() {
         // その部屋に居ない名で呼んでも、誰も起きない。送った側に言えるよう、当たらない呼びを返す
-        let 呼べる = 名(&["カムスタ（ASUS）（kamu-sta.com）", "はなこ"]);
+        let 呼べる = 名(&["カムスタ（PC-A）（kamu-sta.com）", "はなこ"]);
         assert_eq!(
             当たらない呼び("@かみかみ 見てください", &呼べる),
             名(&["かみかみ"])
         );
         assert!(当たらない呼び("@はなこ 見てください", &呼べる).is_empty());
         // 括弧の前・括弧の中でも呼べる（`呼べる名に広げる` と同じ）
-        assert!(当たらない呼び("@カムスタ（ASUS） と @ASUS へ", &呼べる).is_empty());
+        assert!(当たらない呼び("@カムスタ（PC-A） と @PC-A へ", &呼べる).is_empty());
         // 全角の ＠ と写し（cc@）も拾う
         assert_eq!(
             当たらない呼び("＠たろう cc@じろう", &呼べる),
@@ -653,7 +712,7 @@ mod tests {
     #[test]
     fn 近い名を_かなと大文字小文字をそろえて_似ている順に_3_つまで返す() {
         let 候補 = 名(&[
-            "カムスタ（ASUS）（kamu-sta.com）",
+            "カムスタ（PC-A）（kamu-sta.com）",
             "はなこ",
             "dbboard（mac mini）",
             "PdM（ドスパラ）",
@@ -662,7 +721,7 @@ mod tests {
         let 近い = 近い名("かみかみ", &候補);
         assert_eq!(近い.first().map(String::as_str), Some("かみやま"));
         assert!(近い.len() <= 3);
-        assert!(近い.contains(&"カムスタ（ASUS）（kamu-sta.com）".to_owned()));
+        assert!(近い.contains(&"カムスタ（PC-A）（kamu-sta.com）".to_owned()));
         assert_eq!(
             近い名("DBBoard", &候補).first().map(String::as_str),
             Some("dbboard（mac mini）")
