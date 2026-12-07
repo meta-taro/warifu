@@ -900,7 +900,8 @@ export type 預け物 = {
   版: number;
   自分が預けた: boolean;
 };
-export type 預け物の候補 = 預け物の相手 & { この機械: boolean };
+/** `古い`：その PC の割符が古い（〜0.1.67）か、いまつながっていないので、渡せない。 */
+export type 預け物の候補 = 預け物の相手 & { この機械: boolean; 古い: boolean };
 export type 預け物の記録 = { 何: string; 誰: string; 押した: string; いつ: string };
 /** 席が取り出しを頼んで、人の答えを待っているもの（値は持たない）。 */
 export type 預け物の頼み = {
@@ -912,6 +913,8 @@ export type 預け物の頼み = {
   席: string;
   訳: string;
   頼んだ時刻: string;
+  /** どの PC の席か（この PC なら空）。 */
+  機械: string;
 };
 /** 頼みの並びが変わった。 */
 export const EVENT_ROOM_SECRET_ASK = 'warifu://room-secret-ask';

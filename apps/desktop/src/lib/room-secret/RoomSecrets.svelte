@@ -29,12 +29,11 @@
     /** 見ている部屋（無ければ null）。 */
     部屋: string | null;
     /** この PC がその部屋を主催しているか（第 1 段は主催の部屋にだけ預けられる）。 */
-    主催か: boolean;
     /** 試験と撮影のための初めの並び（渡せば本体へ読みに行かない）。 */
     初めの並び?: 預け物[];
     初めの候補?: 預け物の候補[];
   }
-  let { locale, 部屋, 主催か, 初めの並び, 初めの候補 }: Props = $props();
+  let { locale, 部屋, 初めの並び, 初めの候補 }: Props = $props();
   const t = (key: MessageKey) => MESSAGES[locale][key];
 
   let 全部 = $state<預け物[]>([]);
@@ -203,7 +202,9 @@
   }
 
   function 候補の札(c: 預け物の候補): string {
-    const 印 = c.種 === '席' ? `（${t('secret.seat')}）` : c.この機械 ? '' : `（${t('secret.other')}）`;
+    // ほかの PC の席は、どの PC かも分かるように「エージェント・別の PC」と書く
+    const 札たち = [...(c.種 === '席' ? [t('secret.seat')] : []), ...(c.この機械 ? [] : [t('secret.other')])];
+    const 印 = 札たち.length > 0 ? `（${札たち.join('・')}）` : '';
     return `${c.名}${印}`;
   }
 </script>
@@ -213,9 +214,16 @@
     <legend>{t('secret.to')}</legend>
     <p class="hint">{t('secret.to.hint')}</p>
     {#each 候補 as c (`${c.種}:${c.鍵}:${c.名}`)}
-      <label class="pick">
-        <input type="checkbox" checked={選んでいるか(宛先, c)} onchange={() => (宛先 = 宛先を切り替える(宛先, c))} />
+      <!-- **古い PC の割符には渡せない**（0.1.67 まで）。選べないようにし、訳を字で言う -->
+      <label class="pick" class:old={c.古い}>
+        <input
+          type="checkbox"
+          disabled={c.古い}
+          checked={選んでいるか(宛先, c)}
+          onchange={() => (宛先 = 宛先を切り替える(宛先, c))}
+        />
         <span>{候補の札(c)}</span>
+        {#if c.古い}<span class="old-note">{t('secret.old')}</span>{/if}
       </label>
     {/each}
   </fieldset>
@@ -324,10 +332,8 @@
           <button type="button" class="quiet" onclick={やめる}>{t('secret.cancel')}</button>
         </div>
       </form>
-    {:else if 主催か}
-      <button type="button" class="add" onclick={() => void 足し始める()}><Icon name="plus" size={14} />{t('secret.add')}</button>
     {:else}
-      <p class="hint pad">{t('secret.hostOnly')}</p>
+      <button type="button" class="add" onclick={() => void 足し始める()}><Icon name="plus" size={14} />{t('secret.add')}</button>
     {/if}
   {/if}
 
@@ -424,8 +430,7 @@
     line-height: var(--text-xs-line);
     color: var(--text-tertiary);
   }
-  .empty,
-  .pad {
+  .empty {
     padding: var(--space-2) var(--space-3);
   }
   .value {
@@ -513,9 +518,21 @@
   }
   .pick {
     flex-direction: row !important;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2) !important;
     color: var(--text-primary);
+  }
+  /* 古い PC の割符には渡せない。薄くし、訳を添える（色だけで言わない） */
+  .pick.old {
+    color: var(--text-tertiary);
+  }
+  /* 訳は項目のすぐ下に、字下げして添える */
+  .old-note {
+    flex-basis: 100%;
+    margin: -4px 0 2px 1.6rem;
+    font-size: var(--text-xs-size);
+    color: var(--text-secondary);
   }
   .tail {
     display: flex;

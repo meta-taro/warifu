@@ -86,6 +86,10 @@ const SPEAKER_PLACE: &str = "meeting.speakerplace";
 const SENT_AT: &str = "meeting.sentat";
 /// **顔**（0.1.53）。その機械の人か席の顔（画像）。
 const FACE: &str = "meeting.face";
+/// **部屋の預け物の便**（0.1.68）。開けられない封を、決めた相手の機械へ運ぶ。
+const VAULT: &str = "meeting.vault";
+/// 預け物の便の荷の上限（バイト）。宛先 32 人分の封が収まる大きさ（画像と同じ）。
+pub const VAULT_MAX: usize = 512 * 1024;
 /// 顔の大きさの上限（バイト）。**送る側でも受ける側でも数える**（D15）。
 ///
 /// 置ける顔の上限（`warifu-vault` の `AVATAR_MAX_BYTES`）と同じ 64 KiB。
@@ -561,6 +565,21 @@ pub enum Notice {
         /// 画像。[`FACE_MAX`] まで。**空なら既定の顔へ戻した。**
         中身: Vec<u8>,
     },
+    /// **部屋の預け物の便**（0.1.68）。`宛` の機械へ運ぶ荷（封・頼み・答え・記録）。
+    ///
+    /// **荷は読まない。**中身は宛の機械の鍵で封をしてあり、運ぶ機械（主催）には開けられない。
+    /// 宛が線の向こうに居なければ、主催が預かって次に入ってきたときに渡す（受ける側が決める）。
+    /// 古い版（〜0.1.67）は知らない知らせとして読み飛ばす。
+    預け物 {
+        /// どの部屋か。
+        meeting: MeetingId,
+        /// 誰の機械が出したか（主催が運ぶので、経路の相手とは限らない）。
+        from: PublicKey,
+        /// どの機械へ運ぶか。
+        宛: PublicKey,
+        /// 荷。空は運ばない。[`VAULT_MAX`] まで。
+        荷: Vec<u8>,
+    },
 }
 
 /// **どう受けたか**（[`Notice::受けた`]）。
@@ -621,7 +640,8 @@ impl Notice {
             | Self::返信 { meeting, .. }
             | Self::話し手の場所 { meeting, .. }
             | Self::送った時刻 { meeting, .. }
-            | Self::顔 { meeting, .. } => *meeting,
+            | Self::顔 { meeting, .. }
+            | Self::預け物 { meeting, .. } => *meeting,
             Self::Signal(s) => s.meeting(),
         }
     }
@@ -805,6 +825,17 @@ impl Notice {
             Self::顔 {
                 from, 席, 中身, ..
             } => (FACE, 顔を詰める(from, 席, 中身)?),
+            Self::預け物 { from, 宛, 荷, .. } => {
+                // `[出した機械 32][宛 32][荷]`
+                if 荷.is_empty() || 荷.len() > VAULT_MAX {
+                    return Err(Error::Malformed);
+                }
+                let mut 塊 = Vec::with_capacity(64 + 荷.len());
+                塊.extend_from_slice(&from.to_bytes());
+                塊.extend_from_slice(&宛.to_bytes());
+                塊.extend_from_slice(荷);
+                (VAULT, 塊)
+            }
             Self::話し手の場所 {
                 from, 札, 場所, ..
             } => {
@@ -967,6 +998,7 @@ impl Notice {
             SPEAKER_PLACE => 話し手の場所を読む(meeting, 荷物),
             SENT_AT => 送った時刻を読む(meeting, 荷物),
             FACE => 顔を読む(meeting, 荷物),
+            VAULT => 預け物を読む(meeting, 荷物),
             KEY => {
                 // `[差出人 32][鍵]`。**組み立てる側と同じ検めをする**（相手が守る保証は無い）
                 let 頭: [u8; 32] = 荷物
@@ -1536,6 +1568,23 @@ fn 顔の席を検める(席: &str) -> Result<(), Error> {
         return Err(Error::Malformed);
     }
     Ok(())
+}
+
+/// `[出した機械 32][宛 32][荷]` を読む。**組み立てる側と同じ検めをする**（相手が守る保証は無い）。
+fn 預け物を読む(meeting: MeetingId, 荷物: &[u8]) -> Result<Notice, Error> {
+    if 荷物.len() <= 64 || 荷物.len() > 64 + VAULT_MAX {
+        return Err(Error::Malformed);
+    }
+    let 鍵 = |i: usize| -> Result<PublicKey, Error> {
+        let 頭: [u8; 32] = 荷物[i..i + 32].try_into().map_err(|_| Error::Malformed)?;
+        PublicKey::from_bytes(頭).map_err(|_| Error::Malformed)
+    };
+    Ok(Notice::預け物 {
+        meeting,
+        from: 鍵(0)?,
+        宛: 鍵(32)?,
+        荷: 荷物[64..].to_vec(),
+    })
 }
 
 /// `[差出人 32][席の長さ 1][席][画像]` に詰める。

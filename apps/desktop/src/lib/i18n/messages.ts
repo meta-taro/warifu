@@ -143,7 +143,8 @@ export type MessageKey =
   | 'secret.bad.purpose'
   | 'secret.bad.value'
   | 'secret.bad.to'
-  | 'secret.hostOnly'
+  | 'secret.old'
+  | 'secret.ask.from'
   | 'chat.more'
   | 'chat.earlier'
   | 'chat.less'
@@ -954,7 +955,8 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'secret.bad.purpose': '何のための値かを 1 行（200 字まで）で書いてください。',
     'secret.bad.value': '値は 1〜4096 字で、改行を入れずに入れてください。',
     'secret.bad.to': '宛先を 1 人以上選んでください。',
-    'secret.hostOnly': 'いまは、この PC が主催しているルームにだけ預けられます。',
+    'secret.old': 'この PC の割符が古いので渡せません',
+    'secret.ask.from': '{pc} の PC から',
     'chat.more': 'もっと見る',
     'chat.earlier': '前の {n} 件を読む',
     'chat.less': 'たたむ',
@@ -1672,7 +1674,8 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'secret.bad.purpose': 'Write what it is for in one line (up to 200 characters).',
     'secret.bad.value': 'Enter a value of 1–4096 characters without line breaks.',
     'secret.bad.to': 'Choose at least one recipient.',
-    'secret.hostOnly': 'For now, you can deposit only in rooms this PC hosts.',
+    'secret.old': 'Warifu on this PC is too old to receive it',
+    'secret.ask.from': 'from the PC of {pc}',
     'chat.more': 'Show more',
     'chat.earlier': 'Load {n} earlier messages',
     'chat.less': 'Show less',
@@ -2388,7 +2391,8 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'secret.bad.purpose': '请用一行（最多 200 字）写明用途。',
     'secret.bad.value': '值为 1–4096 个字符，不含换行。',
     'secret.bad.to': '请至少选择一位接收者。',
-    'secret.hostOnly': '目前只能在本机主持的房间里寄存。',
+    'secret.old': '这台电脑上的割符版本太旧，无法交付',
+    'secret.ask.from': '来自 {pc} 的电脑',
     'chat.more': '展开',
     'chat.earlier': '加载前 {n} 条',
     'chat.less': '收起',
@@ -3107,7 +3111,8 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'secret.bad.purpose': '무엇을 위한 값인지 한 줄(200자까지)로 쓰세요.',
     'secret.bad.value': '값은 줄바꿈 없이 1~4096자로 넣으세요.',
     'secret.bad.to': '받는 사람을 한 명 이상 고르세요.',
-    'secret.hostOnly': '지금은 이 PC가 주최하는 방에만 맡길 수 있습니다.',
+    'secret.old': '이 PC의 와리후가 오래되어 전달할 수 없습니다',
+    'secret.ask.from': '{pc} 의 PC에서',
     'chat.more': '더 보기',
     'chat.earlier': '이전 {n}개 불러오기',
     'chat.less': '접기',

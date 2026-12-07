@@ -32,6 +32,8 @@ pub struct RoomSecretBundle {
     pub id: String,
     /// 版。直す・取り消すたびに 1 つ上がる。
     pub version: u64,
+    /// 預けた機械の鍵（文字）。直す・取り消すのは、この機械から来たものだけを受ける。
+    pub owner: String,
     /// 対象者の機械の鍵（文字）と、その鍵宛ての封（base64）。取り消した版では「消した」の印の封。
     pub seals: Vec<(String, String)>,
 }
@@ -62,6 +64,18 @@ pub struct RoomSecretLog {
     pub pressed: String,
     /// いつ（UNIX 秒）。
     pub at: u64,
+}
+
+/// 封の束の 1 行（部屋・id・版・持ち主・鍵=封…）。
+fn 束の行(b: &RoomSecretBundle) -> Vec<String> {
+    let mut 行 = vec![
+        b.room.clone(),
+        b.id.clone(),
+        b.version.to_string(),
+        b.owner.clone(),
+    ];
+    行.extend(b.seals.iter().map(|(k, s)| format!("{k}={s}")));
+    行
 }
 
 /// タブ区切りの 1 欄に置いてよいか（空でなく、タブ・改行・制御文字を含まない）。
@@ -144,7 +158,7 @@ impl Vault {
             .預け物の行たち(&path, BUNDLES_HEADER, "預け物の封を読む")?
             .into_iter()
             .filter_map(|欄| {
-                let [部屋, id, 版, 封たち @ ..] = 欄.as_slice() else {
+                let [部屋, id, 版, 持ち主, 封たち @ ..] = 欄.as_slice() else {
                     return None;
                 };
                 let seals: Vec<(String, String)> = 封たち
@@ -155,11 +169,14 @@ impl Vault {
                     })
                     .collect();
                 let version = 版.parse().ok()?;
-                (欄か(部屋) && 欄か(id) && !seals.is_empty()).then(|| RoomSecretBundle {
-                    room: 部屋.clone(),
-                    id: id.clone(),
-                    version,
-                    seals,
+                (欄か(部屋) && 欄か(id) && 欄か(持ち主) && !seals.is_empty()).then(|| {
+                    RoomSecretBundle {
+                        room: 部屋.clone(),
+                        id: id.clone(),
+                        version,
+                        owner: 持ち主.clone(),
+                        seals,
+                    }
                 })
             })
             .collect())
@@ -173,6 +190,7 @@ impl Vault {
         let path = self.room_secret_bundles_path();
         if !欄か(&束.room)
             || !欄か(&束.id)
+            || !欄か(&束.owner)
             || 束.seals.is_empty()
             || 束
                 .seals
@@ -187,14 +205,7 @@ impl Vault {
             .filter(|b| !(b.room == 束.room && b.id == 束.id))
             .collect();
         残す.push(束.clone());
-        let 行たち: Vec<Vec<String>> = 残す
-            .iter()
-            .map(|b| {
-                let mut 行 = vec![b.room.clone(), b.id.clone(), b.version.to_string()];
-                行.extend(b.seals.iter().map(|(k, s)| format!("{k}={s}")));
-                行
-            })
-            .collect();
+        let 行たち: Vec<Vec<String>> = 残す.iter().map(束の行).collect();
         self.預け物の行を書く(&path, BUNDLES_HEADER, &行たち, "預け物の封を書く")
     }
 
@@ -370,15 +381,8 @@ impl Vault {
     pub fn forget_room_secrets(&self, 部屋: &str) -> Result<Vec<RoomSecretCopy>, Error> {
         let 束 = self.room_secret_bundles()?;
         if 束.iter().any(|b| b.room == 部屋) {
-            let 行たち: Vec<Vec<String>> = 束
-                .iter()
-                .filter(|b| b.room != 部屋)
-                .map(|b| {
-                    let mut 行 = vec![b.room.clone(), b.id.clone(), b.version.to_string()];
-                    行.extend(b.seals.iter().map(|(k, s)| format!("{k}={s}")));
-                    行
-                })
-                .collect();
+            let 行たち: Vec<Vec<String>> =
+                束.iter().filter(|b| b.room != 部屋).map(束の行).collect();
             self.預け物の行を書く(
                 &self.room_secret_bundles_path(),
                 BUNDLES_HEADER,
@@ -421,6 +425,7 @@ mod tests {
             room: 部屋.into(),
             id: id.into(),
             version: 版,
+            owner: "KEYA".into(),
             seals: vec![
                 ("KEYA".into(), "c2VhbA".into()),
                 ("KEYB".into(), "c2VhbDI".into()),
@@ -455,13 +460,13 @@ mod tests {
 
     #[test]
     fn 封の束の控えには_名前も目的も値も無い() {
-        // 書くのは id・版・鍵・封だけ。形の上で、中身を受ける欄が無いことを確かめる
+        // 書くのは id・版・預けた機械の鍵・鍵・封だけ。形の上で、中身を受ける欄が無いことを確かめる
         let v = 仮の置き場("平文");
         v.save_room_secret_bundle(&束("A", "x1", 1))
             .expect("書ける");
         let 字 = fs::read_to_string(v.room_secret_bundles_path()).expect("読める");
         let 行 = 字.lines().nth(1).expect("1 行ある");
-        assert_eq!(行, "A\tx1\t1\tKEYA=c2VhbA\tKEYB=c2VhbDI");
+        assert_eq!(行, "A\tx1\t1\tKEYA\tKEYA=c2VhbA\tKEYB=c2VhbDI");
     }
 
     #[test]

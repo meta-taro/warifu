@@ -3854,6 +3854,8 @@
   <!-- **預け物を渡すのは人**（0.1.68）。押せるのは対象者の人だけ。エージェントのカーソルでは押させない -->
   <div class="invited secret-ask" role="alertdialog" aria-live="polite" data-agent-hands-off>
     <p class="what">{format(t('secret.ask'), { who: 頼み.席 })}</p>
+    <!-- **ほかの PC の席からの頼み**（0.1.68）。どの PC の席かを字で言う -->
+    {#if 頼み.機械}<p class="hint">{format(t('secret.ask.from'), { pc: 頼み.機械 })}</p>{/if}
     <p class="hint">
       {format(t('secret.ask.what'), { name: 頼み.名前, purpose: 頼み.目的, room: 頼み.部屋の名 || 頼み.部屋.slice(0, 8) })}
     </p>
@@ -4263,7 +4265,7 @@
     />
 
     <!-- **部屋の預け物**（0.1.68）。対象者の人だけが見る。値は［見る］を押したときだけ -->
-    <RoomSecrets {locale} 部屋={見ている} 主催か={!!ルームたち.find((r) => r.id === 見ている)?.host} />
+    <RoomSecrets {locale} 部屋={見ている} />
 
     <ChatPanel {画面での名簿}
       自分の呼ばれる名={自分の呼ばれる名}

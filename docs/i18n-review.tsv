@@ -589,6 +589,7 @@ schedule.what	What it is	何の予定か	是什么日程	무슨 일정인지
 secret.add	Deposit	預ける	寄存	맡기기				
 secret.add.title	Deposit a new value	新しく預ける	寄存新的值	새 값 맡기기				
 secret.ask	{who} wants to take a shared secret	{who} が預け物を取り出したいと言っています	{who} 想取出一项寄存	{who} 이(가) 맡긴 값을 꺼내려고 합니다				
+secret.ask.from	from the PC of {pc}	{pc} の PC から	来自 {pc} 的电脑	{pc} 의 PC에서				
 secret.ask.give	Give	渡す	交给	건네기				
 secret.ask.hint	Only this one time. The value goes only to that agent, not to the chat.	渡すのはこの 1 回だけ。値はそのエージェントにだけ渡り、会話には流れません。	只此一次。值只交给该代理，不会出现在对话中。	이번 한 번만입니다. 값은 그 에이전트에게만 가고 대화에는 나오지 않습니다.				
 secret.ask.keep	Do not give	渡さない	不交给	건네지 않기				
@@ -607,7 +608,6 @@ secret.empty	Nothing in this room that you can see.	このルームに、あな�
 secret.from	From {who} to {to}	{who} から {to} へ	由 {who} 给 {to}	{who} 이(가) {to} 에게				
 secret.here	This room	このルーム	此房间	이 방				
 secret.hide	Hide	隠す	隐藏	숨기기				
-secret.hostOnly	For now, you can deposit only in rooms this PC hosts.	いまは、この PC が主催しているルームにだけ預けられます。	目前只能在本机主持的房间里寄存。	지금은 이 PC가 주최하는 방에만 맡길 수 있습니다.				
 secret.log	History	記録	记录	기록				
 secret.log.empty	Nobody has looked at it yet.	まだ誰も見ていません。	还没有人查看过。	아직 아무도 보지 않았습니다.				
 secret.log.other	{when} {who}: {what}	{when} {who}：{what}	{when} {who}：{what}	{when} {who}: {what}				
@@ -618,6 +618,7 @@ secret.mine	What I deposited	自分が預けたもの	我寄存的	내가 맡긴
 secret.mineEmpty	You have not deposited anything yet.	まだ預けたものはありません。	你还没有寄存任何东西。	아직 맡긴 것이 없습니다.				
 secret.name	Name	名前	名称	이름				
 secret.name.hint	e.g. shop-develop/admin (no spaces)	例：shop-develop/admin（空白なし）	例：shop-develop/admin（不含空格）	예: shop-develop/admin (공백 없이)				
+secret.old	Warifu on this PC is too old to receive it	この PC の割符が古いので渡せません	这台电脑上的割符版本太旧，无法交付	이 PC의 와리후가 오래되어 전달할 수 없습니다				
 secret.other	other PC	別の PC	其他电脑	다른 PC				
 secret.purpose	What it is for (one line)	何のための値か（1 行）	用途（一行）	무엇을 위한 값인지 (한 줄)				
 secret.revoke	Withdraw	取り消す	撤回	취소하기				

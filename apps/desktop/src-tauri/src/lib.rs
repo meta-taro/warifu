@@ -134,6 +134,7 @@ mod sent_at;
 mod room_group;
 mod room_secret;
 mod room_secret_ask;
+mod room_secret_net;
 mod room_name;
 mod room_rule;
 mod speaker_place;
@@ -3598,6 +3599,17 @@ fn 汲む(
                         }
                         continue;
                     }
+                    // **部屋の預け物の便**（0.1.68）。荷は開けない。自分宛てなら扱い、主催なら宛へ運ぶ
+                    if let Notice::預け物 {
+                        meeting,
+                        from,
+                        宛,
+                        荷,
+                    } = &notice
+                    {
+                        room_secret_net::届いた(&app, *meeting, *from, peer, *宛, 荷).await;
+                        continue;
+                    }
                     // **部屋の組**（0.1.67・`@男子`）。ルームの名前と同じく、主催なら、ほかの人へ配り直す
                     if let Notice::部屋の組 {
                         meeting,
@@ -3715,6 +3727,8 @@ fn 汲む(
                             room_group::新入りへ渡す(&app.state::<Bridge>(), *who, *meeting).await;
                             // **エージェントの扱いも渡す**（0.1.52）。入った人の機械でも同じように止める
                             room_rule::新入りへ渡す(&app.state::<Bridge>(), *who, *meeting).await;
+                            // **その機械宛ての預け物の封と、預かっていた便も渡す**（0.1.68）。宛でない機械へは何も渡さない
+                            room_secret_net::新入りへ渡す(&app.state::<Bridge>(), *who, *meeting).await;
                             紹介を配る(&conferences, &outbound, &addresses, me, *who, *meeting)
                                 .await;
                         } else if contacts::呼びに行かせるか(peer, *who) {
@@ -5438,6 +5452,8 @@ fn 知らせの名(n: &Notice) -> &'static str {
         Notice::書き込み { .. } => "書き込み",
         Notice::受けた { .. } => "受けた",
         Notice::反応 { .. } => "反応",
+        // **中身は出さない**（開けられない封）。種別だけ
+        Notice::預け物 { .. } => "預け物の便",
         _ => "知らない知らせ",
     }
 }
@@ -6083,6 +6099,12 @@ mod 知らせの名の試験 {
                 種: "ok".to_owned(),
                 付ける: true,
                 ミリ秒: 0,
+            },
+            Notice::預け物 {
+                meeting: 部屋,
+                from: 鍵(),
+                宛: 鍵(),
+                荷: vec![1],
             },
         ]
     }

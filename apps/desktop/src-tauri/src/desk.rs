@@ -2892,6 +2892,32 @@ async fn 組の部屋を決める(
     })
 }
 
+/// **その部屋で話したほかの機械の席**（0.1.68・預け物の宛先の候補）。（機械の鍵の全文・名札）の並び。
+///
+/// 発言の差出人は `鍵の頭…（名札）` なので、頭が当たる面々の鍵に結ぶ。当たらない・2 人に当たるものは出さない。
+pub(crate) fn 部屋で話した席(部屋: &str, 面々: &[String]) -> Vec<(String, String)> {
+    let mut 並び: Vec<(String, String)> = 直近の発言
+        .lock()
+        .map(|発言| {
+            発言
+                .iter()
+                .filter_map(|(_, 一つ)| match 一つ {
+                    FromDesk::Heard { from, room, .. } if room.as_deref() == Some(部屋) => {
+                        let (頭, 札) = crate::mention_room::席の名札を分ける(from)?;
+                        let mut 当たる = 面々.iter().filter(|k| !頭.is_empty() && k.starts_with(頭));
+                        let 鍵 = 当たる.next()?;
+                        当たる.next().is_none().then(|| (鍵.clone(), 札.trim().to_owned()))
+                    }
+                    _ => None,
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    並び.sort();
+    並び.dedup();
+    並び
+}
+
 /// **この PC の席の名札**（0.1.68・預け物の宛先の候補）。重ねず、名前の順。
 pub(crate) fn 席の名札たち() -> Vec<String> {
     let mut 並び: Vec<String> = エージェントたち
