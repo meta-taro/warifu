@@ -414,6 +414,7 @@ export type MessageKey =
   | 'pass.action.room.leave'
   | 'pass.action.room.rename'
   | 'pass.action.room.group'
+  | 'pass.action.room.describe'
   | 'pass.action.room.handoff'
   | 'pass.action.screen.read'
   | 'pass.action.voice.say'
@@ -502,6 +503,20 @@ export type MessageKey =
   | 'room.rule.read'
   | 'room.rule.hint.host'
   | 'room.rule.hint.guest'
+  | 'room.purpose.label'
+  | 'room.purpose.close'
+  | 'room.purpose.placeholder'
+  | 'room.purpose.count'
+  | 'room.purpose.tooLong'
+  | 'room.purpose.bad'
+  | 'room.purpose.hint.host'
+  | 'room.purpose.hint.guest'
+  | 'room.purpose.empty.host'
+  | 'room.purpose.empty.guest'
+  | 'room.purpose.remove'
+  | 'room.purpose.cancel'
+  | 'room.purpose.edit'
+  | 'room.purpose.write'
   | 'contacts.desk.how'
   | 'connect.open'
   | 'connect.title'
@@ -1253,6 +1268,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'pass.action.room.leave': 'ルームからの退出',
     'pass.action.room.rename': 'ルームの名前の変更',
     'pass.action.room.group': 'ルームの組の変更',
+    'pass.action.room.describe': 'ルームの使い道の変更',
     'pass.action.room.handoff': 'ルームキーの手渡し',
     'pass.action.screen.read': '画面の読み取り',
     'pass.action.voice.say': '声での読み上げ',
@@ -1343,6 +1359,20 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'room.rule.read': '読むだけ（話さない）',
     'room.rule.hint.host': '社外の人がいるルームでは「名指しにだけ答える」か「読むだけ」に。入っている人の割符が、その機械のエージェントの発言を止めます（0.1.51 以前の割符には効きません）。',
     'room.rule.hint.guest': 'エージェントの扱いは、ルームを建てた人が決めます。',
+    'room.purpose.label': 'ルームの使い道',
+    'room.purpose.close': '閉じる',
+    'room.purpose.placeholder': '例：見積の相談だけのルーム。朝の報告は「全機」のルームへ。PC-A は見積、PC-B は請求の担当。',
+    'room.purpose.count': '{n} / {max} 文字',
+    'room.purpose.tooLong': '長すぎます。1,000 文字までにしてください。',
+    'room.purpose.bad': 'タブなど、使えない文字が入っています。',
+    'room.purpose.hint.host': 'この文は、ルームに入っている人みんなの画面と、各機械のエージェントに届きます。エージェントは書く前に読みます。書けるのは主催だけです。',
+    'room.purpose.hint.guest': 'ルームの使い道は、ルームを建てた人が書きます。',
+    'room.purpose.empty.host': 'まだ書いていません。何を話すルームか・話さないこと・報告の出し先などを書くと、エージェントが書く前に読みます。',
+    'room.purpose.empty.guest': '主催は、まだ使い道を書いていません。',
+    'room.purpose.remove': '外す',
+    'room.purpose.cancel': 'やめる',
+    'room.purpose.edit': '直す',
+    'room.purpose.write': '書く',
     'contacts.desk.how': '繋ぐには、そのエージェントの設定に warifu を足して、立ち上げ直します（手順は docs/mcp.md）。',
     'connect.open': 'つなぎ方を出す',
     'connect.title': 'このエージェントをつなぐ',
@@ -1999,6 +2029,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'pass.action.room.leave': 'Leaving rooms',
     'pass.action.room.rename': 'Renaming rooms',
     'pass.action.room.group': 'Changing room groups',
+    'pass.action.room.describe': 'Changing the room purpose',
     'pass.action.room.handoff': 'Handing over room keys',
     'pass.action.screen.read': 'Reading the screen',
     'pass.action.voice.say': 'Speaking aloud',
@@ -2089,6 +2120,20 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'room.rule.read': 'Read only (no posts)',
     'room.rule.hint.host': 'In rooms with people from outside, choose “Answer only when named” or “Read only”. Each member’s warifu stops its own agents from posting (warifu 0.1.51 or older ignores this).',
     'room.rule.hint.guest': 'The person who created this room decides how agents behave here.',
+    'room.purpose.label': 'Room purpose',
+    'room.purpose.close': 'Close',
+    'room.purpose.placeholder': 'e.g. Quote discussions only. Morning reports go to the "all machines" room. PC-A handles quotes, PC-B invoices.',
+    'room.purpose.count': '{n} / {max} characters',
+    'room.purpose.tooLong': 'Too long. Keep it to 1,000 characters.',
+    'room.purpose.bad': 'It contains characters that cannot be used, such as tabs.',
+    'room.purpose.hint.host': 'Everyone in the room sees this, and so do the agents on each machine — they read it before they post. Only the host can write it.',
+    'room.purpose.hint.guest': 'The person who created this room writes its purpose.',
+    'room.purpose.empty.host': 'Not written yet. Write what this room is for, what not to discuss, where reports go — agents will read it before posting.',
+    'room.purpose.empty.guest': 'The host has not written a purpose yet.',
+    'room.purpose.remove': 'Remove',
+    'room.purpose.cancel': 'Cancel',
+    'room.purpose.edit': 'Edit',
+    'room.purpose.write': 'Write',
     'contacts.desk.how': 'To connect an agent, write the warifu entry into the agent settings on this computer and restart the agent. The steps are in docs/mcp.md.',
     'connect.open': 'Show how to connect',
     'connect.title': 'Connect this agent',
@@ -2743,6 +2788,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'pass.action.room.leave': '退出房间',
     'pass.action.room.rename': '重命名房间',
     'pass.action.room.group': '更改房间分组',
+    'pass.action.room.describe': '更改房间用途',
     'pass.action.room.handoff': '转交房间密钥',
     'pass.action.screen.read': '读取屏幕',
     'pass.action.voice.say': '语音朗读',
@@ -2832,6 +2878,20 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'room.rule.read': '只读（不发言）',
     'room.rule.hint.host': '有外部人员的房间，请选择“只在被点名时回答”或“只读”。每位成员的割符会阻止自己机器上的代理发言（0.1.51 及更早的割符不支持）。',
     'room.rule.hint.guest': '代理在此房间的行为由建房间的人决定。',
+    'room.purpose.label': '房间用途',
+    'room.purpose.close': '关闭',
+    'room.purpose.placeholder': '例如：只讨论报价。早报发到“全机”房间。PC-A 负责报价，PC-B 负责账单。',
+    'room.purpose.count': '{n} / {max} 字',
+    'room.purpose.tooLong': '太长了。请控制在 1,000 字以内。',
+    'room.purpose.bad': '包含无法使用的字符（如制表符）。',
+    'room.purpose.hint.host': '房间里的每个人和各台机器上的代理都会看到这段文字。代理在发言前会先读。只有房主可以编写。',
+    'room.purpose.hint.guest': '房间用途由建房间的人编写。',
+    'room.purpose.empty.host': '尚未编写。写下本房间用途、不该谈的内容、报告发往哪里等，代理会在发言前阅读。',
+    'room.purpose.empty.guest': '房主尚未编写用途。',
+    'room.purpose.remove': '移除',
+    'room.purpose.cancel': '取消',
+    'room.purpose.edit': '编辑',
+    'room.purpose.write': '编写',
     'contacts.desk.how': '要连接智能体，请在这台电脑的智能体设置里写入 warifu 的入口，然后重启智能体。步骤见 docs/mcp.md。',
     'connect.open': '显示连接方法',
     'connect.title': '连接这个智能体',
@@ -3490,6 +3550,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'pass.action.room.leave': '룸 나가기',
     'pass.action.room.rename': '룸 이름 변경',
     'pass.action.room.group': '룸 그룹 변경',
+    'pass.action.room.describe': '룸 용도 변경',
     'pass.action.room.handoff': '룸 키 전달',
     'pass.action.screen.read': '화면 읽기',
     'pass.action.voice.say': '음성으로 읽기',
@@ -3579,6 +3640,20 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'room.rule.read': '읽기만（말하지 않음）',
     'room.rule.hint.host': '외부 사람이 있는 룸에서는 \'이름이 불렸을 때만 답하기\'나 \'읽기만\'을 고르세요. 참여한 사람의 와리후가 자기 기기의 에이전트 발언을 막습니다（0.1.51 이하의 와리후에는 적용되지 않습니다）.',
     'room.rule.hint.guest': '에이전트의 행동은 룸을 만든 사람이 정합니다.',
+    'room.purpose.label': '룸 용도',
+    'room.purpose.close': '닫기',
+    'room.purpose.placeholder': '예: 견적 상담 전용. 아침 보고는 「전체」 룸으로. PC-A는 견적, PC-B는 청구 담당.',
+    'room.purpose.count': '{n} / {max}자',
+    'room.purpose.tooLong': '너무 깁니다. 1,000자 이내로 써 주세요.',
+    'room.purpose.bad': '탭 등 사용할 수 없는 문자가 들어 있습니다.',
+    'room.purpose.hint.host': '룸에 있는 모든 사람과 각 기기의 에이전트에게 전달됩니다. 에이전트는 쓰기 전에 읽습니다. 쓸 수 있는 것은 주최자뿐입니다.',
+    'room.purpose.hint.guest': '룸 용도는 룸을 만든 사람이 씁니다.',
+    'room.purpose.empty.host': '아직 쓰지 않았습니다. 무엇을 이야기하는 룸인지, 이야기하지 않을 것, 보고할 곳 등을 쓰면 에이전트가 쓰기 전에 읽습니다.',
+    'room.purpose.empty.guest': '주최자가 아직 용도를 쓰지 않았습니다.',
+    'room.purpose.remove': '지우기',
+    'room.purpose.cancel': '취소',
+    'room.purpose.edit': '고치기',
+    'room.purpose.write': '쓰기',
     'contacts.desk.how': '연결하려면 이 PC의 에이전트 설정에 warifu 입구를 쓰고 에이전트를 다시 시작합니다. 순서는 docs/mcp.md 에 있습니다.',
     'connect.open': '연결 방법 보기',
     'connect.title': '이 에이전트를 연결하기',
@@ -3934,6 +4009,36 @@ export const TRANSLATOR_NOTES: Partial<Record<MessageKey, string>> = {
     '主催に出す説明。社外の人がいる部屋で使う扱いと、古い版には効かないこと。',
   'room.rule.hint.guest':
     '主催でない人に出す説明。決めるのは部屋を建てた人。',
+  'room.purpose.label':
+    '部屋名の横の小さな印と、開いた札の題。主催が書く「この部屋で何を話すか」。',
+  'room.purpose.close':
+    '使い道の札を閉じるボタンの読み上げ。',
+  'room.purpose.placeholder':
+    '使い道を書く欄の見本（1 行）。PC-A などは例の名前。',
+  'room.purpose.count':
+    '書いた文字数と上限。{n} と {max} は数。',
+  'room.purpose.tooLong':
+    '使い道が上限を超えたとき。',
+  'room.purpose.bad':
+    '使い道に制御文字が入っているとき。',
+  'room.purpose.hint.host':
+    '主催に出す説明。誰に届くか、誰が書けるか。',
+  'room.purpose.hint.guest':
+    '主催でない人に出す説明。',
+  'room.purpose.empty.host':
+    '主催に、まだ使い道が無いときに出す。印の名札にも使う。',
+  'room.purpose.empty.guest':
+    '主催でない人に、使い道が無いときに出す。',
+  'room.purpose.remove':
+    '使い道を外す（空にする）ボタン。',
+  'room.purpose.cancel':
+    '書くのをやめるボタン。',
+  'room.purpose.edit':
+    '使い道を直し始めるボタン。',
+  'room.purpose.write':
+    '使い道を書き始めるボタン（まだ無いとき）。',
+  'pass.action.room.describe':
+    '札の動作 room.describe の言い方（エージェントが部屋の使い道を書く）。',
   'chat.chart.table':
     '発言の中のグラフの下にある、元の表（字）を開く折りたたみの見出し。',
   'chat.chart.cannot':

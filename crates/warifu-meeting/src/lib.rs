@@ -60,7 +60,8 @@ mod signal;
 pub use error::Error;
 pub use notice::{
     FACE_MAX, GROUP_MEMBERS_MAX, GROUP_NAME_MAX, IMAGE_MAX, INK_MAX, KEY_MAX, Notice, PRESENCE_MAX,
-    REACT_KIND_MAX, ROOM_NAME_MAX, VAULT_MAX, エージェントの扱い, 受け方,
+    REACT_KIND_MAX, ROOM_NAME_MAX, ROOM_PURPOSE_MAX, VAULT_MAX, エージェントの扱い, 受け方,
+    部屋の使い道を検める,
 };
 // **`Notice::Link` が `Report` を持っているので、ここから辿れないといけない。**
 // 2026-09-17 まで再公開しておらず、**公開の enum に入っているのに

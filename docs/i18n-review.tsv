@@ -484,6 +484,7 @@ pass.action.inbox.open.summary	Reading email summaries	メールの要約	读取
 pass.action.mail.account	Adding or removing mail accounts	メールの口を控える・外す	登记或移除邮箱	메일 등록·삭제		秘密（パスワード・API キー）は含まない。アドレスと繋ぎ先だけ。		
 pass.action.mail.send	Sending email	メールの送信	发送邮件	메일 보내기		札の名前。エージェントがメールを送る頼みを出すことを許す。送るのは人が画面で押したときだけ。		
 pass.action.profile.write	Editing the profile	名乗りの書き換え	修改个人资料	프로필 수정				
+pass.action.room.describe	Changing the room purpose	ルームの使い道の変更	更改房间用途	룸 용도 변경		札の動作 room.describe の言い方（エージェントが部屋の使い道を書く）。		
 pass.action.room.group	Changing room groups	ルームの組の変更	更改房间分组	룸 그룹 변경				
 pass.action.room.handoff	Handing over room keys	ルームキーの手渡し	转交房间密钥	룸 키 전달		エージェントが、人に聞かずにルームキーを相手へ渡すこと。「受け取る」と読める訳にしないこと。渡すのはこの PC の側である。		
 pass.action.room.invite	Issuing room keys	ルームキーの発行	签发房间密钥	룸 키 발급				
@@ -578,6 +579,20 @@ room.own	Your room	あなたのルーム	你的房间	내 룸
 room.people	In this room ({n})	このルームに入っている（{n}）	在这个房间里（{n}）	이 룸에 있음 ({n})				
 room.people.hint	Agents on other machines appear once they speak in this room.	相手の機械のエージェントは、このルームで話した分だけ出ます。	其他电脑上的智能体，在这个房间说过话后才会显示。	다른 기기의 에이전트는 이 룸에서 말한 뒤에 나옵니다.				
 room.people.host	host	主催	主持	주최				
+room.purpose.bad	It contains characters that cannot be used, such as tabs.	タブなど、使えない文字が入っています。	包含无法使用的字符（如制表符）。	탭 등 사용할 수 없는 문자가 들어 있습니다.		使い道に制御文字が入っているとき。		
+room.purpose.cancel	Cancel	やめる	取消	취소		書くのをやめるボタン。		
+room.purpose.close	Close	閉じる	关闭	닫기		使い道の札を閉じるボタンの読み上げ。		
+room.purpose.count	{n} / {max} characters	{n} / {max} 文字	{n} / {max} 字	{n} / {max}자		書いた文字数と上限。{n} と {max} は数。		
+room.purpose.edit	Edit	直す	编辑	고치기		使い道を直し始めるボタン。		
+room.purpose.empty.guest	The host has not written a purpose yet.	主催は、まだ使い道を書いていません。	房主尚未编写用途。	주최자가 아직 용도를 쓰지 않았습니다.		主催でない人に、使い道が無いときに出す。		
+room.purpose.empty.host	Not written yet. Write what this room is for, what not to discuss, where reports go — agents will read it before posting.	まだ書いていません。何を話すルームか・話さないこと・報告の出し先などを書くと、エージェントが書く前に読みます。	尚未编写。写下本房间用途、不该谈的内容、报告发往哪里等，代理会在发言前阅读。	아직 쓰지 않았습니다. 무엇을 이야기하는 룸인지, 이야기하지 않을 것, 보고할 곳 등을 쓰면 에이전트가 쓰기 전에 읽습니다.		主催に、まだ使い道が無いときに出す。印の名札にも使う。		
+room.purpose.hint.guest	The person who created this room writes its purpose.	ルームの使い道は、ルームを建てた人が書きます。	房间用途由建房间的人编写。	룸 용도는 룸을 만든 사람이 씁니다.		主催でない人に出す説明。		
+room.purpose.hint.host	Everyone in the room sees this, and so do the agents on each machine — they read it before they post. Only the host can write it.	この文は、ルームに入っている人みんなの画面と、各機械のエージェントに届きます。エージェントは書く前に読みます。書けるのは主催だけです。	房间里的每个人和各台机器上的代理都会看到这段文字。代理在发言前会先读。只有房主可以编写。	룸에 있는 모든 사람과 각 기기의 에이전트에게 전달됩니다. 에이전트는 쓰기 전에 읽습니다. 쓸 수 있는 것은 주최자뿐입니다.		主催に出す説明。誰に届くか、誰が書けるか。		
+room.purpose.label	Room purpose	ルームの使い道	房间用途	룸 용도		部屋名の横の小さな印と、開いた札の題。主催が書く「この部屋で何を話すか」。		
+room.purpose.placeholder	e.g. Quote discussions only. Morning reports go to the "all machines" room. PC-A handles quotes, PC-B invoices.	例：見積の相談だけのルーム。朝の報告は「全機」のルームへ。PC-A は見積、PC-B は請求の担当。	例如：只讨论报价。早报发到“全机”房间。PC-A 负责报价，PC-B 负责账单。	예: 견적 상담 전용. 아침 보고는 「전체」 룸으로. PC-A는 견적, PC-B는 청구 담당.		使い道を書く欄の見本（1 行）。PC-A などは例の名前。		
+room.purpose.remove	Remove	外す	移除	지우기		使い道を外す（空にする）ボタン。		
+room.purpose.tooLong	Too long. Keep it to 1,000 characters.	長すぎます。1,000 文字までにしてください。	太长了。请控制在 1,000 字以内。	너무 깁니다. 1,000자 이내로 써 주세요.		使い道が上限を超えたとき。		
+room.purpose.write	Write	書く	编写	쓰기		使い道を書き始めるボタン（まだ無いとき）。		
 room.rule.hint.guest	The person who created this room decides how agents behave here.	エージェントの扱いは、ルームを建てた人が決めます。	代理在此房间的行为由建房间的人决定。	에이전트의 행동은 룸을 만든 사람이 정합니다.		主催でない人に出す説明。決めるのは部屋を建てた人。		
 room.rule.hint.host	In rooms with people from outside, choose “Answer only when named” or “Read only”. Each member’s warifu stops its own agents from posting (warifu 0.1.51 or older ignores this).	社外の人がいるルームでは「名指しにだけ答える」か「読むだけ」に。入っている人の割符が、その機械のエージェントの発言を止めます（0.1.51 以前の割符には効きません）。	有外部人员的房间，请选择“只在被点名时回答”或“只读”。每位成员的割符会阻止自己机器上的代理发言（0.1.51 及更早的割符不支持）。	외부 사람이 있는 룸에서는 '이름이 불렸을 때만 답하기'나 '읽기만'을 고르세요. 참여한 사람의 와리후가 자기 기기의 에이전트 발언을 막습니다（0.1.51 이하의 와리후에는 적용되지 않습니다）.		主催に出す説明。社外の人がいる部屋で使う扱いと、古い版には効かないこと。		
 room.rule.label	Agents in this room	このルームのエージェント	这个房间的代理	이 룸의 에이전트		ルームの欄で、そのルームのエージェントの扱いを選ぶ所の見出し。		

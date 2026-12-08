@@ -2325,6 +2325,38 @@ fn ルームの扱いはルームごとに持ち_ふつうに戻すと行を消�
     );
 }
 
+// ── 部屋の使い道（0.1.69） ──
+
+#[test]
+fn 部屋の使い道は改行と逆斜線を含んだまま往復し_空にすると行を消す() {
+    let dir = 仮の置き場("room-purposes");
+    let vault = Vault::at(&dir);
+    assert!(vault.room_purposes().expect("読める").is_empty());
+    let 文 = "朝の報告はこの部屋へ。\n- 話さない：お客の名前\n- 道: C:\\work\\n は字のまま";
+    vault.save_room_purpose("ROOM-A", 文).expect("書ける");
+    vault
+        .save_room_purpose("ROOM-B", "見積だけ")
+        .expect("書ける");
+    vault
+        .save_room_purpose("ROOM-B", "見積と請求")
+        .expect("書ける");
+    assert_eq!(
+        Vault::at(&dir).room_purposes().expect("読める"),
+        vec![
+            ("ROOM-A".to_owned(), 文.to_owned()),
+            ("ROOM-B".to_owned(), "見積と請求".to_owned())
+        ]
+    );
+    // 1 部屋 1 行（改行が行を割っていない）
+    let 中身 = std::fs::read_to_string(vault.room_purposes_path()).expect("読める");
+    assert_eq!(中身.lines().count(), 3);
+    vault.save_room_purpose("ROOM-A", "").expect("書ける");
+    assert_eq!(
+        vault.room_purposes().expect("読める"),
+        vec![("ROOM-B".to_owned(), "見積と請求".to_owned())]
+    );
+}
+
 /// **送れる差出人（別名）**（0.1.63）。人が口ごとに足し、足していない差出人では送らない。
 #[test]
 fn 送れる差出人を口ごとに足し_外し_口の控えとは別に残す() {

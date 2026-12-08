@@ -72,6 +72,7 @@ fn 全部許す() -> Gate {
         "room.kick",
         "room.join",
         "chat.export",
+        "room.describe",
     ] {
         関所.issue(Grant::new(
             subject(),
@@ -210,6 +211,11 @@ fn 机を立てる(mut 待ち: 受け口) -> tokio::task::JoinHandle<Vec<String>
                 ToDesk::組を聞く { .. } => Some(FromDesk::組たち {
                     部屋: "ROOMAAAAAAAAAAAAAAAAAAAAAA".to_owned(),
                     組: vec![],
+                }),
+                // 0.1.69：部屋の使い道。書いた返りは、その部屋のいまの文
+                ToDesk::使い道を書く { 文, .. } => Some(FromDesk::使い道 {
+                    部屋: "ROOMAAAAAAAAAAAAAAAAAAAAAA".to_owned(),
+                    文,
                 }),
                 // 0.1.68：部屋の預け物。聞いたら 1 件、頼んだら「まだ」、待ったら値
                 ToDesk::預け物を聞く { .. } => Some(FromDesk::預け物たち {
@@ -698,6 +704,20 @@ async fn 口を全部_1回ずつ呼ぶ() {
             .await
         ),
     ));
+    let 書いた = 口
+        .room_describe(Parameters(warifu_mcp::RoomDescribeArgs {
+            room: None,
+            text: "朝の報告はこの部屋へ".to_owned(),
+        }))
+        .await;
+    assert!(
+        書いた
+            .as_deref()
+            .unwrap_or("")
+            .contains("使い道を書きました"),
+        "room_describe が書いたと言っていない: {書いた:?}"
+    );
+    結果.push(("room_describe", format!("{書いた:?}")));
     結果.push((
         "room_group_list",
         format!(

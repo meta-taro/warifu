@@ -137,6 +137,7 @@ mod room_secret;
 mod room_secret_ask;
 mod room_secret_net;
 mod room_name;
+mod room_purpose;
 mod room_rule;
 mod speaker_place;
 #[cfg(test)]
@@ -3642,6 +3643,16 @@ fn 汲む(
                         room_rule::届いた(&app, *meeting, peer, 部屋の主催, *扱い);
                         continue;
                     }
+                    // **部屋の使い道**（0.1.69）。扱いと同じく、主催からのものだけを受ける
+                    if let Notice::部屋の使い道 { meeting, 文 } = &notice {
+                        if !conferences.lock().await.contains_key(meeting) {
+                            記録!("部屋の使い道を捨てました（居ないルームあて）");
+                            continue;
+                        }
+                        let 部屋の主催 = 主催たち.lock().await.get(meeting).copied();
+                        room_purpose::届いた(&app, *meeting, peer, 部屋の主催, 文);
+                        continue;
+                    }
                     // **合言葉を受け取ってしまう**（**D118**）。
                     //
                     // **主催以外から来たものは捨てる。**合言葉は主催が決めるものであり、
@@ -3728,6 +3739,8 @@ fn 汲む(
                             room_group::新入りへ渡す(&app.state::<Bridge>(), *who, *meeting).await;
                             // **エージェントの扱いも渡す**（0.1.52）。入った人の機械でも同じように止める
                             room_rule::新入りへ渡す(&app.state::<Bridge>(), *who, *meeting).await;
+                            // **部屋の使い道も渡す**（0.1.69）。入った人の席も、書く前に読める
+                            room_purpose::新入りへ渡す(&app.state::<Bridge>(), *who, *meeting).await;
                             // **その機械宛ての預け物の封と、預かっていた便も渡す**（0.1.68）。宛でない機械へは何も渡さない
                             room_secret_net::新入りへ渡す(&app.state::<Bridge>(), *who, *meeting).await;
                             紹介を配る(&conferences, &outbound, &addresses, me, *who, *meeting)
@@ -5188,6 +5201,8 @@ pub(crate) async fn 部屋を畳む(bridge: &Bridge, meeting: MeetingId) {
     影へ(bridge, warifu_app::room::入り口::畳む { 部屋: meeting }).await;
     // **その部屋の組も消す**（0.1.67）。使わない控えを持ち続けない
     room_group::畳む(&meeting.to_string());
+    // **その部屋の使い道も消す**（0.1.69）
+    room_purpose::畳む(&meeting.to_string());
     // **その部屋の預け物も消す**（0.1.68）。封の束・写し（OS の置き場から）・見た記録
     room_secret::畳む(&meeting.to_string());
     // **その部屋の合言葉も落とす**（**D118**）——
@@ -5446,6 +5461,7 @@ fn 知らせの名(n: &Notice) -> &'static str {
         Notice::RoomName { .. } => "ルームの名前",
         Notice::部屋の組 { .. } => "部屋の組",
         Notice::RoomRule { .. } => "ルームでのエージェントの扱い",
+        Notice::部屋の使い道 { .. } => "部屋の使い道",
         Notice::話し手の場所 { .. } => "話し手の場所",
         // **中身は出さない**（画像）。種別だけ
         Notice::顔 { .. } => "顔",
@@ -5823,6 +5839,8 @@ pub fn run() {
             room_group::room_groups,
             room_rule::room_rules,
             room_rule::set_room_rule,
+            room_purpose::room_purposes,
+            room_purpose::set_room_purpose,
             postbox::postbox,
             postbox::set_postbox,
             postbox::fetch_postbox,
@@ -6061,6 +6079,10 @@ mod 知らせの名の試験 {
             Notice::RoomRule {
                 meeting: 部屋,
                 扱い: warifu_meeting::エージェントの扱い::読むだけ,
+            },
+            Notice::部屋の使い道 {
+                meeting: 部屋,
+                文: "朝の報告はここへ".to_owned(),
             },
             Notice::話し手の場所 {
                 meeting: 部屋,

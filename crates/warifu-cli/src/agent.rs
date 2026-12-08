@@ -179,6 +179,7 @@ pub async fn 待つ(設: &設定) -> Result<(), Box<dyn std::error::Error>> {
             任されも聞く: false,
             承認も聞く: false,
             組も聞く: false,
+            使い道も聞く: false,
         }
         .書く(),
     )
@@ -226,6 +227,7 @@ pub async fn 待つ(設: &設定) -> Result<(), Box<dyn std::error::Error>> {
                             任されも聞く: false,
                             承認も聞く: false,
                             組も聞く: false,
+                            使い道も聞く: false,
                         }
                         .書く(),
                     )

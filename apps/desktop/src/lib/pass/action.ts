@@ -14,6 +14,7 @@ const 言い方: Record<string, MessageKey> = {
   'room.leave': 'pass.action.room.leave',
   'room.rename': 'pass.action.room.rename',
   'room.group': 'pass.action.room.group',
+  'room.describe': 'pass.action.room.describe',
   'room.handoff': 'pass.action.room.handoff',
   'screen.read': 'pass.action.screen.read',
   'screen.act': 'pass.action.screen.act',

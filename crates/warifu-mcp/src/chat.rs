@@ -103,6 +103,10 @@ pub struct Chat {
     ///
     /// `@組` で呼ばれたかは、ここにある組と自分の名で見分ける（`warifu_desk::組で呼ばれる名`）。
     組の控え: 組の棚,
+    /// **居る部屋の使い道**（0.1.69）。机が `使い道が変わった` で流すたびに控える。
+    ///
+    /// `room_status` / `room_list` に全文を出し、`chat_read` の頭には見せていない分だけを出す（`purpose`）。
+    使い道の控え: Arc<Mutex<crate::purpose::使い道の棚>>,
     /// **`@` で呼ばれて知らせた発言と、知らせた時**（12-07・`followup`）。読まないまま 10 分たったら起こし直す
     呼ばれた控え: Arc<Mutex<Vec<(FromDesk, std::time::Instant)>>>,
     /// **`@` を書いて流した発言**（12-07・`followup`）。10 分たったら、同じ機械の名指しした席が読んだかを見る
@@ -249,6 +253,8 @@ impl Chat {
                 承認も聞く: true,
                 // **部屋の組が変わったら知らせてもらう**（0.1.67・`@男子` の見分けに使う）
                 組も聞く: true,
+                // **部屋の使い道が変わったら知らせてもらう**（0.1.69・room_status と chat_read の頭に出す）
+                使い道も聞く: true,
             }
             .書く(),
         )
@@ -262,6 +268,8 @@ impl Chat {
         let 名の写し = Arc::clone(&呼ばれる名);
         let 組の控え: 組の棚 = Arc::new(Mutex::new(HashMap::new()));
         let 組の写し = Arc::clone(&組の控え);
+        let 使い道の控え: Arc<Mutex<crate::purpose::使い道の棚>> = Arc::default();
+        let 使い道の写し = Arc::clone(&使い道の控え);
         let mut 名乗り直し = 名乗りの下げ方(名乗り, どこから);
 
         let (送り, mut 受け) = mpsc::channel::<ToDesk>(送り待ちの数);
@@ -302,6 +310,11 @@ impl Chat {
                                 // **部屋の組は控えるだけ**（0.1.67）。発言として積まない
                                 if let Ok(FromDesk::組が変わった { 部屋, 組 }) = FromDesk::読む(&行) {
                                     組を控える(&組の写し, 部屋, &組);
+                                    continue;
+                                }
+                                // **部屋の使い道も控えるだけ**（0.1.69）。頭に出すのは chat_read のとき
+                                if let Ok(FromDesk::使い道が変わった { 部屋, 文 }) = FromDesk::読む(&行) {
+                                    使い道の写し.lock().expect("毒されていない").控える(部屋, &文);
                                     continue;
                                 }
                                 // **どの部屋から来たかを覚える**（返事をそこへ返すため）
@@ -346,6 +359,7 @@ impl Chat {
             最後に呼ばれた部屋,
             部屋を使える,
             組の控え,
+            使い道の控え,
             告げ残し: Arc::new(Mutex::new(None)),
             呼ばれた控え: Arc::new(Mutex::new(Vec::new())),
             呼んだ控え: Arc::new(Mutex::new(Vec::new())),
@@ -1103,6 +1117,54 @@ impl Chat {
                 "この機械が想定しない返事をしました: {他:?}"
             ))),
         }
+    }
+
+    /// **部屋の使い道を書く**（0.1.69）。空なら外す。部屋の id（全文）と、いまの文を返す。
+    ///
+    /// # Errors
+    /// 机が断った（主催でない・居ない部屋・札が無い・形が悪い）か、返事が来ない（古い机）。
+    pub async fn 使い道を書く(
+        &self,
+        部屋: Option<&str>,
+        文: &str,
+    ) -> Result<(String, String), crate::ToolError> {
+        let 行 = ToDesk::使い道を書く {
+            部屋: 部屋.map(|r| r.trim().to_owned()),
+            文: 文.to_owned(),
+        };
+        match self.頼んで待つ(行, 使い道の返事, 返事を待つ秒).await? {
+            FromDesk::使い道 { 部屋, 文 } => {
+                self.使い道の控え
+                    .lock()
+                    .expect("毒されていない")
+                    .控える(部屋.clone(), &文);
+                Ok((部屋, 文))
+            }
+            FromDesk::Denied { why } => Err(crate::ToolError::Unavailable(why)),
+            他 => Err(crate::ToolError::Unavailable(format!(
+                "この機械が想定しない返事をしました: {他:?}"
+            ))),
+        }
+    }
+
+    /// **控えた部屋の使い道**（0.1.69）。無ければ `None`。
+    #[must_use]
+    pub fn 使い道(&self, 部屋: &str) -> Option<String> {
+        self.使い道の控え
+            .lock()
+            .expect("毒されていない")
+            .文(部屋)
+            .map(str::to_owned)
+    }
+
+    /// **まだこの席に見せていない使い道**を、`chat_read` / `chat_wait` の頭に付ける形で取り出す（0.1.69）。
+    pub(crate) fn 使い道の頭を取る(&self) -> String {
+        let 分 = self
+            .使い道の控え
+            .lock()
+            .expect("毒されていない")
+            .まだ見せていない分を取る();
+        crate::purpose::頭に置く(&分)
     }
 
     /// **部屋の預け物を聞く**（0.1.68）。この席が宛先のものだけが返る。
@@ -2216,6 +2278,9 @@ fn 預け物たちの返事(中身: &FromDesk) -> bool {
 fn 預け物の返事(中身: &FromDesk) -> bool {
     matches!(中身, FromDesk::預け物 { .. } | FromDesk::Denied { .. })
 }
+fn 使い道の返事(中身: &FromDesk) -> bool {
+    matches!(中身, FromDesk::使い道 { .. } | FromDesk::Denied { .. })
+}
 fn 組の返事(中身: &FromDesk) -> bool {
     matches!(中身, FromDesk::組たち { .. } | FromDesk::Denied { .. })
 }
@@ -2307,6 +2372,27 @@ pub fn 部屋の一覧の言い方(部屋: &[warifu_desk::部屋の行]) -> Stri
                     .as_deref()
                     .map(|扱い| format!("\tエージェントは{扱い}（主催が決めた）"))
                     .unwrap_or_default()
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+/// **部屋の一覧に、部屋ごとの使い道（全文）を添える**（0.1.69・`room_list`）。使い道の無い部屋は 1 行のまま。
+#[must_use]
+pub fn 使い道も添えて並べる(
+    部屋: &[warifu_desk::部屋の行],
+    使い道: &dyn Fn(&str) -> Option<String>,
+) -> String {
+    if 部屋.is_empty() {
+        return 部屋の一覧の言い方(部屋);
+    }
+    部屋
+        .iter()
+        .map(|r| {
+            format!(
+                "{}{}",
+                部屋の一覧の言い方(std::slice::from_ref(r)),
+                crate::purpose::一覧に添える(使い道(&r.id).as_deref())
             )
         })
         .collect::<Vec<_>>()
@@ -2425,6 +2511,8 @@ fn 仕分ける(
             | FromDesk::名付けた { .. }
             // **部屋の組も返事である**（0.1.67・`room_group_*` の返り）
             | FromDesk::組たち { .. }
+            // **使い道を書いた返りも返事である**（0.1.69・`room_describe` の返り）
+            | FromDesk::使い道 { .. }
             // **部屋の預け物も返事である**（0.1.68・`secret_*` の返り）
             | FromDesk::預け物たち { .. }
             | FromDesk::預け物 { .. }
@@ -2600,9 +2688,10 @@ fn 名乗りの下げ方(場所: Option<String>, どこから: Option<u64>) -> V
         任されも聞く: false,
         承認も聞く: false,
         組も聞く: false,
+        使い道も聞く: false,
     };
-    // 0.1.57〜0.1.66 の机（承認まで）・0.1.44〜0.1.56 の机（任されまで）・0.1.43 の机・0.1.42 の机・
-    // 0.1.41 の机・0.1.40 の机・それより前
+    // 0.1.67〜0.1.68 の机（組まで）・0.1.57〜0.1.66 の机（承認まで）・0.1.44〜0.1.56 の机（任されまで）・
+    // 0.1.43 の机・0.1.42 の机・0.1.41 の机・0.1.40 の机・それより前
     vec![
         ToDesk::Listen {
             場所: 場所.clone(),
@@ -2613,7 +2702,20 @@ fn 名乗りの下げ方(場所: Option<String>, どこから: Option<u64>) -> V
             読みも聞く: true,
             任されも聞く: true,
             承認も聞く: true,
+            組も聞く: true,
+            使い道も聞く: false,
+        },
+        ToDesk::Listen {
+            場所: 場所.clone(),
+            どこから,
+            部屋も聞く: true,
+            点検も聞く: true,
+            届かない先も聞く: true,
+            読みも聞く: true,
+            任されも聞く: true,
+            承認も聞く: true,
             組も聞く: false,
+            使い道も聞く: false,
         },
         ToDesk::Listen {
             場所: 場所.clone(),
@@ -2625,6 +2727,7 @@ fn 名乗りの下げ方(場所: Option<String>, どこから: Option<u64>) -> V
             任されも聞く: true,
             承認も聞く: false,
             組も聞く: false,
+            使い道も聞く: false,
         },
         形(true, true, true, true),
         形(true, true, true, false),
@@ -2995,6 +3098,9 @@ pub fn 部屋ごとの宛ても見て並べる(
             // **部屋の組も会話の行ではない**（0.1.67）
             | FromDesk::組たち { .. }
             | FromDesk::組が変わった { .. }
+            // **部屋の使い道も会話の行ではない**（0.1.69・頭に出すのは chat_read）
+            | FromDesk::使い道 { .. }
+            | FromDesk::使い道が変わった { .. }
             // **預け物は会話の行ではない。値を会話に並べない**（0.1.68）
             | FromDesk::預け物たち { .. }
             | FromDesk::預け物 { .. } => String::new(),
@@ -3483,12 +3589,23 @@ mod tests {
         .書く();
         let まだ = Arc::new(Mutex::new(None));
         let mut 控え = 名乗りの下げ方(Some("docs".to_owned()), None);
+        // 0.1.67〜0.1.68 の机（組まで・使い道は知らない）
+        assert!(matches!(
+            古い机に断られたら名乗り直す(&断り, &まだ, &mut 控え),
+            Some(ToDesk::Listen {
+                承認も聞く: true,
+                組も聞く: true,
+                使い道も聞く: false,
+                ..
+            })
+        ));
         // 0.1.57〜0.1.66 の机（承認まで・組は知らない）
         assert!(matches!(
             古い机に断られたら名乗り直す(&断り, &まだ, &mut 控え),
             Some(ToDesk::Listen {
                 承認も聞く: true,
                 組も聞く: false,
+                使い道も聞く: false,
                 ..
             })
         ));
@@ -3499,6 +3616,7 @@ mod tests {
                 任されも聞く: true,
                 承認も聞く: false,
                 組も聞く: false,
+                使い道も聞く: false,
                 ..
             })
         ));
@@ -3511,6 +3629,7 @@ mod tests {
                 任されも聞く: false,
                 承認も聞く: false,
                 組も聞く: false,
+                使い道も聞く: false,
                 ..
             }) => Some((部屋も聞く, 点検も聞く, 届かない先も聞く)),
             _ => None,
@@ -3523,6 +3642,7 @@ mod tests {
                 任されも聞く: false,
                 承認も聞く: false,
                 組も聞く: false,
+                使い道も聞く: false,
                 ..
             })
         ));

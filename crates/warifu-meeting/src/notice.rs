@@ -80,6 +80,10 @@ pub const GROUP_NAME_MAX: usize = 64;
 pub const GROUP_MEMBERS_MAX: usize = 64;
 /// **ルームでのエージェントの扱い**（0.1.52）。主催が決め、居る人みんなで同じ扱いを持つ。
 const ROOM_RULE: &str = "meeting.roomrule";
+/// **部屋の使い道**（0.1.69）。主催が書き、居る人みんなで同じ文を持つ（掲示板の 1 番目の書き込みのように）。
+const ROOM_PURPOSE: &str = "meeting.roompurpose";
+/// 部屋の使い道の長さ（**文字**）。何を話すか・誰が何の役か・報告の出し先が収まる長さ。
+pub const ROOM_PURPOSE_MAX: usize = 1000;
 /// **話し手の場所**（0.1.52）。エージェントの名札と、起動した場所（机に名乗った名）を結ぶ。
 const SPEAKER_PLACE: &str = "meeting.speakerplace";
 /// **送った時刻**（0.1.53）。その発言を、送った側の時計でいつ出したか。
@@ -389,6 +393,18 @@ pub enum Notice {
         /// 扱い。
         扱い: エージェントの扱い,
     },
+    /// **部屋の使い道**（0.1.69）。この部屋で何を話すか・話さないか、誰が何の役で居るか、報告はどこへ出すか。
+    ///
+    /// **主催だけが書く。**主催が配り、新しく入った人へも渡す。受け取る側は、主催からのものだけを受ける
+    /// （ゲストが書き換えて、ほかの人のエージェントの振る舞いを変えられないように）。
+    /// **空なら、使い道を外す**（外したことも伝わる必要がある）。改行は通し、ほかの制御文字は通さない。
+    /// 古い版（〜0.1.68）は知らない知らせとして読み飛ばす（その機械には使い道が出ない）。
+    部屋の使い道 {
+        /// どのルームか。
+        meeting: MeetingId,
+        /// 使い道の文。[`ROOM_PURPOSE_MAX`] 文字まで。
+        文: String,
+    },
     /// **その部屋の文字を、ここまで持っている**（0.1.42）。入り直す客が、参加より先に主催へ送る。
     ///
     /// 線が黙って切れると、主催が気づくまで（およそ 30 秒）に配った文字は、どこにも届かず消える。
@@ -631,6 +647,7 @@ impl Notice {
             | Self::RoomName { meeting, .. }
             | Self::部屋の組 { meeting, .. }
             | Self::RoomRule { meeting, .. }
+            | Self::部屋の使い道 { meeting, .. }
             | Self::Since { meeting, .. }
             | Self::追いついた { meeting, .. }
             | Self::Presence { meeting, .. }
@@ -907,6 +924,10 @@ impl Notice {
                 (ROOM_GROUP, 塊)
             }
             Self::RoomRule { 扱い, .. } => (ROOM_RULE, vec![扱い.数()]),
+            Self::部屋の使い道 { 文, .. } => {
+                部屋の使い道を検める(文)?;
+                (ROOM_PURPOSE, 文.as_bytes().to_vec())
+            }
             Self::Link { report, .. } => {
                 let mut 塊 = Vec::with_capacity(LINK_LEN);
                 塊.extend_from_slice(&report.uplink_bps().to_be_bytes());
@@ -1082,6 +1103,12 @@ impl Notice {
                     面々,
                 })
             }
+            // `[文]`。**組み立てる側と同じ検めをする**
+            ROOM_PURPOSE => {
+                let 文 = String::from_utf8(荷物.to_vec()).map_err(|_| Error::Malformed)?;
+                部屋の使い道を検める(&文)?;
+                Ok(Self::部屋の使い道 { meeting, 文 })
+            }
             // `[扱い 1]`。**知らない数は捨てる**（新しい版が足した扱いを、古い扱いに読み替えない）
             ROOM_RULE => match 荷物 {
                 [n] => Ok(Self::RoomRule {
@@ -1144,6 +1171,17 @@ fn 鍵を検める(鍵: &str) -> Result<(), Error> {
 }
 
 /// ルームの名前として運べるか。**長すぎず、行と欄を壊さない。**空は通す（外したこと）。
+/// 部屋の使い道として運べるか。**[`ROOM_PURPOSE_MAX`] 文字まで・改行のほかの制御文字を通さない。**空は通す（外したこと）。
+///
+/// # Errors
+/// 長すぎるか、改行のほかの制御文字（タブ・CR など）を含むとき。
+pub fn 部屋の使い道を検める(文: &str) -> Result<(), Error> {
+    if 文.chars().count() > ROOM_PURPOSE_MAX || 文.chars().any(|c| c.is_control() && c != '\n') {
+        return Err(Error::Malformed);
+    }
+    Ok(())
+}
+
 fn ルームの名前を検める(名前: &str) -> Result<(), Error> {
     if 名前.len() > ROOM_NAME_MAX || 名前.chars().any(char::is_control) {
         return Err(Error::Malformed);

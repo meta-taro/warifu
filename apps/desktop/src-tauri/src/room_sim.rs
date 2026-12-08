@@ -57,6 +57,8 @@ struct 機械 {
     控えた名簿: HashMap<MeetingId, HashSet<PublicKey>>,
     /// `room-groups.tsv`（0.1.67）。居る部屋の組（`@男子`）。主催も客も控える
     組: HashMap<MeetingId, BTreeMap<String, Vec<String>>>,
+    /// `room-purposes.tsv`（0.1.69）。居る部屋の使い道。主催も客も控える
+    使い道: HashMap<MeetingId, String>,
     // ── 起動で消える（`kick.rs` の締め出し）──
     /// 主催が外した相手（部屋ごと）
     締め出し: HashMap<MeetingId, HashSet<PublicKey>>,
@@ -77,6 +79,7 @@ impl 機械 {
             戸口: HashSet::new(),
             控えた名簿: HashMap::new(),
             組: HashMap::new(),
+            使い道: HashMap::new(),
             締め出し: HashMap::new(),
         }
     }
@@ -93,6 +96,15 @@ impl 機械 {
             棚.remove(名前);
         } else {
             棚.insert(名前.to_owned(), 面々.to_vec());
+        }
+    }
+
+    /// 使い道を控える（`Vault::save_room_purpose`）。空なら消す。
+    fn 使い道を控える(&mut self, 部屋: MeetingId, 文: &str) {
+        if 文.is_empty() {
+            self.使い道.remove(&部屋);
+        } else {
+            self.使い道.insert(部屋, 文.to_owned());
         }
     }
 
@@ -324,6 +336,13 @@ impl 網 {
         for (名前, 面々) in 組たち {
             self.組が届く(客, 主催, 主催の鍵, 部屋, &名前, &面々);
         }
+        // 主催：入った客へ、いまの使い道を渡す（0.1.69・`room_purpose::新入りへ渡す`）。空でも渡す
+        let 使い道 = self.機械たち[主催]
+            .使い道
+            .get(&部屋)
+            .cloned()
+            .unwrap_or_default();
+        self.使い道が届く(客, 主催, 部屋, &使い道);
         Some(部屋)
     }
 
@@ -342,6 +361,44 @@ impl 網 {
                 self.組が届く(j, i, 自分, 部屋, 名前, 面々);
             }
         }
+    }
+
+    /// **使い道を書く**（0.1.69・`room_purpose::書く`）。主催でなければ断る（`false`）。
+    /// 控えて、その部屋の相手（線のある相手）へ渡す。
+    fn 使い道を書く(&mut self, i: usize, 部屋: MeetingId, 文: &str) -> bool {
+        let 自分 = self.機械たち[i].鍵;
+        let 主催 = self.機械たち[i].主催たち.get(&部屋).copied();
+        if !crate::room_purpose::書けるか(自分, 主催) {
+            return false;
+        }
+        let 文 = crate::room_purpose::揃える(文);
+        self.機械たち[i].使い道を控える(部屋, &文);
+        let 相手たち: Vec<PublicKey> = self.機械たち[i]
+            .棚
+            .get(&部屋)
+            .map(|c| c.members().iter().copied().filter(|k| *k != 自分).collect())
+            .unwrap_or_default();
+        for k in 相手たち {
+            let j = self.番号(k);
+            if self.繋がっている(i, j) {
+                self.使い道が届く(j, i, 部屋, &文);
+            }
+        }
+        true
+    }
+
+    /// **使い道が届いた**（0.1.69・lib.rs の受け口と `room_purpose::届いた`）。
+    /// 居ない部屋あて・主催から直に来たのでないものは捨てる。配り直しはしない（書くのは主催だけなので、主催が全員へ渡す）。
+    fn 使い道が届く(&mut self, j: usize, 経路: usize, 部屋: MeetingId, 文: &str) {
+        if !self.機械たち[j].起きている || !self.機械たち[j].棚.contains_key(&部屋)
+        {
+            return;
+        }
+        let 主催 = self.機械たち[j].主催たち.get(&部屋).copied();
+        if !crate::room_purpose::受け取るか(self.機械たち[経路].鍵, 主催) {
+            return;
+        }
+        self.機械たち[j].使い道を控える(部屋, 文);
     }
 
     /// **組が届いた**（0.1.67・lib.rs の受け口と `room_group::届いた`）。
@@ -560,6 +617,8 @@ impl 網 {
         m.控えた名簿.remove(&部屋);
         // 0.1.67：その部屋の組も消す（`room_group::畳む`）
         m.組.remove(&部屋);
+        // 0.1.69：その部屋の使い道も消す（`room_purpose::畳む`）
+        m.使い道.remove(&部屋);
         if m.見ている == Some(部屋) {
             m.見ている = m.棚.keys().next().copied();
         }
@@ -1131,4 +1190,67 @@ fn 調べ_取り残し() {
         網.落ち着くまで(1);
         見せる(&網, &format!("{n} 周"));
     }
+}
+
+// ── 部屋の使い道（0.1.69） ──
+
+#[test]
+fn 主催が書いた使い道は客みんなに届き_客は書けない() {
+    let mut 網 = 主催と客(2);
+    let 部屋 = 網.機械たち[0].見ている.unwrap();
+    assert!(網.使い道を書く(0, 部屋, "朝の報告はここへ\r\n- お客の名前は書かない"));
+    for i in 0..3 {
+        assert_eq!(
+            網.機械たち[i].使い道.get(&部屋).map(String::as_str),
+            Some("朝の報告はここへ\n- お客の名前は書かない"),
+            "{i} 番にも同じ文"
+        );
+    }
+    // 客は書けない（ほかの人の席の振る舞いを変えられない）
+    assert!(!網.使い道を書く(1, 部屋, "雑談の部屋"));
+    // 客が主催へ送りつけても、主催もほかの客も受けない
+    網.使い道が届く(0, 1, 部屋, "雑談の部屋");
+    網.使い道が届く(2, 1, 部屋, "雑談の部屋");
+    for i in 0..3 {
+        assert_eq!(
+            網.機械たち[i].使い道.get(&部屋).map(String::as_str),
+            Some("朝の報告はここへ\n- お客の名前は書かない"),
+            "{i} 番は主催の文のまま"
+        );
+    }
+    // 外すのも同じ道
+    assert!(網.使い道を書く(0, 部屋, "  "));
+    for i in 0..3 {
+        assert_eq!(網.機械たち[i].使い道.get(&部屋), None, "{i} 番からも外れる");
+    }
+}
+
+#[test]
+fn あとから入った客にも_主催がいまの使い道を渡し_畳むと消える() {
+    let mut 網 = 主催と客(1);
+    let 部屋 = 網.機械たち[0].見ている.unwrap();
+    assert!(網.使い道を書く(0, 部屋, "見積の部屋"));
+    // 主催が上がり直す（版を上げるなど）。使い道は置き場所にあるので消えない
+    網.落とす(0, true);
+    網.起動(0);
+    網.落ち着くまで(3);
+    assert_eq!(
+        網.機械たち[0].使い道.get(&部屋).map(String::as_str),
+        Some("見積の部屋")
+    );
+    let mut 増えた = 網::new(3);
+    std::mem::swap(&mut 増えた.機械たち[0], &mut 網.機械たち[0]);
+    std::mem::swap(&mut 増えた.機械たち[1], &mut 網.機械たち[1]);
+    増えた.線 = 網.線.clone();
+    増えた.起動(2);
+    let (主催の鍵, 新しい客) = (増えた.機械たち[0].鍵, 増えた.機械たち[2].鍵);
+    増えた.機械たち[0].戸口.insert(新しい客);
+    増えた.機械たち[2].戸口.insert(主催の鍵);
+    assert_eq!(増えた.叩く(2, 0), Some(部屋));
+    assert_eq!(
+        増えた.機械たち[2].使い道.get(&部屋).map(String::as_str),
+        Some("見積の部屋")
+    );
+    増えた.畳む(2, 部屋);
+    assert_eq!(増えた.機械たち[2].使い道.get(&部屋), None, "抜けた部屋の使い道を持ち続けない");
 }

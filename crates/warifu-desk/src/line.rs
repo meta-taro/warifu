@@ -121,6 +121,11 @@ pub enum ToDesk {
         /// 同じ理由で opt-in。名乗った口にだけ机は組の知らせを流す（つながったときに、居る部屋の組を全部流す）。
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         組も聞く: bool,
+        /// **部屋の使い道が変わったら知らせてほしい**（0.1.69・[`FromDesk::使い道が変わった`]）。
+        ///
+        /// 同じ理由で opt-in。名乗った口にだけ机は使い道の知らせを流す（つながったときに、居る部屋の使い道を全部流す）。
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        使い道も聞く: bool,
     },
     /// **そこまで読んだ**と告げる（**既読**・**D76**）。
     ///
@@ -464,6 +469,17 @@ pub enum ToDesk {
         /// 部屋の id（全文か頭）。省けば見ている部屋。
         #[serde(default, skip_serializing_if = "Option::is_none")]
         部屋: Option<String>,
+    },
+    /// **部屋の使い道を書く**（0.1.69）。返りは [`FromDesk::使い道`]。札（`room.describe`）。
+    ///
+    /// **書けるのは、その部屋を主催している機械の席だけ**（机が主催かを確かめ、違えば [`FromDesk::Denied`]）。
+    /// 空の文なら使い道を外す。居る人へ配る。
+    使い道を書く {
+        /// 部屋の id（全文か頭）。省けば見ている部屋。
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        部屋: Option<String>,
+        /// 使い道の文。[`使い道の上限`]（文字）まで。改行は通す。
+        文: String,
     },
     /// **部屋の預け物を聞く**（0.1.68）。返りは [`FromDesk::預け物たち`]。
     ///
@@ -842,6 +858,29 @@ pub const 部屋の指し方の上限: usize = 64;
 
 /// 部屋に付ける名前の上限（文字）。画面の入力と同じ。
 pub const 部屋の名前の上限: usize = 64;
+
+/// 部屋の使い道の上限（文字・0.1.69）。会議の層の上限（`ROOM_PURPOSE_MAX`）と同じ。
+pub const 使い道の上限: usize = 1000;
+
+/// **部屋の使い道として置ける形か**（0.1.69）。長すぎ・改行のほかの制御文字は受けない。空は通す（外す）。
+///
+/// # Errors
+/// 長すぎるか、改行のほかの制御文字（タブ・CR など）を含むとき。
+pub fn 使い道を検める(文: &str) -> Result<(), Error> {
+    let 数 = 文.chars().count();
+    if 数 > 使い道の上限 {
+        return Err(Error::長すぎる {
+            何: "部屋の使い道",
+            数,
+            上限: 使い道の上限,
+            単位: "文字",
+        });
+    }
+    if 文.chars().any(|c| c.is_control() && c != '\n') {
+        return Err(Error::Malformed);
+    }
+    Ok(())
+}
 
 /// 部屋の指し方として置ける形か（空・長すぎ・行を壊す字は受けない）。
 fn 部屋を検める(部屋: &str) -> Result<(), Error> {
@@ -1283,6 +1322,23 @@ pub enum FromDesk {
         部屋: String,
         /// その部屋の、いまの組（全部）。空なら組は無い。
         組: Vec<組の行>,
+    },
+    /// **部屋の使い道を書いた**（[`ToDesk::使い道を書く`] の返り・0.1.69）。書けなければ [`FromDesk::Denied`]。
+    使い道 {
+        /// 部屋の id（全文）。
+        部屋: String,
+        /// いまの文（空なら外した）。
+        文: String,
+    },
+    /// **部屋の使い道が変わった**（0.1.69）。[`ToDesk::Listen`] で `使い道も聞く` と言った口にだけ流す。
+    ///
+    /// つながったときにも、使い道のある部屋の分を部屋ごとに流す。口は控えて、`room_status`・`room_list` と
+    /// `chat_read` の頭（変わったときだけ）に出す。
+    使い道が変わった {
+        /// 部屋の id（全文）。
+        部屋: String,
+        /// いまの文。空なら使い道は無い（外した）。
+        文: String,
     },
     /// **部屋の預け物**（[`ToDesk::預け物を聞く`] の返り・0.1.68）。この席が宛先のものだけ。
     預け物たち {
@@ -1816,6 +1872,12 @@ impl ToDesk {
                 部屋: Some(部屋)
             } => 部屋を検める(部屋)?,
             Self::組を聞く { 部屋: None } => {}
+            Self::使い道を書く { 部屋, 文 } => {
+                if let Some(部屋) = 部屋 {
+                    部屋を検める(部屋)?;
+                }
+                使い道を検める(文)?;
+            }
             Self::預け物を聞く { 部屋 } => {
                 if let Some(部屋) = 部屋 {
                     部屋を検める(部屋)?;
@@ -2173,6 +2235,7 @@ mod 様子の試験 {
             Ok(ToDesk::Listen {
                 承認も聞く: true,
                 組も聞く: false,
+                使い道も聞く: false,
                 ..
             })
         ));
@@ -2182,6 +2245,7 @@ mod 様子の試験 {
             Ok(ToDesk::Listen {
                 承認も聞く: false,
                 組も聞く: false,
+                使い道も聞く: false,
                 ..
             })
         ));
@@ -2485,6 +2549,7 @@ mod tests {
             任されも聞く: false,
             承認も聞く: false,
             組も聞く: false,
+            使い道も聞く: false,
         };
         assert_eq!(ToDesk::読む(&元.書く()).unwrap(), 元);
     }
@@ -2504,6 +2569,7 @@ mod tests {
             任されも聞く: false,
             承認も聞く: false,
             組も聞く: false,
+            使い道も聞く: false,
         };
         assert_eq!(ToDesk::読む(&元.書く()).unwrap(), 元);
     }
@@ -2523,6 +2589,7 @@ mod tests {
                 任されも聞く: false,
                 承認も聞く: false,
                 組も聞く: false,
+                使い道も聞く: false,
             }
         );
     }
@@ -2540,6 +2607,7 @@ mod tests {
                 任されも聞く: false,
                 承認も聞く: false,
                 組も聞く: false,
+                使い道も聞く: false,
             }
             .書く();
             assert!(ToDesk::読む(&行).is_err(), "{壊す:?} を受け取った");
@@ -2559,6 +2627,7 @@ mod tests {
             任されも聞く: false,
             承認も聞く: false,
             組も聞く: false,
+            使い道も聞く: false,
         }
         .書く();
         assert!(ToDesk::読む(&行).is_err());
@@ -2582,6 +2651,7 @@ mod tests {
                 任されも聞く: false,
                 承認も聞く: false,
                 組も聞く: false,
+                使い道も聞く: false,
             }
         );
     }
@@ -2598,6 +2668,7 @@ mod tests {
             任されも聞く: false,
             承認も聞く: false,
             組も聞く: false,
+            使い道も聞く: false,
         };
         assert_eq!(ToDesk::読む(&元.書く()).expect("読める"), 元);
     }
@@ -2664,6 +2735,7 @@ mod tests {
             任されも聞く: false,
             承認も聞く: false,
             組も聞く: false,
+            使い道も聞く: false,
         };
         assert_eq!(ToDesk::読む(&元.書く()).expect("読める"), 元);
         let 行 = r#"{"型":"listen","場所":"docs"}"#;
@@ -2688,6 +2760,7 @@ mod tests {
             任されも聞く: false,
             承認も聞く: false,
             組も聞く: false,
+            使い道も聞く: false,
         };
         assert!(!聞かない.書く().contains("部屋も聞く"));
         assert!(!聞かない.書く().contains("点検も聞く"));
@@ -2775,6 +2848,7 @@ mod tests {
             任されも聞く: false,
             承認も聞く: false,
             組も聞く: false,
+            使い道も聞く: false,
         };
         assert!(!名乗り.書く().contains("組も聞く"));
     }

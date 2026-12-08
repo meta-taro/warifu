@@ -98,6 +98,8 @@ export const EVENT_ROOM_NAME = 'warifu://room-name';
 export const EVENT_ROOM_GROUPS = 'warifu://room-groups';
 /** ルームでのエージェントの扱いが届いた・変わった（0.1.52）。`[ルーム id, 扱いの数]`。 */
 export const EVENT_ROOM_RULE = 'warifu://room-rule';
+/** **部屋の使い道が届いた・変わった**（0.1.69）。`[ルーム id, 文]`。空なら外した。書くのは主催だけ。 */
+export const EVENT_ROOM_PURPOSE = 'warifu://room-purpose';
 /** 話し手の場所が届いた（0.1.52・#6）。`[機械の鍵, 名札, 場所]`。 */
 export const EVENT_SPEAKER_PLACE = 'warifu://speaker-place';
 /** 相手の人か席の顔が届いた（0.1.53）。`[機械の鍵, 席の名乗り（空なら人）, 中身（空なら既定へ戻した）]`。 */
@@ -666,6 +668,15 @@ export const roomRules = () => invoke<Record<string, number>>('room_rules');
 
 /** 主催がエージェントの扱いを決める。**主催でなければ断られる。**居る人みんなへ渡る。 */
 export const setRoomRule = (id: string, rule: number) => invoke<void>('set_room_rule', { id, rule });
+
+/** **ルームごとの使い道**（ルーム id → 文・0.1.69）。主催も客も、居る部屋の使い道を控えている。 */
+export const roomPurposes = () => invoke<Record<string, string>>('room_purposes');
+
+/**
+ * **主催が使い道を書く**（0.1.69）。**主催でなければ断られる。**居る人みんなへ渡る。
+ * 返りは本体が揃えた文（空なら外した）。
+ */
+export const setRoomPurpose = (id: string, text: string) => invoke<string>('set_room_purpose', { id, text });
 
 /**
  * **経路の札を Rust へ置く**（`direct` / `relayed` / `unknown`）。

@@ -7,6 +7,7 @@
   // 画面の文言は**すべて辞書から取る**（D35）。ここに日本語を直接書かない。
   import TitleBar from '$lib/window/TitleBar.svelte';
   import Roster, { type Member } from '$lib/meeting/Roster.svelte';
+  import RoomPurpose from '$lib/room/RoomPurpose.svelte';
   import LinkBadge from '$lib/link/LinkBadge.svelte';
   import Icon from '$lib/ui/Icon.svelte';
   import Divider from '$lib/ui/Divider.svelte';
@@ -217,6 +218,9 @@
     roomRules,
     setRoomRule,
     EVENT_ROOM_RULE,
+    roomPurposes,
+    setRoomPurpose,
+    EVENT_ROOM_PURPOSE,
     EVENT_SPEAKER_PLACE,
     EVENT_PEER_FACE,
     peerFaces,
@@ -685,6 +689,8 @@
   let ルームの組たち = $state<Record<string, RoomGroup[]>>({});
   /** ルームでのエージェントの扱い（0.1.52・ルーム id → 0/1/2）。ふつうの部屋は載らない。 */
   let ルームの扱いたち = $state<Record<string, number>>({});
+  /** **ルームごとの使い道**（0.1.69）。主催が書き、入っている人みんなで同じ文を持つ。 */
+  let ルームの使い道たち = $state<Record<string, string>>({});
   /**
    * **一度でも人がルームに入ったか。**
    *
@@ -2490,6 +2496,10 @@
         }),
       );
       unsubs.push(
+        // **使い道が届いた**（0.1.69）。主催が書き、入っている人みんなで同じ文を持つ。空なら外した
+        await onEvent<[string, string]>(EVENT_ROOM_PURPOSE, ([id, 文]) => 使い道を控える(id, 文)),
+      );
+      unsubs.push(
         await onEvent<[string, string?]>(EVENT_LEFT, ([key, 部屋]) => 片付ける(key, '退室', 部屋)),
       );
       unsubs.push(
@@ -2611,6 +2621,8 @@
       const 控え = (await roomNames().catch(() => ({}))) ?? {};
       ルームの名前たち = { ...控え, ...ルームの名前たち };
       ルームの扱いたち = (await roomRules().catch(() => ({}))) ?? {};
+      // **部屋の使い道も読み直す**（0.1.69）。置き場所（room-purposes.tsv）にある
+      ルームの使い道たち = (await roomPurposes().catch(() => ({}))) ?? {};
       // **部屋の組も読み直す**（0.1.67）。置き場所（room-groups.tsv）に、居る部屋の組がある
       ルームの組たち = (await roomGroups().catch(() => ({}))) ?? {};
     })();
@@ -3604,6 +3616,20 @@
       .catch((e) => (notice = 読める(e)));
   }
 
+  /** 使い道を控える（0.1.69）。空なら外す。 */
+  function 使い道を控える(id: string, 文: string) {
+    const 次 = { ...ルームの使い道たち };
+    if (文.trim()) 次[id] = 文;
+    else delete 次[id];
+    ルームの使い道たち = 次;
+  }
+
+  /** **使い道を書く**（0.1.69）。主催だけが書ける（本体も主催でなければ断る）。断られたら投げる（札に出す）。 */
+  async function 使い道を書く(id: string, 文: string) {
+    const 揃えた = await setRoomPurpose(id, 文);
+    使い道を控える(id, 揃えた ?? '');
+  }
+
   function ルームに名前を付ける(id: string, 名前: string) {
     // **置き場所にも書く。**画面の中だけだと、閉じたときに消える
     // （2026-09-11、付けた名前が起動し直すと消えていた）
@@ -4061,6 +4087,21 @@
     **見出しの右の押し所**（#101-1・0.1.41）。題字が「いま文字だけです」と言う隣に置く。
     会議になったら、同じ場所が［声を流す］と［映像を止める］に変わる。下の札の押し所はそのまま残す。
   -->
+  <!--
+    **見出しの隣の小さな印**（0.1.69・部屋の使い道）。ふだんは印だけ、押したときだけ開く。
+    主催は書ける。ゲストは読むだけ（使い道が無ければゲストには出さない）。
+  -->
+  {#snippet 使い道の印()}
+    {#if 見ている}
+      {@const 部屋id = 見ている}
+      <RoomPurpose
+        {locale}
+        文={ルームの使い道たち[部屋id]}
+        主催か={ルームたち.find((r) => r.id === 部屋id)?.host ?? false}
+        書く={(文) => 使い道を書く(部屋id, 文)}
+      />
+    {/if}
+  {/snippet}
   {#snippet 映像の押し所()}
     {#if 映像を使う && 映像がある部屋 === 見ている}
       <label class="row 押し所">
@@ -4273,6 +4314,7 @@
       受ける={見ている ? (印, 時) => void 受けたと返す(見ている, 印, 時) : undefined}
       反応する={見ている ? (印, 種, 付ける) => void 反応を送る(見ている, 印, 種, 付ける) : undefined}
       見出しの右={見ている ? 映像の押し所 : undefined}
+      見出しの印={見ている ? 使い道の印 : undefined}
       {locale}
       {会話}
       {届く先がある}
@@ -4870,6 +4912,7 @@
           新しい宛先へ移る={() => (据え置き = null)}
           届く先を出す={false}
           見出しの右={送り方.種類 === 'ルーム' ? 映像の押し所 : undefined}
+          見出しの印={送り方.種類 === 'ルーム' && 見ている ? 使い道の印 : undefined}
         />
       {/if}
     </div>

@@ -380,6 +380,8 @@ struct 聞き方 {
     承認: bool,
     /// 部屋の組が変わったことを流してよいか（0.1.67・`FromDesk::組が変わった`）。
     組: bool,
+    /// 部屋の使い道が変わったことを流してよいか（0.1.69・`FromDesk::使い道が変わった`）。
+    使い道: bool,
 }
 
 /// この機械につながった 1 人の面倒を見る。
@@ -443,6 +445,8 @@ async fn 座らせる(app: AppHandle, 一本: Box<dyn warifu_desk::一本>) {
                         Ok((_, 一つ)) if !crate::presence::この線に渡すか(&一つ, 聞き方.居場所) => continue,
                         // **組の知らせは、聞くと言った口にだけ**（0.1.67）。古い口は知らない行で 1 行も読めなくなる
                         Ok((_, FromDesk::組が変わった { .. })) if !聞き方.組 => continue,
+                        // **使い道の知らせも、聞くと言った口にだけ**（0.1.69）。同じ理由
+                        Ok((_, FromDesk::使い道が変わった { .. })) if !聞き方.使い道 => continue,
                         Ok((_, 一つ)) => {
                             let 一つ = 任されを落とすか(部屋を落とすか(一つ, 聞き方.部屋), 聞き方.任され);
                             if 口.送る(&一つ.書く()).await.is_err() {
@@ -732,6 +736,7 @@ async fn 応じる(
             任されも聞く,
             承認も聞く,
             組も聞く,
+            使い道も聞く,
         } => {
             *聞き方 = 聞き方 {
                 部屋: 部屋も聞く,
@@ -741,6 +746,7 @@ async fn 応じる(
                 任され: 任されも聞く,
                 承認: 承認も聞く,
                 組: 組も聞く,
+                使い道: 使い道も聞く,
                 // 先に `居場所を聞く` と言っていれば、名乗り直しても続ける
                 居場所: 聞き方.居場所,
             };
@@ -825,6 +831,14 @@ async fn 応じる(
             // **居る部屋の組を渡す**（0.1.67）。口は控えて、`@組` で呼ばれたかの見分けに使う
             if 組も聞く {
                 for 行 in 居る部屋の組(app).await {
+                    if 口.送る(&行.書く()).await.is_err() {
+                        return Ok(());
+                    }
+                }
+            }
+            // **居る部屋の使い道を渡す**（0.1.69）。口は控えて、次の chat_read の頭に 1 回出す
+            if 使い道も聞く {
+                for 行 in 居る部屋の使い道(app).await {
                     if 口.送る(&行.書く()).await.is_err() {
                         return Ok(());
                     }
@@ -1393,6 +1407,31 @@ async fn 応じる(
                         }
                     ),
                     FromDesk::Denied { why } => format!("決められませんでした: {why}"),
+                    _ => String::new(),
+                },
+                名乗り.as_deref().unwrap_or("名乗りなし")
+            );
+            let _ = 口.送る(&返事.書く()).await;
+            Ok(())
+        }
+        // **部屋の使い道を書く**（0.1.69）。主催の機械だけ。札（room.describe）は MCP 側でも見て、ここで消す
+        ToDesk::使い道を書く { 部屋, 文 } => {
+            let 返事 = 部屋の使い道を書く(
+                app,
+                部屋.as_deref(),
+                &文,
+                &呼び方(名乗り.as_deref()),
+            )
+            .await;
+            記録!(
+                "使い道を書く: {}（頼んだのは {}）",
+                match &返事 {
+                    FromDesk::使い道 { 部屋, 文 } => format!(
+                        "部屋 {} の使い道を{}",
+                        crate::短く(部屋),
+                        if 文.is_empty() { "外した" } else { "書いた" }
+                    ),
+                    FromDesk::Denied { why } => format!("書けませんでした: {why}"),
                     _ => String::new(),
                 },
                 名乗り.as_deref().unwrap_or("名乗りなし")
@@ -3053,6 +3092,76 @@ async fn 部屋の組を決める(
         組: crate::room_group::机の行(&crate::room_group::組たち(&id)),
         部屋: id,
     }
+}
+
+/// **口から部屋の使い道を書く**（0.1.69）。主催でない部屋は札を見る前に断る（札を無駄にしない）。
+async fn 部屋の使い道を書く(
+    app: &AppHandle,
+    指定: Option<&str>,
+    文: &str,
+    誰: &str,
+) -> FromDesk {
+    let 部屋 = match 組の部屋を決める(app, 指定).await {
+        Ok(m) => m,
+        Err(why) => return FromDesk::Denied { why },
+    };
+    let bridge = app.state::<Bridge>();
+    let 主催 = bridge.主催たち.lock().await.get(&部屋).copied();
+    if !crate::room_purpose::書けるか(bridge.device.public_key(), 主催) {
+        return FromDesk::Denied {
+            why: format!(
+                "部屋 {} の使い道を書けるのは主催の機械だけです（この機械はゲストです。主催に頼んでください）",
+                crate::短く(&部屋.to_string())
+            ),
+        };
+    }
+    if !使い切りの札を受け取る("room.describe") {
+        return FromDesk::Denied {
+            why: "札（room.describe）を人が許していません（1 回使うと消えます。pass_ask で頼み直してください）"
+                .to_owned(),
+        };
+    }
+    let 文 = match crate::room_purpose::書く(app, 部屋, 文).await {
+        Ok(文) => 文,
+        Err(why) => return FromDesk::Denied { why },
+    };
+    let id = 部屋.to_string();
+    配る(
+        &bridge,
+        聞いた(
+            "割符",
+            &if 文.is_empty() {
+                format!("{誰} が部屋 {} の使い道を外しました", crate::短く(&id))
+            } else {
+                format!(
+                    "{誰} が部屋 {} の使い道を書きました（{} 文字）",
+                    crate::短く(&id),
+                    文.chars().count()
+                )
+            },
+        ),
+    );
+    FromDesk::使い道 { 部屋: id, 文 }
+}
+
+/// **居る部屋の使い道**（0.1.69）。使い道のある部屋ごとに 1 行。口がつながったときに渡す。
+async fn 居る部屋の使い道(app: &AppHandle) -> Vec<FromDesk> {
+    let 部屋たち: Vec<String> = app
+        .state::<Bridge>()
+        .conferences
+        .lock()
+        .await
+        .keys()
+        .map(ToString::to_string)
+        .collect();
+    let mut 使い道たち = crate::room_purpose::控え();
+    部屋たち
+        .into_iter()
+        .filter_map(|部屋| {
+            let 文 = 使い道たち.remove(&部屋)?;
+            Some(FromDesk::使い道が変わった { 部屋, 文 })
+        })
+        .collect()
 }
 
 /// **居る部屋の組**（0.1.67）。組のある部屋ごとに 1 行。口がつながったときに渡す。

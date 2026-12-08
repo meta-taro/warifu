@@ -127,6 +127,42 @@ pub fn 画面の置き場所(home: &Path) -> PathBuf {
     }
 }
 
+/// **改行を含む文を、TSV の 1 欄に収める**（`\` → `\\`・改行 → `\n`・タブ → 空白）。
+fn 一行にする(文: &str) -> String {
+    let mut out = String::with_capacity(文.len());
+    for c in 文.chars() {
+        match c {
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\t' | '\r' => out.push(' '),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// [`一行にする`] を戻す。知らない `\x` はそのまま残す。
+fn 一行から戻す(欄: &str) -> String {
+    let mut out = String::with_capacity(欄.len());
+    let mut 字 = 欄.chars();
+    while let Some(c) = 字.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        match 字.next() {
+            Some('n') => out.push('\n'),
+            Some('\\') => out.push('\\'),
+            Some(x) => {
+                out.push('\\');
+                out.push(x);
+            }
+            None => out.push('\\'),
+        }
+    }
+    out
+}
+
 const SEED_HEADER: &str = "warifu-seed-v1";
 /// 3 欄（鍵・呼び名・覚えた日）。**読めるが、もう書かない。**
 const CONTACTS_HEADER_V1: &str = "warifu-contacts-v1";
@@ -165,6 +201,8 @@ const ROOM_NAMES_HEADER: &str = "warifu-room-names-v1";
 pub const ROOM_NAMES_MAX: usize = 64;
 /// ルームでのエージェントの扱いのファイルの見出し（0.1.52）。
 const ROOM_RULES_HEADER: &str = "warifu-room-rules-v1";
+/// 部屋の使い道（0.1.69）。2 欄（部屋の id・文）。文の改行と `\` は `\n`・`\\` に書き換えて 1 行に収める。
+const ROOM_PURPOSES_HEADER: &str = "warifu-room-purposes-v1";
 /// 端末の許可で送るメールの口の見出し（0.1.53）。
 const MAIL_TERMINAL_SEND_HEADER: &str = "warifu-mail-terminal-send-v1";
 /// 画面の前に居ないとき、道具の許可で通すかの見出し（0.1.55）。
@@ -1011,6 +1049,63 @@ impl Vault {
             out.push_str(&format!("{id}\t{数}\n"));
         }
         self.write_private(&self.room_rules_path(), &out, "ルームの扱いを書く")
+    }
+
+    /// 部屋の使い道のファイル（0.1.69）。
+    #[must_use]
+    pub fn room_purposes_path(&self) -> PathBuf {
+        self.dir.join("room-purposes.tsv")
+    }
+
+    /// **部屋の使い道**（id と文）。空の文の行は持たない。
+    ///
+    /// 文は改行を含みうるので、ファイルでは `\n` に書き換えて 1 行に収めてある（読むときに戻す）。読めない行は飛ばす。
+    ///
+    /// # Errors
+    /// 見出しが違うとき [`Error::Malformed`]、読めないとき [`Error::Io`]。
+    pub fn room_purposes(&self) -> Result<Vec<(String, String)>, Error> {
+        let path = self.room_purposes_path();
+        if !path.exists() {
+            return Ok(Vec::new());
+        }
+        let text = fs::read_to_string(&path).map_err(Error::io(&path, "部屋の使い道を読む"))?;
+        let mut lines = text.lines();
+        let header = lines.next().unwrap_or_default().trim();
+        if header != ROOM_PURPOSES_HEADER {
+            return Err(Error::malformed(
+                &path,
+                format!("見出しが違います（{ROOM_PURPOSES_HEADER} を待っていました）"),
+            ));
+        }
+        Ok(lines
+            .filter_map(|行| {
+                let (id, 文) = 行.split_once('\t')?;
+                let id = id.trim();
+                let 文 = 一行から戻す(文);
+                (!id.is_empty() && !文.is_empty()).then(|| (id.to_owned(), 文))
+            })
+            .collect())
+    }
+
+    /// 部屋の使い道を書く。**空の文なら行を消す。**
+    ///
+    /// # Errors
+    /// 読めない・書けないとき。
+    pub fn save_room_purpose(&self, id: &str, 文: &str) -> Result<(), Error> {
+        let id: String = id.chars().filter(|c| !c.is_control()).collect();
+        let id = id.trim().to_owned();
+        let mut 並び = self.room_purposes()?;
+        並び.retain(|(部屋, _)| *部屋 != id);
+        if !文.is_empty() && !id.is_empty() {
+            並び.push((id, 文.to_owned()));
+        }
+        let 余り = 並び.len().saturating_sub(ROOM_NAMES_MAX);
+        並び.drain(..余り);
+        let mut out = format!("{ROOM_PURPOSES_HEADER}\n");
+        for (id, 文) in &並び {
+            out.push_str(&format!("{id}\t{}\n", 一行にする(文)));
+        }
+        self.write_private(&self.room_purposes_path(), &out, "部屋の使い道を書く")
     }
 
     /// 端末の許可で送るメールの口のファイル（0.1.53）。

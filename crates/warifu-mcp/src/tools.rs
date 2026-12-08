@@ -614,6 +614,17 @@ pub struct RoomRenameArgs {
     pub name: String,
 }
 
+/// [`crate::Warifu::room_describe`] の引数（0.1.69・部屋の使い道）。
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct RoomDescribeArgs {
+    /// どの部屋の使い道か（`room_list` の行の頭でよい）。省けば画面が見ている部屋。
+    #[serde(default)]
+    pub room: Option<String>,
+    /// 使い道の文（1,000 文字まで・改行は使える）。この部屋で何を話すか・話さないか、
+    /// 誰が何の役で居るか、報告はどの部屋へ出すか。空にすると使い道を外す。
+    pub text: String,
+}
+
 /// [`crate::Warifu::room_group_set`] の引数（0.1.67・`@男子` のような組での呼び）。
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct RoomGroupSetArgs {

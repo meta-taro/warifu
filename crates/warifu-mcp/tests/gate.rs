@@ -511,6 +511,9 @@ fn 出している口を_数えて名前で押さえる() {
     // 0.1.68 に secret_list / secret_get / secret_wait を足した（部屋の預け物）—— **札は要らない**。
     // 許しは預けた人が決めた宛先で、取り出すたびにこの PC の対象者の人が画面で押す（札より狭い）。
     // 札で閉じると、宛先の席が自分宛ての預け物を見ることすらできない。預ける・直す口はエージェントに無い。
+    // 0.1.69 に room_describe を足した（部屋の使い道）—— **別の札 room.describe**（1 回ごとに消える）。
+    // 居る人みんなの席が読む文を変えるので、名前を付ける room.rename・組の room.group と同じ札にしない。
+    // 書けるのは主催の機械の席だけ（机が確かめる）。読むのは room_status・room_list（chat.read）で、口は足さない。
     let mut 名前 = Warifu::tool_names();
     名前.sort();
 
@@ -548,6 +551,7 @@ fn 出している口を_数えて名前で押さえる() {
             "pass_wait",
             "profile_set",
             "room_create",
+            "room_describe",
             "room_group_delete",
             "room_group_list",
             "room_group_set",
@@ -989,6 +993,8 @@ async fn この機械につなげば_流した行がこの機械に届く() {
                 承認も聞く: true,
                 // **部屋の組が変わったら知らせてもらう**（0.1.67・`@男子` の見分け）
                 組も聞く: true,
+                // **部屋の使い道が変わったら知らせてもらう**（0.1.69・room_status と chat_read の頭に出す）
+                使い道も聞く: true,
             }
         );
         let 行 = 行の口.受ける().await.unwrap().unwrap();
