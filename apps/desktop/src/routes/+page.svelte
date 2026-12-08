@@ -3774,7 +3774,7 @@
     {#if 誘いの期限}
       <p class="hint">{format(t('link.invited.until'), { until: 誘いの期限 })}</p>
     {/if}
-    <div class="tail">
+    <div class="tail 押す列">
       <button type="button" onclick={() => void 誘いに乗る()}>{t('link.invited.enter')}</button>
       {#if 誘いの送り主}
         <!-- **今後は聞かずに入る**（0.1.41）。線のある相手から手渡された鍵だけ。取り消しは帯の下の一覧から -->
@@ -3887,7 +3887,7 @@
     <!-- **なぜ要るかを必ず出す**（空の頼みは机が受け付けない） -->
     <p class="hint">{頼み.訳}</p>
     <p class="hint">{t('secret.ask.hint')}</p>
-    <div class="tail">
+    <div class="tail 押す列">
       <button type="button" onclick={() => void 預け物に答える(頼み.番号, true)}>{t('secret.ask.give')}</button>
       <button type="button" class="quiet" onclick={() => void 預け物に答える(頼み.番号, false)}>
         {t('secret.ask.keep')}
@@ -3914,7 +3914,7 @@
       <dd>{頼み.件名}</dd>
     </dl>
     <pre class="mail-body">{頼み.本文}</pre>
-    <div class="tail">
+    <div class="tail 押す列">
       <button type="button" onclick={() => void メールに答える(頼み.番号, true)}>{t('mail.send.go')}</button>
       <button type="button" class="quiet" onclick={() => void メールに答える(頼み.番号, false)}>
         {t('mail.send.keep')}
@@ -3932,7 +3932,7 @@
     <!-- **なぜ渡すかを必ず出す。**空の頼みは、ここへ来ない（机が受け付けていない） -->
     <p class="hint">{頼み.訳}</p>
     <p class="hint">{t('handoff.hint')}</p>
-    <div class="tail">
+    <div class="tail 押す列">
       <button type="button" onclick={() => void 手渡しに答える(頼み.番号, true)}>
         {t('handoff.give')}
       </button>

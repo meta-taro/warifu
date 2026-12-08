@@ -69,8 +69,8 @@
       </label>
       {#if p.離れていても通す}<p class="hint">{t('away.approve.hint')}</p>{/if}
 
-      <div class="tail">
-        <button type="button" class="quiet" onclick={() => p.断る(待ち.動作)}>{t('pass.dialog.refuse')}</button>
+      <div class="tail 押す列">
+        <button type="button" class="quiet 左へ" onclick={() => p.断る(待ち.動作)}>{t('pass.dialog.refuse')}</button>
         <button type="button" class="quiet" onclick={() => p.今回だけ(待ち.動作)}>{t('pass.dialog.once')}</button>
         <button type="button" bind:this={既定のボタン} onclick={既定で許す}>
           {t(既定 === '取り消すまで' ? 'pass.dialog.allowUntilRevoked' : 'pass.dialog.allowDay')}
@@ -85,7 +85,7 @@
 
 <style>
   .pass-dialog {
-    width: 440px;
+    width: 480px;
   }
   .ask {
     margin: 0;
