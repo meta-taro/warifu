@@ -113,6 +113,8 @@ pub struct Chat {
     呼んだ控え: Arc<Mutex<Vec<crate::followup::呼んだ控え>>>,
     /// **呼んだ側へ言うこと**（12-07）。次の `chat_read` / `chat_wait` の頭に出す
     呼んだ側への知らせ: Arc<Mutex<Vec<String>>>,
+    /// **返していない頼み**（0.1.69・`owed`）。読んだ `@` を控え、`reply_to` で返したら消す
+    返していない: Arc<Mutex<crate::owed::控え>>,
 }
 
 /// **部屋を受けて、その部屋での呼ばれ方を返す**（0.1.67）。前は自分の名、後ろはその部屋で入っている組の名。
@@ -346,6 +348,12 @@ impl Chat {
             );
         });
 
+        // **立ち上げ直しても続く**（席ごとの控え `heard/<名>.owed`）。読めなければ空から
+        let 返していない = Arc::new(Mutex::new(
+            std::fs::read_to_string(返していない頼みの道(&印の道))
+                .map(|文| crate::owed::控え::from_tsv(&文))
+                .unwrap_or_default(),
+        ));
         Ok(Self {
             つながった,
             送り,
@@ -364,7 +372,104 @@ impl Chat {
             呼ばれた控え: Arc::new(Mutex::new(Vec::new())),
             呼んだ控え: Arc::new(Mutex::new(Vec::new())),
             呼んだ側への知らせ: Arc::new(Mutex::new(Vec::new())),
+            返していない,
         })
+    }
+
+    /// **読んだ発言のうち、この席に宛てたものを「返していない頼み」に控える**（0.1.69）。
+    ///
+    /// 名前・`@all`・入っている組で呼ばれたものだけ。写し（`cc@`）・自分の発言・割符の知らせは数えない。
+    pub(crate) fn 返していない頼みを控える(&self, 出た: &[FromDesk]) {
+        let 今 = 今の秒();
+        let 自分 =
+            warifu_desk::呼べる名に広げる(&self.呼ばれる名.lock().expect("毒されていない"));
+        let mut 足した = false;
+        {
+            let mut 控え = self.返していない.lock().expect("毒されていない");
+            for 一つ in 出た {
+                let FromDesk::Heard {
+                    id,
+                    from,
+                    body,
+                    room,
+                    ..
+                } = 一つ
+                else {
+                    continue;
+                };
+                if *id == 0 || from == "割符" || 自分.iter().any(|n| n == from) {
+                    continue;
+                }
+                let (名, 組) = self.部屋での呼ばれ方(room.as_deref());
+                if !頼みとして宛てられたか(body, &名, &組) {
+                    continue;
+                }
+                控え.足す(crate::owed::頼み::new(
+                    *id,
+                    今,
+                    room.as_deref().unwrap_or(""),
+                    from,
+                    body,
+                ));
+                足した = true;
+            }
+        }
+        if 足した {
+            self.返していない頼みを書く();
+        }
+    }
+
+    /// **`reply_to` で返した**（0.1.69）。控えにあれば消す。
+    pub(crate) fn 頼みに返した(&self, id: u64) {
+        let 消えた = self.返していない.lock().expect("毒されていない").返した(id);
+        if 消えた {
+            self.返していない頼みを書く();
+        }
+    }
+
+    /// **返事が要らないと席が決めた頼みを消す**（0.1.69・`owed_dismiss`）。消した番号と、控えに無かった番号。
+    pub(crate) fn 頼みを捨てる(&self, ids: &[u64]) -> (Vec<u64>, Vec<u64>) {
+        let 結果 = self
+            .返していない
+            .lock()
+            .expect("毒されていない")
+            .捨てる(ids);
+        if !結果.0.is_empty() {
+            self.返していない頼みを書く();
+        }
+        結果
+    }
+
+    /// `chat_read` / `chat_wait` の頭に付ける「返していない頼み」。無ければ空。
+    pub(crate) fn 返していない頼みの頭(&self) -> String {
+        self.返していない
+            .lock()
+            .expect("毒されていない")
+            .頭の文(今の秒())
+    }
+
+    /// `owed_list` の返り。
+    pub(crate) fn 返していない頼みの一覧(&self) -> String {
+        self.返していない
+            .lock()
+            .expect("毒されていない")
+            .一覧(今の秒())
+    }
+
+    /// 控えを書く。**書けなくても止めない**（控えが残らないだけ・理由は標準エラーへ）。
+    fn 返していない頼みを書く(&self) {
+        let 文 = self.返していない.lock().expect("毒されていない").to_tsv();
+        let 道 = 返していない頼みの道(&self.印の道);
+        let 書けた = 道
+            .parent()
+            .map_or(Ok(()), std::fs::create_dir_all)
+            .and_then(|()| std::fs::write(&道, 文));
+        if let Err(なぜ) = 書けた {
+            eprintln!(
+                "warifu mcp: 返していない頼みを控えられません（{}）: {なぜ}",
+                道.display()
+            );
+        }
     }
 
     /// **`@` で呼ばれて知らせた発言を控える**（12-07）。同じ行は 1 回だけ。
@@ -2006,6 +2111,27 @@ impl Chat {
             _ => false,
         }
     }
+}
+
+/// 返していない頼みの控えの場所（`heard/<名>` の隣の `heard/<名>.owed`・0.1.69）。
+fn 返していない頼みの道(印の道: &std::path::Path) -> std::path::PathBuf {
+    let mut 名 = 印の道.as_os_str().to_owned();
+    名.push(".owed");
+    std::path::PathBuf::from(名)
+}
+
+/// いまの Unix 秒（時計が狂っていれば 0）。
+fn 今の秒() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+/// **返事を求めて宛てられたか**（0.1.69）。名前・`@all`・入っている組で呼ばれたら真。写しは偽。
+#[must_use]
+pub fn 頼みとして宛てられたか(本文: &str, 名: &[String], 組: &[String]) -> bool {
+    warifu_desk::宛てられたか(本文, 名)
+        || warifu_desk::組で呼ばれたか(本文, 名, 組).is_some_and(|(_, 写し)| !写し)
 }
 
 /// メールを扱う席の控えの場所（`heard/<名>` の隣の `heard/<名>.mail`）。

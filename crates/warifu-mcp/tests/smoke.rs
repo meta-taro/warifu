@@ -419,6 +419,19 @@ async fn 口を全部_1回ずつ呼ぶ() {
             .await
         ),
     ));
+    // **返していない頼み**（0.1.69）。机は使わず、この席の控えを見る・消す
+    結果.push(("owed_list", format!("{:?}", 口.owed_list().await)));
+    結果.push((
+        "owed_dismiss",
+        format!(
+            "{:?}",
+            口.owed_dismiss(Parameters(warifu_mcp::OwedDismissArgs {
+                ids: vec![1],
+                reason: None,
+            }))
+            .await
+        ),
+    ));
     結果.push((
         "chat_image",
         format!(

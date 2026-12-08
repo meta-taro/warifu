@@ -455,6 +455,16 @@ impl ReadArgs {
     }
 }
 
+/// [`crate::Warifu::owed_dismiss`] の引数（0.1.69）。
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct OwedDismissArgs {
+    /// 返事が要らないと決めた発言の番号（`chat_read` / `owed_list` の `#番号`）。1 つ以上。
+    pub ids: Vec<u64>,
+    /// なぜ返さないか（省ける・控えには残さない。自分で決めた理由を言葉にするため）。
+    #[serde(default)]
+    pub reason: Option<String>,
+}
+
 /// [`crate::Warifu::chat_wait`] の引数。
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct WaitArgs {

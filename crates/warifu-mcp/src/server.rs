@@ -15,7 +15,8 @@ use warifu_read::{Level, Reader, Received, RuleStore, View};
 
 use crate::chat::{Chat, 並べる, 届き方を言う};
 use crate::tools::{
-    CallArgs, ContactAddArgs, ImageArgs, InviteArgs, JoinArgs, KeyGiveArgs, ReadArgs,
+    CallArgs, ContactAddArgs, ImageArgs, InviteArgs, JoinArgs, KeyGiveArgs, OwedDismissArgs,
+    ReadArgs,
 };
 use crate::{OpenArgs, ProfileArgs, SayArgs, SlotsArgs, StatusArgs, ToolError, WaitArgs};
 
@@ -1721,6 +1722,10 @@ impl Warifu {
             .await?;
         // **呼んだ相手が読んだかを、10 分後に見る**（12-07・`followup`）
         この機械.呼んだと控える(流した.id, &args.body);
+        // **返したら、返していない頼みから消す**（0.1.69・`owed`）
+        if let Some(返した先) = args.reply_to {
+            この機械.頼みに返した(返した先);
+        }
         // **何人へ流したかまで言う**（D49）。「流しました」だけでは 0 人と区別が付かない。
         // **誰に届いたかと、通し番号も言う**（`issues/4` / **D76**）——
         // 「3 人」だけでは誰に届いたか分からず、番号が無いと既読を尋ねられない。
@@ -2483,6 +2488,10 @@ impl Warifu {
         let 流した = この機械
             .画像を流す(&中身, args.room.as_deref(), args.reply_to)
             .await?;
+        // **画像で返しても、返したことにする**（0.1.69・`owed`）
+        if let Some(返した先) = args.reply_to {
+            この機械.頼みに返した(返した先);
+        }
         Ok(format!(
             "画像（{} KB）: {}",
             中身.len().div_ceil(1024),
@@ -2740,11 +2749,14 @@ impl Warifu {
         // 「届いていない」と「つながる前だった」は別である
         // **呼んだ相手が読んでいなければ、頭で言う**（12-07・`followup`）
         // **まだ見せていない部屋の使い道も頭に置く**（0.1.69・入った直後と、書き換わったときの 1 回）
+        // **返していない頼みも頭で言う**（0.1.69・`owed`）。今回読んだ分は本文に出るので、頭は前からの分だけ
         let 頭 = format!(
-            "{}{}",
+            "{}{}{}",
             この機械.使い道の頭を取る(),
-            この機械.呼んだ側への知らせを取る()
+            この機械.呼んだ側への知らせを取る(),
+            この機械.返していない頼みの頭()
         );
+        この機械.返していない頼みを控える(&出た);
         if 出た.is_empty() {
             return Ok(format!(
                 "{頭}{}{}{残り}",
@@ -2786,6 +2798,7 @@ impl Warifu {
             let この機械 = self.この機械().await?;
             let 生 = この機械.待つ(秒).await;
             let (続き, 残り) = この機械.区切って告げる(生, &読み方).await;
+            この機械.返していない頼みを控える(&続き);
             // **繋ぎ直したことを言う。**黙って繋ぎ直すと、
             // **切れている間の発言が無い**ことに気づけない
             let 一言 = format!(
@@ -2805,11 +2818,14 @@ impl Warifu {
         let (出た, 残り) = この機械.区切って告げる(生, &読み方).await;
         // **呼んだ相手が読んでいなければ、頭で言う**（12-07・`followup`）
         // **まだ見せていない部屋の使い道も頭に置く**（0.1.69・入った直後と、書き換わったときの 1 回）
+        // **返していない頼みも頭で言う**（0.1.69・`owed`）。今回読んだ分は本文に出るので、頭は前からの分だけ
         let 頭 = format!(
-            "{}{}",
+            "{}{}{}",
             この機械.使い道の頭を取る(),
-            この機械.呼んだ側への知らせを取る()
+            この機械.呼んだ側への知らせを取る(),
+            この機械.返していない頼みの頭()
         );
+        この機械.返していない頼みを控える(&出た);
         if 出た.is_empty() {
             return Ok(format!(
                 "{頭}{}{}{残り}",
@@ -2896,6 +2912,40 @@ impl Warifu {
                 建てた版
             )),
         }
+    }
+
+    /// **返していない頼みを並べる**（0.1.69・`owed`）。
+    #[tool(description = "返していない頼みを全部並べる（古い順）。\
+                       あなたを @名前・@all・入っている組で呼んだ発言を、読んだ時点で控えたもの。\
+                       chat_send の reply_to でその発言に返すと消える。返事が要らないものは owed_dismiss で消す。\
+                       写し（cc@）は入らない。7 日たったもの・50 件を超えた古いものは落ちる。\
+                       chat_read / chat_wait の頭にも、件数と新しい 5 件が出る。札は chat.read。")]
+    pub async fn owed_list(&self) -> Result<String, ErrorData> {
+        self.通すか尋ねる("chat.read").await?;
+        let この机 = self.この機械().await?;
+        Ok(この机.返していない頼みの一覧())
+    }
+
+    /// **返事が要らない頼みを消す**（0.1.69・`owed`）。
+    #[tool(
+        description = "返していない頼みから、返事が要らないと決めたものを消す（ids に #番号）。\
+                       消すのはこの席の控えだけで、相手には何も届かない。\
+                       頼みを受けたなら消さずに chat_send の reply_to で返す（返すと自動で消える）。札は chat.read。"
+    )]
+    pub async fn owed_dismiss(
+        &self,
+        Parameters(args): Parameters<OwedDismissArgs>,
+    ) -> Result<String, ErrorData> {
+        self.通すか尋ねる("chat.read").await?;
+        if args.ids.is_empty() {
+            return Err(ToolError::BadArgs(
+                "ids に消す発言の番号を 1 つ以上書いてください".to_owned(),
+            )
+            .into());
+        }
+        let この机 = self.この機械().await?;
+        let (消した, 無い) = この机.頼みを捨てる(&args.ids);
+        Ok(crate::owed::捨てた言い方(&消した, &無い))
     }
 
     /// 承認済みの読み取り規則を並べる。**承認そのものはこの口に無い**（人が行う）。

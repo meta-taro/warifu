@@ -514,6 +514,9 @@ fn 出している口を_数えて名前で押さえる() {
     // 0.1.69 に room_describe を足した（部屋の使い道）—— **別の札 room.describe**（1 回ごとに消える）。
     // 居る人みんなの席が読む文を変えるので、名前を付ける room.rename・組の room.group と同じ札にしない。
     // 書けるのは主催の機械の席だけ（机が確かめる）。読むのは room_status・room_list（chat.read）で、口は足さない。
+    // 0.1.69 に owed_list / owed_dismiss を足した（返していない頼み）—— **札は chat.read**。
+    // 控えるのは、この席がもう読んだ発言の番号と頭だけで、新しく読めるものは増えない。
+    // 消すのもこの席の控えだけで、相手には何も届かない。
     let mut 名前 = Warifu::tool_names();
     名前.sort();
 
@@ -546,6 +549,8 @@ fn 出している口を_数えて名前で押さえる() {
             "mail_judge",
             "mail_pending",
             "mail_send",
+            "owed_dismiss",
+            "owed_list",
             "pass_ask",
             "pass_take",
             "pass_wait",
@@ -942,6 +947,26 @@ async fn 札が無ければ_会話を読めない() {
         "{:?}",
         口.chat_read(rmcp::handler::server::wrapper::Parameters(
             warifu_mcp::ReadArgs::default()
+        ))
+        .await
+        .unwrap_err()
+    );
+    assert!(文.contains("が無いので断りました"), "{文}");
+}
+
+#[tokio::test]
+async fn 札が無ければ_返していない頼みも見られない() {
+    // 0.1.69。控えは読んだ発言の頭なので、会話を読む札の内側に置く
+    let 口 = 用意(&[]);
+    let 文 = format!("{:?}", 口.owed_list().await.unwrap_err());
+    assert!(文.contains("が無いので断りました"), "{文}");
+    let 文 = format!(
+        "{:?}",
+        口.owed_dismiss(rmcp::handler::server::wrapper::Parameters(
+            warifu_mcp::OwedDismissArgs {
+                ids: vec![1],
+                reason: None,
+            }
         ))
         .await
         .unwrap_err()
