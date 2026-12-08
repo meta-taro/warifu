@@ -41,6 +41,8 @@
 //! 本文を読む（Level 3）札と、metadata を見る（Level 0）札は**別**である。
 //! 関所の照合は完全一致なので、`inbox.open.raw` の札で `inbox.list` は通らない。
 
+/// メールの添付をファイルに書き出す（`inbox_save`）。
+pub mod attachment_save;
 mod chat;
 pub mod dup_send;
 mod followup;
@@ -80,7 +82,7 @@ pub use tools::{
     ImageArgs, ImageSendArgs, InviteArgs, JoinArgs, JudgeArgs, KeyGiveArgs, MailAccountAddArgs,
     MailAccountRemoveArgs, MailSendArgs, OpenArgs, ProfileArgs, ReactArgs, ReadArgs,
     RoomCreateArgs, RoomGroupDeleteArgs, RoomGroupListArgs, RoomGroupSetArgs, RoomKickArgs,
-    RoomLeaveArgs, RoomRenameArgs, SayArgs, ScreenArgs, SecretGetArgs, SecretListArgs,
+    RoomLeaveArgs, RoomRenameArgs, SaveArgs, SayArgs, ScreenArgs, SecretGetArgs, SecretListArgs,
     SecretWaitArgs, SentOpenArgs, SlotsArgs, StatusArgs, TakePassArgs, ToolError, VoiceArgs,
     WaitArgs, WaitPassArgs, 会話の画像を読む, 顔の画像を読む,
 };

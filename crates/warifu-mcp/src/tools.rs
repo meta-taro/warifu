@@ -15,6 +15,21 @@ pub struct OpenArgs {
     pub level: String,
 }
 
+/// [`crate::Warifu::inbox_save`] の引数。
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct SaveArgs {
+    /// 何通目か（`inbox_list` が返す番号。0 から数える）。
+    pub index: usize,
+    /// 書き出す添付の名前（`inbox_open` の attachments 段に出る名前）。
+    /// 添付が 1 つだけなら省ける。2 つ以上で省くと、名前を並べて断る。
+    #[serde(default)]
+    pub name: Option<String>,
+    /// 書く先のフォルダ。省くと家の `Downloads`（`~/Downloads`）。
+    /// `~/` で始めれば家から数える。**既にあるフォルダだけ**（作らない）。
+    #[serde(default)]
+    pub dir: Option<String>,
+}
+
 /// [`crate::Warifu::mail_judge`] の引数（0.1.64）。
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct JudgeArgs {

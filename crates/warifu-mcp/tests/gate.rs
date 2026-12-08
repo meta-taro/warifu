@@ -225,6 +225,152 @@ async fn 本文の札で構造化は読めない() {
     assert!(結果.is_err());
 }
 
+/// 添付を 2 つ持つ通の受信箱（`inbox_save` の試験）。
+fn 添付つきの口(動作: &[&str]) -> Warifu {
+    let 通 = 受信箱()
+        .into_iter()
+        .map(|r| {
+            r.with_attachments(vec![
+                warifu_read::Attachment::new("見積.pdf", b"%PDF-1.7 mitsumori".to_vec()),
+                warifu_read::Attachment::new("../../明細.csv", b"a,b\n1,2\n".to_vec()),
+            ])
+        })
+        .collect();
+    Warifu::new(通, 規則(), 札を出す(動作), 1_756_000_000)
+}
+
+/// 試験ごとの空のフォルダ（実体のパス）。
+fn 書く先(名: &str) -> std::path::PathBuf {
+    let d = std::env::temp_dir().join(format!("warifu-mcp-save-{名}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d.canonicalize().unwrap()
+}
+
+fn 書き出しの引数(name: Option<&str>, dir: &std::path::Path) -> warifu_mcp::SaveArgs {
+    warifu_mcp::SaveArgs {
+        index: 0,
+        name: name.map(str::to_owned),
+        dir: Some(dir.to_str().unwrap().to_owned()),
+    }
+}
+
+#[tokio::test]
+async fn 添付の書き出しは_attachments段の札が無ければ断り_何も書かない() {
+    // 本文の札（raw）では添付を書き出せない。**札は attachments 段と同じもの**
+    let 口 = 添付つきの口(&["inbox.list", "inbox.open.raw"]);
+    let d = 書く先("denied");
+
+    let 結果 = 口
+        .inbox_save(rmcp::handler::server::wrapper::Parameters(
+            書き出しの引数(Some("見積.pdf"), &d),
+        ))
+        .await;
+
+    assert!(結果.is_err(), "札が無いのに書き出せました");
+    assert!(
+        format!("{結果:?}").contains("inbox.open.attachments"),
+        "{結果:?}"
+    );
+    assert_eq!(std::fs::read_dir(&d).unwrap().count(), 0);
+}
+
+#[tokio::test]
+async fn 添付を書き出し_同じ名前があれば番号を足す() {
+    let 口 = 添付つきの口(&["inbox.open.attachments"]);
+    let d = 書く先("ok");
+
+    let 一回目 = 口
+        .inbox_save(rmcp::handler::server::wrapper::Parameters(
+            書き出しの引数(Some("見積.pdf"), &d),
+        ))
+        .await
+        .unwrap();
+    let 二回目 = 口
+        .inbox_save(rmcp::handler::server::wrapper::Parameters(
+            書き出しの引数(Some("見積.pdf"), &d),
+        ))
+        .await
+        .unwrap();
+    println!("一回目の返り:\n{一回目}\n二回目の返り:\n{二回目}");
+
+    let 道 = d.join("見積.pdf");
+    assert!(一回目.contains(&道.display().to_string()), "{一回目}");
+    assert!(一回目.contains("18 バイト"), "{一回目}");
+    assert_eq!(std::fs::read(&道).unwrap(), b"%PDF-1.7 mitsumori");
+    assert!(二回目.contains("見積 (2).pdf"), "{二回目}");
+    assert!(二回目.contains("上書きしていません"), "{二回目}");
+    assert!(d.join("見積 (2).pdf").is_file());
+}
+
+#[tokio::test]
+async fn 添付が2つあって名前が無ければ_名前を並べて断る() {
+    let 口 = 添付つきの口(&["inbox.open.attachments"]);
+    let d = 書く先("many");
+
+    let 断り = 口
+        .inbox_save(rmcp::handler::server::wrapper::Parameters(
+            書き出しの引数(None, &d),
+        ))
+        .await
+        .unwrap_err();
+
+    let 文 = format!("{断り:?}");
+    assert!(文.contains("見積.pdf") && 文.contains("明細.csv"), "{文}");
+    assert_eq!(std::fs::read_dir(&d).unwrap().count(), 0);
+}
+
+#[tokio::test]
+async fn 道を含む添付の名前でも_書く先の直下に置く() {
+    let 口 = 添付つきの口(&["inbox.open.attachments"]);
+    let d = 書く先("escape");
+
+    let 返り = 口
+        .inbox_save(rmcp::handler::server::wrapper::Parameters(
+            書き出しの引数(Some("../../明細.csv"), &d),
+        ))
+        .await
+        .unwrap();
+
+    assert!(d.join("明細.csv").is_file(), "{返り}");
+    assert!(返り.contains("注意"), "{返り}");
+}
+
+#[tokio::test]
+async fn 無いフォルダには書かず_作りもしない() {
+    let 口 = 添付つきの口(&["inbox.open.attachments"]);
+    let 無い = 書く先("nodir").join("nai");
+
+    let 断り = 口
+        .inbox_save(rmcp::handler::server::wrapper::Parameters(
+            書き出しの引数(Some("見積.pdf"), &無い),
+        ))
+        .await
+        .unwrap_err();
+
+    assert!(
+        format!("{断り:?}").contains("フォルダがありません"),
+        "{断り:?}"
+    );
+    assert!(!無い.exists());
+}
+
+#[tokio::test]
+async fn 添付の段の返りに_書き出す口を添える() {
+    let 口 = 添付つきの口(&["inbox.open.attachments"]);
+
+    let 返り = 口
+        .inbox_open(rmcp::handler::server::wrapper::Parameters(OpenArgs {
+            index: 0,
+            level: "attachments".to_owned(),
+        }))
+        .await
+        .unwrap();
+
+    assert!(返り.contains("見積.pdf\t18 バイト"), "{返り}");
+    assert!(返り.contains("inbox_save"), "{返り}");
+}
+
 #[tokio::test]
 async fn 断ったことが記録に残る() {
     let 口 = 用意(&[]);
@@ -390,6 +536,7 @@ fn 出している口を_数えて名前で押さえる() {
             "contacts_list",
             "inbox_list",
             "inbox_open",
+            "inbox_save",
             "mail_account_add",
             "mail_account_list",
             "mail_account_remove",
@@ -1293,6 +1440,7 @@ fn 外へ出る引数名は_asciiだけ() {
         &schemars::schema_for!(warifu_mcp::StatusArgs),
     );
     名を検める("inbox_open", &schemars::schema_for!(warifu_mcp::OpenArgs));
+    名を検める("inbox_save", &schemars::schema_for!(warifu_mcp::SaveArgs));
     名を検める("mail_judge", &schemars::schema_for!(warifu_mcp::JudgeArgs));
     名を検める(
         "secret_list",

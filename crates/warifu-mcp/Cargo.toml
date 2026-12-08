@@ -12,6 +12,8 @@ base64 = "0.22"
 # 届いた発言の月日を、今日の分だけ落とすため（0.1.41）
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 warifu-read.workspace = true
+# 添付の名前を検める（inbox_save）。検めは 1 か所に寄せる
+warifu-quarantine.workspace = true
 warifu-capability.workspace = true
 warifu-calendar.workspace = true
 warifu-desk.workspace = true

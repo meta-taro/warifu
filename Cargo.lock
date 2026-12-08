@@ -4203,6 +4203,7 @@ dependencies = [
  "warifu-calendar",
  "warifu-capability",
  "warifu-desk",
+ "warifu-quarantine",
  "warifu-read",
 ]
 

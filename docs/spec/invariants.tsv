@@ -28,6 +28,7 @@ S04-18	@ で呼ばれた発言は知らせに本文ごと載る。呼ばれて�
 S04-19	room_status はこの機械のエージェントの最後に読んだ時刻・読んでいない数・@ で呼ばれた数を出す。古い口には欄を書かない	L0	apps/desktop/src-tauri/src/desk.rs 読みは_読んだ所より後の他人の発言を数え_呼ばれた分も数える・crates/warifu-mcp/src/reading.rs 呼ばれたのに読んでいない席は_立ち上げ直し方まで言う・古い机が欄を返さなければ_行を足さない	済（dev の机で、呼ばれた 1 件を含む 2 件が読んでいないと出た・古い口の返りに欄が無い）
 S04-20	channels で起こすのは既定で @ で呼ばれたときだけ。--wake で席ごとに mention/all/none を選ぶ。起こさない発言も chat_read で読める	L0	crates/warifu-mcp/src/push.rs 起こし方は_既定で呼ばれたときだけ・起こし方の指定を読む・crates/warifu-mcp/tests/push.rs 既定の起こし方では_呼ばれていない発言と入室で起こさない・届いたら_本文を運ばずに知らせる（--wake all）	
 S04-21	この機械は読まない口へ 10 秒書けなければ口を切って片付け、同じ名乗りの新しい口が継げる。席の頼みから相手の線へ渡すときも詰まった線は 1.5 秒で諦める	L0	crates/warifu-desk/src/talk.rs 読まない相手へ書いたら_上限の時間で諦めて切る・読む相手へは_遅くても上限の内に読めば切らない／apps/desktop/src-tauri/src/desk.rs 詰まった1本の線へ渡すのは_諦めて渡せなかったと返す	一部（同じ名乗りでつなぎ直した口が答えることは、机ごとの試験ではなく実機で見る）
+S04-22	inbox_save は inbox.open.attachments の札が無ければ断る。名前を検めて直下に置き、同じ名前があれば番号を足して上書きしない。書く先は既にあるフォルダだけ	L0	crates/warifu-mcp/src/attachment_save.rs 既にあれば番号を足して書き_元は上書きしない・無いフォルダと_フォルダでないものは断り_作らない／crates/warifu-mcp/tests/gate.rs 添付の書き出しは_attachments段の札が無ければ断り_何も書かない・添付が2つあって名前が無ければ_名前を並べて断る	済
 S02-1	発言の番号は立て直しても続く	L0	apps/desktop/src-tauri/src/desk.rs 立て直したら_控えの続きから番号を振る	済
 S02-2	部屋を替えても打ちかけの文は混ざらない	L0・L4	apps/desktop/src/lib/chat/draft.test.ts／apps/desktop/src/lib/chat/ChatPanel.svelte.test.ts 部屋を替えても打ちかけの文は混ざらず_戻れば前の文が出る	済
 S02-3	人が自分で部屋を替えたら、宛先を据え置かない	L0	apps/desktop/src/lib/chat/keep.test.ts 人が自分で部屋を替えたなら、据え置かない	済

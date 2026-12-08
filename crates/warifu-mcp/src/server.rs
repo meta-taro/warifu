@@ -664,6 +664,22 @@ fn 書き出して言う(
     ))
 }
 
+/// **attachments 段の返り**。名前と大きさを 1 行ずつ並べ、書き出す口（`inbox_save`）を末尾に添える。
+fn 添付の並びの言い方(添付: &[warifu_read::Attachment]) -> String {
+    if 添付.is_empty() {
+        return "（この通には添付がありません）".to_owned();
+    }
+    let mut 行: Vec<String> = 添付
+        .iter()
+        .map(|a| format!("{}\t{} バイト", a.name(), a.bytes().len()))
+        .collect();
+    行.push(
+        "（ファイルに書き出すには inbox_save に番号と name を渡します。既定の書く先は ~/Downloads）"
+            .to_owned(),
+    );
+    行.join("\n")
+}
+
 /// 秘密が入っていない口に添える、人への頼み方。
 /// **メールの口から送れることの添え**（0.1.53）。`mail_account_list` と `inbox_list` の末尾に置く。
 fn 送る道の添え() -> &'static str {
@@ -1431,11 +1447,7 @@ impl Warifu {
                 .collect::<Vec<_>>()
                 .join("\n")),
             View::Raw { body, .. } => Ok(String::from_utf8_lossy(body.as_bytes()).into_owned()),
-            View::Attachments { attachments, .. } => Ok(attachments
-                .iter()
-                .map(|a| format!("{}\t{} バイト", a.name(), a.bytes().len()))
-                .collect::<Vec<_>>()
-                .join("\n")),
+            View::Attachments { attachments, .. } => Ok(添付の並びの言い方(&attachments)),
             View::Summary { summary, .. } => Ok(summary),
             View::Metadata(_) => {
                 Err(ToolError::Unavailable("段が上がりませんでした".to_owned()).into())
@@ -1443,6 +1455,57 @@ impl Warifu {
             // View は non_exhaustive。**知らない段を勝手に文字列にしない**
             _ => Err(ToolError::Unavailable("知らない段が返りました".to_owned()).into()),
         }
+    }
+
+    /// **添付をファイルに書き出す**。札は attachments 段と同じ（`inbox.open.attachments`）。
+    #[tool(
+        description = "受信箱の 1 通の添付を、ファイルに書き出す。番号は inbox_list のもの。\
+                       name は添付の名前（inbox_open の attachments 段に出る名前。添付が 1 つなら省ける）。\
+                       dir は書く先のフォルダ（省くと ~/Downloads。既にあるフォルダだけで、作らない）。\
+                       名前は検めて（フォルダの区切り・`..`・制御文字を落とす）dir の直下に置き、\
+                       同じ名前があれば「名 (2).拡張子」のように番号を足す（上書きしない）。\
+                       返りは書いた絶対パスとバイト数。札は inbox.open.attachments（attachments 段と同じ）。"
+    )]
+    pub async fn inbox_save(
+        &self,
+        Parameters(args): Parameters<crate::tools::SaveArgs>,
+    ) -> Result<String, ErrorData> {
+        self.通すか尋ねる("inbox.open.attachments").await?;
+        // **この席はメールを扱う**（12-07）。メールの着信で起こすのは、こういう席だけ
+        self.メールを扱うと控える().await;
+
+        // 錠は書く前に放す（書くのは遅いことがある）
+        let 添付 = {
+            let inner = self.inner.lock().expect("毒されていない");
+            let 一通 = inner.messages.get(args.index).ok_or_else(|| {
+                ToolError::BadArgs(format!(
+                    "{} 通目はありません（inbox_list で番号を確かめてください）",
+                    args.index
+                ))
+            })?;
+            match inner
+                .reader
+                .open_at(一通, Level::Attachments)
+                .map_err(|e| ToolError::Unavailable(e.to_string()))?
+            {
+                View::Attachments { attachments, .. } => attachments,
+                _ => {
+                    return Err(
+                        ToolError::Unavailable("添付を取り出せませんでした".to_owned()).into(),
+                    );
+                }
+            }
+        };
+        let 選んだ = crate::attachment_save::選ぶ(&添付, args.name.as_deref())?;
+        let 家 = std::env::var_os("HOME")
+            .filter(|v| !v.is_empty())
+            .or_else(|| std::env::var_os("USERPROFILE").filter(|v| !v.is_empty()))
+            .map(std::path::PathBuf::from);
+        let フォルダ =
+            crate::attachment_save::フォルダを決める(args.dir.as_deref(), 家.as_deref())?;
+        let 書いた =
+            crate::attachment_save::書き出す(&フォルダ, 選んだ.name(), 選んだ.bytes())?;
+        Ok(crate::attachment_save::言い方(選んだ.name(), &書いた))
     }
 
     /// **送信済みを metadata だけで並べる**（0.1.59）。本文は返らない。
@@ -2831,6 +2894,7 @@ impl ServerHandler for Warifu {
              この PC の画面に全文と［送る］が出て、人が押したときだけ送る。返信は `reply_to` に `inbox_list` の番号。\
              同じ口・宛先・件名の通を 24 時間以内に送っていれば止まる（送ったものは `sent_list` で見る）。\
              ブラウザでメールを開いて送らない。\
+             **メールの添付は `inbox_save` でファイルに書き出せる**（既定は ~/Downloads・上書きしない・札は `inbox.open.attachments`）。\
              **開発・試しの ID・パスワード・API キーは、人に聞く前に部屋の預け物を見る**（`secret_list`）。\
              取り出すには `secret_get` に why を書いて頼み、預けた人か宛先の人が押したら `secret_wait` で受け取る。\
              取り出した値は会話・Issue・コミット・ファイルに書かない。\
