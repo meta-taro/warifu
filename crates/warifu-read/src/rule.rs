@@ -40,6 +40,16 @@ impl Extract {
         &self.name
     }
 
+    /// どの目印の後ろを取るか。
+    pub fn after(&self) -> &str {
+        &self.after
+    }
+
+    /// どこの手前までを取るか。**行末までなら `None`。**
+    pub fn until_text(&self) -> Option<&str> {
+        self.until.as_deref()
+    }
+
     /// 本文から 1 項目を抜く。
     ///
     /// **見つからなければ空のまま返す。**`—` や `N/A` で埋めない（baseline §19）。
@@ -167,6 +177,16 @@ impl Rule {
         self.draft.action_required
     }
 
+    /// 当たり判定の目印。**すべて含まれたときだけ当たる。**
+    pub fn markers(&self) -> &[String] {
+        &self.draft.markers
+    }
+
+    /// 本文から抜く項目。
+    pub fn extracts(&self) -> &[Extract] {
+        &self.draft.extracts
+    }
+
     /// この本文に当たるか。
     ///
     /// 送信元は**完全一致**、目印は**すべて含まれること**（D18）。
@@ -250,6 +270,14 @@ impl RuleStore {
         }
         self.rules.push(Rule { draft });
         Ok(())
+    }
+
+    /// 承認した規則を外す（0.1.69）。**外すのも人が通す口**（画面の［外す］）。
+    ///
+    /// 外しても読み取りが緩むだけで、乗っ取りの道にはならない（当たらなくなった通は、
+    /// 規則が無いときと同じに扱う）。無い番号なら何もせず `None`。
+    pub fn remove(&mut self, index: usize) -> Option<Rule> {
+        (index < self.rules.len()).then(|| self.rules.remove(index))
     }
 
     /// 棚を TSV にする。**1 行 1 項目、先頭の列が種類。**

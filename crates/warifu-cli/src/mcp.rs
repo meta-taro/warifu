@@ -265,6 +265,18 @@ fn 人が押した札(この機械: &std::path::Path) -> Vec<String> {
     }
 }
 
+/// **人が画面で承認したメールの規則を読む**（0.1.69）。置き場所は札と同じ決め方で探す。
+///
+/// 前は空の棚で口を立て、置き場所の規則を読まなかった（structured の段がどの通でも開かなかった）。
+fn 規則を読む(この機械: &std::path::Path) -> Result<RuleStore, String> {
+    let vault = match 札の置き場所(この機械) {
+        Some(置き場所) => warifu_vault::Vault::at(置き場所),
+        None => warifu_vault::Vault::default_location().map_err(|e| e.to_string())?,
+    };
+    let 中身 = vault.mail_rules_text().map_err(|e| e.to_string())?;
+    RuleStore::from_tsv(&中身).map_err(|e| format!("{}: {e}", vault.mail_rules_path().display()))
+}
+
 /// **札の置き場所を、この機械の場所から割り出す。**`--desk` で移されていても付いていく。
 ///
 /// **Windows の口は名前付きパイプ**（`\\.\pipe\warifu-desk`）で、親は置き場所ではない。
@@ -309,7 +321,8 @@ pub async fn 出す(設: &設定) -> Result<(), Box<dyn std::error::Error>> {
         }
     }
 
-    // 受信箱は最初は空で、`inbox_list` のたびに汲む（0.1.44）。規則はまだ空
+    // 受信箱は最初は空で、`inbox_list` のたびに汲む（0.1.44）。
+    // 規則は、人が画面で承認したものを呼びのたびに読み直す（0.1.69・`規則を読む`）
     // **押した札を、断る直前に読み直せるようにする**（2026-09-24）。
     //
     // **押しても何も起きなかった** —— ここで 1 回読むだけだったので、
@@ -319,6 +332,10 @@ pub async fn 出す(設: &設定) -> Result<(), Box<dyn std::error::Error>> {
     let mut 口 = Warifu::new(Vec::new(), RuleStore::new(), 関所, 今)
         .この機械を覚える(&設.この機械)
         .札を読み直すには(std::sync::Arc::new(move || 人が押した札(&机の場所)))
+        .規則を読み直すには({
+            let 机の場所 = 設.この機械.clone();
+            std::sync::Arc::new(move || 規則を読む(&机の場所))
+        })
         // **受信箱は、一覧のたびに控えたアドレスから汲み直す**（0.1.44）。札が無ければ汲みにも行かない
         .受信箱を汲むには(std::sync::Arc::new(|| {
             Box::pin(crate::mail::汲む(一度に汲む通))
@@ -410,6 +427,24 @@ mod 札の置き場所の試験 {
             super::札の置き場所(Path::new(r"\\.\pipe\warifu-desk-abc")),
             None
         );
+    }
+    /// **画面が書いた規則を、口が机の隣から読む**（0.1.69）。無ければ空、壊れていれば訳を返す
+    #[test]
+    fn 規則は_机の隣の_warifu_rules_tsv_から読む() {
+        let 置き場 = std::env::temp_dir().join(format!("warifu-cli-rules-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&置き場);
+        let 机 = 置き場.join("desk.sock");
+        let vault = warifu_vault::Vault::at(&置き場);
+
+        assert!(super::規則を読む(&机).expect("無くても読める").is_empty());
+        vault
+            .write_mail_rules_text("規則\tbilling@example.com\tinvoice\tNormal\t\n")
+            .expect("書ける");
+        assert_eq!(super::規則を読む(&机).expect("読める").len(), 1);
+        vault.write_mail_rules_text("でたらめ\n").expect("書ける");
+        let 訳 = super::規則を読む(&机).expect_err("壊れていれば読めない");
+        assert!(訳.contains("warifu-rules.tsv"), "{訳}");
+        std::fs::remove_dir_all(&置き場).ok();
     }
 }
 

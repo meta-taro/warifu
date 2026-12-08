@@ -30,6 +30,7 @@
   import MailAddressNav from './MailAddressNav.svelte';
   import MailAccounts from './MailAccounts.svelte';
   import MailWhy from './MailWhy.svelte';
+  import MailRule from './MailRule.svelte';
   import { 札の鍵 } from './labels';
   import { 宛先の言い方, 送信済みを絞る, type 送った行 } from './sent';
 
@@ -424,6 +425,8 @@
             {#if 中身.添付.length > 0}<p class="note">{format(t('mail.attachments'), { names: 中身.添付.join('・') })}</p>{/if}
             <pre class="body">{本文を見やすく(中身.本文)}</pre>
           {/if}
+          <!-- **この送り元の規則**（0.1.69）。人が承認すると、エージェントが決めた項目だけを読める -->
+          <MailRule {locale} 送信元={選んだ.差出人} 本文={中身?.本文 ?? null} />
         {/if}
       </section>
       {/if}

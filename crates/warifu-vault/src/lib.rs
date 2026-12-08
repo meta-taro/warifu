@@ -1971,6 +1971,42 @@ impl Vault {
         }
     }
 
+    /// **人が承認したメールの規則**のファイル（0.1.69）。
+    ///
+    /// 画面が書き、`warifu mcp` が読む（札の控えと同じく、**別のプロセスの間の橋**）。
+    /// 中身の形は `warifu_read::RuleStore::to_tsv` が決める。この層は中身を読まない。
+    #[must_use]
+    pub fn mail_rules_path(&self) -> PathBuf {
+        self.dir.join("warifu-rules.tsv")
+    }
+
+    /// 規則のファイルを読む。**無ければ空。**
+    ///
+    /// # Errors
+    /// 読めないとき [`Error::Io`]。
+    pub fn mail_rules_text(&self) -> Result<String, Error> {
+        let path = self.mail_rules_path();
+        match fs::read_to_string(&path) {
+            Ok(text) => Ok(text),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
+            Err(e) => Err(Error::io(&path, "メールの規則を読む")(e)),
+        }
+    }
+
+    /// 規則のファイルを**丸ごと置き換える**。自分だけが読める形で書く。
+    ///
+    /// **作業用の写しに書いてから名前を付け替える** —— `warifu mcp` は呼びのたびに読むので、
+    /// 書きかけを読ませると、壊れた規則として扱われる。
+    ///
+    /// # Errors
+    /// 書けないとき [`Error::Io`]。
+    pub fn write_mail_rules_text(&self, text: &str) -> Result<(), Error> {
+        let path = self.mail_rules_path();
+        let 写し = self.dir.join("warifu-rules.tsv.writing");
+        self.write_private(&写し, text, "メールの規則を書く")?;
+        fs::rename(&写し, &path).map_err(Error::io(&path, "メールの規則を置き換える"))
+    }
+
     /// **人が答えた札**の控えのファイル（**D119**）。
     #[must_use]
     pub fn pass_path(&self) -> PathBuf {

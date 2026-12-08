@@ -297,6 +297,32 @@ export type MessageKey =
   | 'mail.noSubject'
   | 'mail.noRule'
   | 'mail.why.title'
+  | 'mail.rule.open'
+  | 'mail.rule.title'
+  | 'mail.rule.lead'
+  | 'mail.rule.kind'
+  | 'mail.rule.markers'
+  | 'mail.rule.extracts'
+  | 'mail.rule.priority'
+  | 'mail.rule.priority.Low'
+  | 'mail.rule.priority.Normal'
+  | 'mail.rule.priority.High'
+  | 'mail.rule.action'
+  | 'mail.rule.preview'
+  | 'mail.rule.preview.miss'
+  | 'mail.rule.preview.empty'
+  | 'mail.rule.approve'
+  | 'mail.rule.cancel'
+  | 'mail.rule.existing'
+  | 'mail.rule.none'
+  | 'mail.rule.remove'
+  | 'mail.rule.row'
+  | 'mail.rule.saved'
+  | 'mail.rule.removed'
+  | 'mail.rule.err.kind'
+  | 'mail.rule.err.extract'
+  | 'mail.rule.err.noExtract'
+  | 'mail.rule.err.control'
   | 'mail.why.machine'
   | 'mail.why.agent'
   | 'mail.why.differs'
@@ -1110,6 +1136,32 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'mail.noSubject': '（件名なし）',
     'mail.noRule': 'どの規則にも当たりませんでした。',
     'mail.why.title': 'なぜこの仕分けか',
+    'mail.rule.open': 'この送り元の規則を作る',
+    'mail.rule.title': 'この送り元の規則',
+    'mail.rule.lead': 'この送り元の通から、決めた項目だけをエージェントが読めるようにします（本文は渡しません）。作るのも外すのも、この画面の人だけです。',
+    'mail.rule.kind': '種類（英小文字・数字・点。例: invoice）',
+    'mail.rule.markers': '目印（1 行に 1 つ。すべて本文にある通にだけ当たります。空でもかまいません）',
+    'mail.rule.extracts': '抜く項目（1 行に 1 つ「名前 = この語の後ろ」。行末まで取ります）',
+    'mail.rule.priority': '優先度',
+    'mail.rule.priority.Low': '低い',
+    'mail.rule.priority.Normal': 'ふつう',
+    'mail.rule.priority.High': '高い',
+    'mail.rule.action': '人の判断が要る',
+    'mail.rule.preview': 'この通で試すと',
+    'mail.rule.preview.miss': '目印がこの通に無いので、この通には当たりません',
+    'mail.rule.preview.empty': '（見つかりません）',
+    'mail.rule.approve': '承認する',
+    'mail.rule.cancel': 'やめる',
+    'mail.rule.existing': 'この送り元で承認済みの規則（上から順に当たります）',
+    'mail.rule.none': 'この送り元の規則はまだありません',
+    'mail.rule.remove': '外す',
+    'mail.rule.row': '{kind}・目印 {markers}・抜く {fields}',
+    'mail.rule.saved': '承認しました。エージェントは次の呼びから、この規則で読めます',
+    'mail.rule.removed': '外しました',
+    'mail.rule.err.kind': '種類は英小文字・数字・点で書いてください（例: invoice）',
+    'mail.rule.err.extract': '抜く項目は「名前 = この語の後ろ」の形で、両方を書いてください',
+    'mail.rule.err.noExtract': '抜く項目を 1 つ以上書いてください（無いと、エージェントは何も読めません）',
+    'mail.rule.err.control': '目印や項目に、タブは入れられません',
     'mail.why.machine': '機械の判定（ヘッダだけ）',
     'mail.why.agent': '{who} の判定（本文まで読んだ・{at}）',
     'mail.why.differs': '機械と違う',
@@ -1830,6 +1882,32 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'mail.noSubject': '(no subject)',
     'mail.noRule': 'No rule matched.',
     'mail.why.title': 'Why it was sorted this way',
+    'mail.rule.open': 'Make a rule for this sender',
+    'mail.rule.title': 'Rules for this sender',
+    'mail.rule.lead': 'Lets agents read only the fields you choose from this sender\'s mail (the body is not handed over). Only a person on this screen can make or remove rules.',
+    'mail.rule.kind': 'Kind (lowercase letters, digits, dots — e.g. invoice)',
+    'mail.rule.markers': 'Markers (one per line; the rule applies only when all appear in the body; may be empty)',
+    'mail.rule.extracts': 'Fields to extract (one per line, "name = text after"; takes up to the end of the line)',
+    'mail.rule.priority': 'Priority',
+    'mail.rule.priority.Low': 'Low',
+    'mail.rule.priority.Normal': 'Normal',
+    'mail.rule.priority.High': 'High',
+    'mail.rule.action': 'Needs a person\'s decision',
+    'mail.rule.preview': 'Tried on this message',
+    'mail.rule.preview.miss': 'The markers are not in this message, so the rule would not apply to it',
+    'mail.rule.preview.empty': '(not found)',
+    'mail.rule.approve': 'Approve',
+    'mail.rule.cancel': 'Cancel',
+    'mail.rule.existing': 'Approved rules for this sender (checked from the top)',
+    'mail.rule.none': 'No rules for this sender yet',
+    'mail.rule.remove': 'Remove',
+    'mail.rule.row': '{kind} · markers {markers} · extracts {fields}',
+    'mail.rule.saved': 'Approved. Agents can read with this rule from their next call',
+    'mail.rule.removed': 'Removed',
+    'mail.rule.err.kind': 'Write the kind in lowercase letters, digits and dots (e.g. invoice)',
+    'mail.rule.err.extract': 'Write each field as "name = text after", with both parts',
+    'mail.rule.err.noExtract': 'Add at least one field (without one, agents can read nothing)',
+    'mail.rule.err.control': 'Markers and fields cannot contain tabs',
     'mail.why.machine': 'Machine (headers only)',
     'mail.why.agent': 'Judged by {who} (read the body, {at})',
     'mail.why.differs': 'Differs from the machine',
@@ -2548,6 +2626,32 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'mail.noSubject': '（无主题）',
     'mail.noRule': '没有匹配的规则。',
     'mail.why.title': '为什么这样分类',
+    'mail.rule.open': '为此发件人建立规则',
+    'mail.rule.title': '此发件人的规则',
+    'mail.rule.lead': '让智能体只读取此发件人邮件中你指定的项目（不交出正文）。只有在此画面上的人才能建立或删除规则。',
+    'mail.rule.kind': '类型（小写英文字母、数字、点。例：invoice）',
+    'mail.rule.markers': '标记（每行一个。只有正文中全部出现时才适用。可以留空）',
+    'mail.rule.extracts': '提取项目（每行一个「名称 = 此词之后」。取到行末）',
+    'mail.rule.priority': '优先级',
+    'mail.rule.priority.Low': '低',
+    'mail.rule.priority.Normal': '普通',
+    'mail.rule.priority.High': '高',
+    'mail.rule.action': '需要人来判断',
+    'mail.rule.preview': '用这封邮件试试',
+    'mail.rule.preview.miss': '此邮件中没有这些标记，因此规则不会适用于它',
+    'mail.rule.preview.empty': '（未找到）',
+    'mail.rule.approve': '批准',
+    'mail.rule.cancel': '取消',
+    'mail.rule.existing': '此发件人已批准的规则（从上往下匹配）',
+    'mail.rule.none': '此发件人还没有规则',
+    'mail.rule.remove': '删除',
+    'mail.rule.row': '{kind}・标记 {markers}・提取 {fields}',
+    'mail.rule.saved': '已批准。智能体从下一次调用起即可按此规则读取',
+    'mail.rule.removed': '已删除',
+    'mail.rule.err.kind': '类型请用小写英文字母、数字和点书写（例：invoice）',
+    'mail.rule.err.extract': '提取项目请按「名称 = 此词之后」的形式填写两边',
+    'mail.rule.err.noExtract': '请至少写一个提取项目（否则智能体什么也读不到）',
+    'mail.rule.err.control': '标记和项目中不能包含制表符',
     'mail.why.machine': '机器判定（仅邮件头）',
     'mail.why.agent': '{who} 的判定（已读正文，{at}）',
     'mail.why.differs': '与机器判定不同',
@@ -3269,6 +3373,32 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'mail.noSubject': '(제목 없음)',
     'mail.noRule': '해당하는 규칙이 없습니다.',
     'mail.why.title': '왜 이렇게 분류했는지',
+    'mail.rule.open': '이 발신자의 규칙 만들기',
+    'mail.rule.title': '이 발신자의 규칙',
+    'mail.rule.lead': '이 발신자의 메일에서 정한 항목만 에이전트가 읽을 수 있게 합니다(본문은 넘기지 않습니다). 규칙을 만들고 지우는 것은 이 화면의 사람만 할 수 있습니다.',
+    'mail.rule.kind': '종류(영문 소문자·숫자·점. 예: invoice)',
+    'mail.rule.markers': '표시(한 줄에 하나. 본문에 모두 있을 때만 적용됩니다. 비워도 됩니다)',
+    'mail.rule.extracts': '추출 항목(한 줄에 하나 "이름 = 이 말 뒤". 줄 끝까지 가져옵니다)',
+    'mail.rule.priority': '우선순위',
+    'mail.rule.priority.Low': '낮음',
+    'mail.rule.priority.Normal': '보통',
+    'mail.rule.priority.High': '높음',
+    'mail.rule.action': '사람의 판단이 필요',
+    'mail.rule.preview': '이 메일로 시험하면',
+    'mail.rule.preview.miss': '이 메일에 표시가 없어서 이 메일에는 적용되지 않습니다',
+    'mail.rule.preview.empty': '(찾지 못함)',
+    'mail.rule.approve': '승인',
+    'mail.rule.cancel': '취소',
+    'mail.rule.existing': '이 발신자의 승인된 규칙(위에서부터 적용)',
+    'mail.rule.none': '이 발신자의 규칙이 아직 없습니다',
+    'mail.rule.remove': '삭제',
+    'mail.rule.row': '{kind}・표시 {markers}・추출 {fields}',
+    'mail.rule.saved': '승인했습니다. 에이전트는 다음 호출부터 이 규칙으로 읽을 수 있습니다',
+    'mail.rule.removed': '삭제했습니다',
+    'mail.rule.err.kind': '종류는 영문 소문자·숫자·점으로 써 주세요(예: invoice)',
+    'mail.rule.err.extract': '추출 항목은 "이름 = 이 말 뒤" 형식으로 양쪽 모두 써 주세요',
+    'mail.rule.err.noExtract': '추출 항목을 하나 이상 써 주세요(없으면 에이전트가 아무것도 읽을 수 없습니다)',
+    'mail.rule.err.control': '표시나 항목에 탭은 넣을 수 없습니다',
     'mail.why.machine': '기계 판정(헤더만)',
     'mail.why.agent': '{who}의 판정(본문까지 읽음, {at})',
     'mail.why.differs': '기계 판정과 다름',

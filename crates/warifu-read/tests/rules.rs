@@ -319,3 +319,42 @@ fn 手順書のひな型が読める() {
     let 戻り = RuleStore::from_tsv(&棚.to_tsv()).expect("書き出したものを読み戻せない");
     assert_eq!(戻り.to_tsv(), 棚.to_tsv());
 }
+
+/// **画面で外せる**（0.1.69）。外したら、その送り元の通には当たらない
+#[test]
+fn 外した規則は当たらず_残りは順を保つ() {
+    let mut 棚 = 承認済みの規則();
+    棚.approve(RuleDraft::new(
+        SenderId::new("shop@例").unwrap(),
+        Kind::new("order").unwrap(),
+    ))
+    .unwrap();
+    assert_eq!(棚.len(), 2);
+
+    let 外れた = 棚.remove(0).expect("1 件目を外せる");
+    assert_eq!(外れた.sender().as_str(), "billing@例");
+    assert_eq!(棚.len(), 1);
+    assert_eq!(棚.rules()[0].sender().as_str(), "shop@例");
+    assert!(棚.remove(5).is_none(), "無い番号は外さない");
+
+    let 読み手 = Reader::with_rules(棚);
+    assert!(
+        読み手
+            .open_at(&請求書("請求書 合計 1000"), Level::Structured)
+            .is_err()
+    );
+}
+
+/// **画面が並べるために、目印と抽出を読める**（0.1.69）
+#[test]
+fn 規則の目印と抽出を読める() {
+    let 棚 = 承認済みの規則();
+    let 規則 = &棚.rules()[0];
+    assert_eq!(規則.markers(), ["請求書".to_owned(), "合計".to_owned()]);
+    let 抽出: Vec<_> = 規則
+        .extracts()
+        .iter()
+        .map(|e| (e.name(), e.after(), e.until_text()))
+        .collect();
+    assert_eq!(抽出, [("金額", "合計 ", None), ("期限", "支払期限 ", None)]);
+}

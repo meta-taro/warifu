@@ -111,6 +111,7 @@ mod desk;
 mod key_give;
 mod link;
 mod mail_send;
+mod mail_rule;
 mod mail_view;
 mod mail_watch;
 mod media_path;
@@ -5746,6 +5747,9 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            mail_rule::mail_rules,
+            mail_rule::mail_rule_approve,
+            mail_rule::mail_rule_remove,
             mail_view::mail_list,
             mail_view::mail_open,
             mail_view::mail_sent_list,

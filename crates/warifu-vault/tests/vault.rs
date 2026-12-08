@@ -2463,3 +2463,42 @@ fn メールのエージェント判定を印ごとに残し_置き換え_書け
             .is_err()
     );
 }
+
+// --- メールの規則（0.1.69）--------------------------------------------------
+
+/// **画面が書いた規則を、`warifu mcp` が同じ置き場所から読む**。無ければ空
+#[test]
+fn メールの規則は_無ければ空で_書いたものを読み戻せ_自分だけが読める() {
+    let dir = 仮の置き場("mail-rules");
+    let vault = Vault::at(&dir);
+    assert_eq!(vault.mail_rules_text().expect("無くても読める"), "");
+
+    let 中身 = "規則\tbilling@example.com\tinvoice\tHigh\t要判断\n目印\t請求書\n";
+    vault.write_mail_rules_text(中身).expect("書ける");
+    assert_eq!(vault.mail_rules_text().expect("読める"), 中身);
+    assert_eq!(
+        vault.mail_rules_path().file_name().and_then(|n| n.to_str()),
+        Some("warifu-rules.tsv")
+    );
+    // 書き直しは丸ごと置き換え（途中の形を読ませない・作業用の写しを残さない）
+    vault.write_mail_rules_text("").expect("空にできる");
+    assert_eq!(vault.mail_rules_text().expect("読める"), "");
+    let 残り: Vec<_> = fs::read_dir(&dir)
+        .expect("読める")
+        .filter_map(|e| e.ok())
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| n.contains("rules"))
+        .collect();
+    assert_eq!(残り, ["warifu-rules.tsv"]);
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        let mode = fs::metadata(vault.mail_rules_path())
+            .expect("ある")
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o600);
+    }
+    fs::remove_dir_all(&dir).ok();
+}

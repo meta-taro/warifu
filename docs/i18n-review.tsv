@@ -335,6 +335,32 @@ mail.readStanding.hint	Agents on this PC can read the key fields and body of inc
 mail.readStanding.label	Let agents read mail (until revoked; key fields and body)	エージェントにメールを読ませる（取り消すまで・要点と本文）	让代理读取邮件（直到撤销・要点和正文）	에이전트가 메일을 읽게 하기 (취소할 때까지・요점과 본문)		メールの画面の切り替え。入れると、この PC のエージェントがメールの要点と本文を取り消すまで毎回聞かずに読める。送る許しではない。		
 mail.readonly	Read-only. Opening a message does not mark it as read. You cannot send from here.	読むだけです。開いても既読にしません。ここから送ることはできません。	只读。打开邮件不会标为已读。这里不能发送。	읽기 전용입니다. 열어도 읽음으로 표시하지 않습니다. 여기서는 보낼 수 없습니다.		「送れない」を必ず残す（D49：送る経路が無い）。		
 mail.reload	Reload	読み直す	重新读取	다시 읽기				
+mail.rule.action	Needs a person's decision	人の判断が要る	需要人来判断	사람의 판단이 필요				
+mail.rule.approve	Approve	承認する	批准	승인				
+mail.rule.cancel	Cancel	やめる	取消	취소				
+mail.rule.err.control	Markers and fields cannot contain tabs	目印や項目に、タブは入れられません	标记和项目中不能包含制表符	표시나 항목에 탭은 넣을 수 없습니다				
+mail.rule.err.extract	Write each field as "name = text after", with both parts	抜く項目は「名前 = この語の後ろ」の形で、両方を書いてください	提取项目请按「名称 = 此词之后」的形式填写两边	추출 항목은 "이름 = 이 말 뒤" 형식으로 양쪽 모두 써 주세요				
+mail.rule.err.kind	Write the kind in lowercase letters, digits and dots (e.g. invoice)	種類は英小文字・数字・点で書いてください（例: invoice）	类型请用小写英文字母、数字和点书写（例：invoice）	종류는 영문 소문자·숫자·점으로 써 주세요(예: invoice)				
+mail.rule.err.noExtract	Add at least one field (without one, agents can read nothing)	抜く項目を 1 つ以上書いてください（無いと、エージェントは何も読めません）	请至少写一个提取项目（否则智能体什么也读不到）	추출 항목을 하나 이상 써 주세요(없으면 에이전트가 아무것도 읽을 수 없습니다)				
+mail.rule.existing	Approved rules for this sender (checked from the top)	この送り元で承認済みの規則（上から順に当たります）	此发件人已批准的规则（从上往下匹配）	이 발신자의 승인된 규칙(위에서부터 적용)				
+mail.rule.extracts	Fields to extract (one per line, "name = text after"; takes up to the end of the line)	抜く項目（1 行に 1 つ「名前 = この語の後ろ」。行末まで取ります）	提取项目（每行一个「名称 = 此词之后」。取到行末）	추출 항목(한 줄에 하나 "이름 = 이 말 뒤". 줄 끝까지 가져옵니다)				
+mail.rule.kind	Kind (lowercase letters, digits, dots — e.g. invoice)	種類（英小文字・数字・点。例: invoice）	类型（小写英文字母、数字、点。例：invoice）	종류(영문 소문자·숫자·점. 예: invoice)				
+mail.rule.lead	Lets agents read only the fields you choose from this sender's mail (the body is not handed over). Only a person on this screen can make or remove rules.	この送り元の通から、決めた項目だけをエージェントが読めるようにします（本文は渡しません）。作るのも外すのも、この画面の人だけです。	让智能体只读取此发件人邮件中你指定的项目（不交出正文）。只有在此画面上的人才能建立或删除规则。	이 발신자의 메일에서 정한 항목만 에이전트가 읽을 수 있게 합니다(본문은 넘기지 않습니다). 규칙을 만들고 지우는 것은 이 화면의 사람만 할 수 있습니다.				
+mail.rule.markers	Markers (one per line; the rule applies only when all appear in the body; may be empty)	目印（1 行に 1 つ。すべて本文にある通にだけ当たります。空でもかまいません）	标记（每行一个。只有正文中全部出现时才适用。可以留空）	표시(한 줄에 하나. 본문에 모두 있을 때만 적용됩니다. 비워도 됩니다)				
+mail.rule.none	No rules for this sender yet	この送り元の規則はまだありません	此发件人还没有规则	이 발신자의 규칙이 아직 없습니다				
+mail.rule.open	Make a rule for this sender	この送り元の規則を作る	为此发件人建立规则	이 발신자의 규칙 만들기				
+mail.rule.preview	Tried on this message	この通で試すと	用这封邮件试试	이 메일로 시험하면				
+mail.rule.preview.empty	(not found)	（見つかりません）	（未找到）	(찾지 못함)				
+mail.rule.preview.miss	The markers are not in this message, so the rule would not apply to it	目印がこの通に無いので、この通には当たりません	此邮件中没有这些标记，因此规则不会适用于它	이 메일에 표시가 없어서 이 메일에는 적용되지 않습니다				
+mail.rule.priority	Priority	優先度	优先级	우선순위				
+mail.rule.priority.High	High	高い	高	높음				
+mail.rule.priority.Low	Low	低い	低	낮음				
+mail.rule.priority.Normal	Normal	ふつう	普通	보통				
+mail.rule.remove	Remove	外す	删除	삭제				
+mail.rule.removed	Removed	外しました	已删除	삭제했습니다				
+mail.rule.row	{kind} · markers {markers} · extracts {fields}	{kind}・目印 {markers}・抜く {fields}	{kind}・标记 {markers}・提取 {fields}	{kind}・표시 {markers}・추출 {fields}				
+mail.rule.saved	Approved. Agents can read with this rule from their next call	承認しました。エージェントは次の呼びから、この規則で読めます	已批准。智能体从下一次调用起即可按此规则读取	승인했습니다. 에이전트는 다음 호출부터 이 규칙으로 읽을 수 있습니다				
+mail.rule.title	Rules for this sender	この送り元の規則	此发件人的规则	이 발신자의 규칙				
 mail.secret.cancel	Cancel	やめる	取消	취소				
 mail.secret.enter	Enter secret	秘密を入れる	输入密钥	비밀 입력				
 mail.secret.hint.apikey	Type the Resend API key (starts with re_). It is never logged or given to the agent; it goes only into this PC's secret store (the Keychain on macOS, Credential Manager on Windows).	Resend の API キー（re_ で始まる字）を打ってください。字は割符の記録にも、エージェントにも渡らず、この PC の秘密の置き場（macOS はキーチェーン・Windows は資格情報マネージャー）にだけ置かれます。	请输入 Resend 的 API 密钥（以 re_ 开头）。不会记录，也不会交给代理，只保存在本机的凭据存储中（macOS 为钥匙串，Windows 为凭据管理器）。	Resend API 키(re_ 로 시작)를 입력하세요. 기록되지 않고 에이전트에게도 전달되지 않으며 이 PC 의 자격 증명 저장소(macOS 는 키체인, Windows 는 자격 증명 관리자)에만 저장됩니다.		「エージェントに渡らない」を必ず残す。		

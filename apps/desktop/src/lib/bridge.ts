@@ -846,6 +846,13 @@ export const mailList = () => invoke<受信箱の答え>('mail_list');
 export type 開いたメール = { 本文: string; 外の画像: number; 添付: string[] };
 export const mailOpen = (user: string, uid: number) => invoke<開いたメール>('mail_open', { user, uid });
 
+/** **メールの規則**（0.1.69）。作るのも外すのも人だけ（エージェントの口には承認の道具が無い）。 */
+export const mailRules = () => invoke<import('$lib/mail/rule').規則の行[]>('mail_rules');
+export const mailRuleApprove = (draft: import('$lib/mail/rule').規則の案) =>
+  invoke<import('$lib/mail/rule').規則の行[]>('mail_rule_approve', { draft });
+export const mailRuleRemove = (index: number, sender: string) =>
+  invoke<import('$lib/mail/rule').規則の行[]>('mail_rule_remove', { index, sender });
+
 /** 送信済みの一覧（0.1.66・ヘッダだけ・読むだけ）。読めなかった口は `落ちた` に「口: 訳」で入る。 */
 export type 送信済みの答え = {
   行たち: import('$lib/mail/sent').送った行[];
