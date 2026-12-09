@@ -4,6 +4,7 @@
   // - 一覧に値は載らない。［見る］を押したときだけ本体から受け取り、30 秒で伏せ字に戻す（見た記録が残る）
   // - ［自分が預けたもの］は部屋をまたいで 1 か所。直す・取り消すは預けた人だけ
   // - **人だけが押す。**エージェントのカーソルでは押させない（`data-agent-hands-off`）
+  import { tick } from 'svelte';
   import Icon from '../ui/Icon.svelte';
   import { MESSAGES, format, type MessageKey } from '../i18n/messages';
   import type { Locale } from '../i18n/locales';
@@ -45,6 +46,7 @@
   let 記録を開いた = $state<string | null>(null);
   let 記録 = $state<預け物の記録[]>([]);
   let 足している = $state(false);
+  let フォーム = $state<HTMLFormElement | null>(null);
   let 直している = $state<string | null>(null);
   let 取り消すか = $state<string | null>(null);
   let 候補 = $state<預け物の候補[]>([]);
@@ -139,6 +141,9 @@
     宛先 = [];
     訳 = '';
     await 候補を読む(部屋);
+    // 欄の下まで見える所へ巻く（宛先と［預ける］が窓の外に出ていた）
+    await tick();
+    フォーム?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
   async function 直し始める(s: 預け物) {
@@ -313,7 +318,7 @@
 
   {#if 見方 === 'here' && 部屋}
     {#if 足している}
-      <form class="form" onsubmit={(e) => (e.preventDefault(), void 預ける())}>
+      <form class="form" bind:this={フォーム} onsubmit={(e) => (e.preventDefault(), void 預ける())}>
         <p class="what">{t('secret.add.title')}</p>
         <label
           >{t('secret.name')}<input
@@ -344,6 +349,11 @@
 
 <style>
   .secrets {
+    /*
+      **縮ませない。**親の列は縦の flex で、ここは overflow: hidden なので、
+      縮むと入れる欄の下（宛先・［預ける］）が切れ、列も巻けなかった（0.1.68 の試験の窓）
+    */
+    flex: none;
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
     background: var(--bg-subtle);
