@@ -108,6 +108,7 @@ mod come_back;
 mod contacts;
 mod delegate;
 mod desk;
+mod far_read;
 mod key_give;
 mod link;
 mod mail_send;

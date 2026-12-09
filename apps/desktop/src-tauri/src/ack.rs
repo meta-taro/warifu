@@ -190,6 +190,13 @@ pub(crate) async fn 届いた(
     }
     let 誰 = crate::presence::見せる名(from, 話し手.as_deref());
     記録!("受信: 受けた（{}・{:?}）", 印の頭(行), 方);
+    // **ほかの PC の席が、こちらの発言を読んだ**（0.1.69・`far_read`）。呼んだ側の 10 分の知らせに使う
+    if *方 == 受け方::読んだ
+        && let Some(名) = 話し手.as_deref()
+        && let Some(id) = crate::reply::棚で(|棚| 棚.印の番号(*meeting, 行))
+    {
+        crate::far_read::読んだと控える(id, 名);
+    }
     let _ = app.emit(
         EVENT_ACK,
         (

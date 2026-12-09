@@ -2378,6 +2378,8 @@ pub(crate) async fn 流す(
     let id = 番号を振る();
     if let (Some(m), Some(印)) = (流す先, 行の印) {
         crate::reply::番号を控える(id, m, 印);
+        // **ほかの PC の席を名指ししていれば控える**（0.1.69・`far_read`）。読んだかは、その席の受けたで知る
+        ほかの席を呼んだと控える(&bridge, id, body);
         if let Some(先) = 返信先
             && 先 != 印
         {
@@ -4269,7 +4271,34 @@ fn 届き方(id: u64) -> (Vec<String>, Vec<String>, Vec<String>) {
         .get(&id)
         .map(|(_, 先)| 先.iter().map(|(_, 名)| 名.clone()).collect())
         .unwrap_or_default();
+    let (mut 届いた, mut 読んだ) = (届いた, 読んだ);
+    // ほかの PC の席を名指しした分（0.1.69）。読んだには、その席が返した受けたの分だけ入る
+    crate::far_read::足す(id, &mut 届いた, &mut 読んだ);
     (名札で並べる(&届いた), 名札で並べる(&読んだ), まだ)
+}
+
+/// **流した発言で名指しした、ほかの PC の席**を控える（0.1.69・`far_read`）。
+///
+/// 席の名は、この機械に届いた発言の差出人から取る（一度も発言を見ていない席は分からない）。
+fn ほかの席を呼んだと控える(bridge: &Bridge, id: u64, 本文: &str) {
+    if !本文.contains(['@', '＠']) {
+        return;
+    }
+    let この機械 = crate::key_to_string(bridge.device.public_key());
+    let 名たち = {
+        let 発言 = 直近の発言
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        crate::far_read::ほかの席で呼んだ名(
+            本文,
+            発言.iter().filter_map(|(_, 一つ)| match 一つ {
+                FromDesk::Heard { from, .. } => Some(from.as_str()),
+                _ => None,
+            }),
+            &この機械,
+        )
+    };
+    crate::far_read::呼んだと控える(id, 名たち);
 }
 
 /// その相手への**渡し方**（0.1.42）。
