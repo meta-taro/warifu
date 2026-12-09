@@ -253,6 +253,7 @@ export type MessageKey =
   | 'logins.bad.long'
   | 'logins.give.title'
   | 'logins.give.go'
+  | 'logins.give.hint'
   | 'logins.give.none'
   | 'logins.give.agent'
   | 'logins.give.thisPc'
@@ -1180,6 +1181,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'logins.bad.long': '長すぎます（1 つの項目は 1200 字まで）',
     'logins.give.title': '『{name}』を誰に渡しますか',
     'logins.give.go': '渡す',
+    'logins.give.hint': '名前を押すと渡します。受け取るかは相手が決めます。',
     'logins.give.none': '渡せる相手がいません。連絡帳で相手を覚えると、ここに出ます。',
     'logins.give.agent': 'エージェント',
     'logins.give.thisPc': 'この PC',
@@ -2014,6 +2016,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'logins.bad.long': 'Too long (up to 1200 characters per item)',
     'logins.give.title': 'Who do you want to give "{name}" to?',
     'logins.give.go': 'Give',
+    'logins.give.hint': 'Press a name to give it. They decide whether to accept.',
     'logins.give.none': 'There is no one to give it to. People you save in Contacts appear here.',
     'logins.give.agent': 'agent',
     'logins.give.thisPc': 'this PC',
@@ -2846,6 +2849,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'logins.bad.long': '太长了（每项最多 1200 个字符）',
     'logins.give.title': '要把“{name}”交给谁？',
     'logins.give.go': '交给',
+    'logins.give.hint': '点名字即可交给对方。是否接收由对方决定。',
     'logins.give.none': '没有可以交给的人。在联系簿中记住对方后会显示在这里。',
     'logins.give.agent': '代理',
     'logins.give.thisPc': '这台电脑',
@@ -3681,6 +3685,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'logins.bad.long': '너무 깁니다(항목당 1200자까지)',
     'logins.give.title': '"{name}"을(를) 누구에게 건넬까요?',
     'logins.give.go': '건네기',
+    'logins.give.hint': '이름을 누르면 건넵니다. 받을지는 상대가 정합니다.',
     'logins.give.none': '건넬 상대가 없습니다. 연락처에 상대를 저장하면 여기에 나타납니다.',
     'logins.give.agent': '에이전트',
     'logins.give.thisPc': '이 PC',

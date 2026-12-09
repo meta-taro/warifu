@@ -10,6 +10,15 @@ import LoginsPane from './LoginsPane.svelte';
 
 afterEach(cleanup);
 
+const 渡した = vi.hoisted(() => vi.fn());
+vi.mock('$lib/bridge', async (元) => ({
+  ...(await 元<typeof import('$lib/bridge')>()),
+  loginGive: async (...引数: unknown[]) => {
+    渡した(...引数);
+    return { 届いた: true };
+  },
+}));
+
 const 届いた = {
   番号: 'n1',
   渡した人: '見本',
@@ -115,5 +124,23 @@ describe('LoginsPane', () => {
     expect(screen.getByText('写す')).toBeTruthy();
     expect(screen.getByText('渡す')).toBeTruthy();
     expect(container.querySelector('.mask')?.textContent).toBe('••••••••');
+  });
+
+  it('渡すは、相手の名前を 1 回押すだけで渡る（選んでから［渡す］を押す 2 段にしない）', async () => {
+    渡した.mockClear();
+    const 相手 = { 種: '人' as const, 鍵: 'K1', 名: 'あお', この機械: false, つながっている: true };
+    render(LoginsPane, {
+      locale: 'ja',
+      初めの並び: [{ id: 'a', title: '見本ショップ', username: 'u', url: '', 宛て: [], 聞かない: [] }],
+      初めの候補: [相手],
+      開いておく: { 渡す: 'a' },
+    });
+    expect(await screen.findByText('『見本ショップ』を誰に渡しますか')).toBeTruthy();
+    expect(screen.getByText('名前を押すと渡します。受け取るかは相手が決めます。')).toBeTruthy();
+    await fireEvent.click(screen.getByText('あお'));
+    await vi.waitFor(() => expect(渡した).toHaveBeenCalledTimes(1));
+    expect(渡した).toHaveBeenCalledWith('a', 相手);
+    expect(await screen.findByText('あおに渡しました。受け取るかは相手が決めます')).toBeTruthy();
+    expect(screen.queryByText('『見本ショップ』を誰に渡しますか')).toBeNull();
   });
 });

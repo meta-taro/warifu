@@ -147,7 +147,7 @@ S10-4	［写す］は 30 秒でまだそのパスワードなら消し、ほか�
 S10-5	しまう所は OS の秘密の置き場のサービス shared-logins。置き方は sshboard と同じ	L0	crates/warifu-logins/src/book.rs しまうと_sshboard_と同じ形で置き…	一部（実機のキーチェーン・資格情報マネージャーと sshboard との読み合いは未）
 S10-6	1 項目 UTF-16 で 1200 単位まで・書く前に断る。知らない版の index は読まず書かず、知らない版の entry は並べず直さず消さない	L0	crates/warifu-logins/src/book.rs 長すぎる項目は_書く前に断る／知らない版の_index_は…／知らない版の_entry_は…／apps/desktop/src/lib/logins/logins.test.ts 長さは_UTF-16…	済
 S10-7	パスワード → entry → index の順に書き、index は書く直前に読み直して自分の id だけを足す・外す。途中で止まったものの扱い。ほかの項目に触らない	L0	crates/warifu-logins/src/book.rs 足すときは…の順に書く／消すときも…／書く直前に_index_を読み直し…／entry_の無い_id_は…／index_に無い_entry_は…／ほかの項目には触らない／三十三件目で…	済
-S10-8	［渡す］は人とエージェントを 1 本に並べ、1 人選ぶだけ。ルームは選ばせない	L0	apps/desktop/src/lib/logins/logins.test.ts 渡す相手は_1_本…	一部（実機の 2 台では未）
+S10-8	［渡す］は人とエージェントを 1 本に並べ、相手の名前を 1 回押せば渡る。ルームは選ばせない	L0	apps/desktop/src/lib/logins/logins.test.ts 渡す相手は_1_本…／apps/desktop/src/lib/logins/LoginDialogs.svelte.test.ts 渡すは、相手の名前を_1_回押すだけで渡る	一部（実機の 2 台では未）
 S10-9	つながっていない相手には 1 行で言い、封のまま控えて、つながったら届ける	L0	apps/desktop/src/lib/logins/logins.test.ts つながっていない相手には…／crates/warifu-vault/src/login_use.rs まだ届けていない荷は_封のまま置き…	一部（実機の 2 台では未）
 S10-10	渡す中身は相手の機械の鍵にだけ開ける封に入れ、渡した機械が署名し、宛の鍵を中に入れる	L0	crates/warifu-logins/src/give.rs 封をして渡し_宛の機械だけが開けて…／開けた中身を別の機械宛てに封をし直しても…／署名の合わない封は受けない	済
 S10-11	受ける画面に大きく出し、受け取るとしまって渡した人に 1 行、受け取らないと捨ててそう言う	L0	apps/desktop/src-tauri/src/login_give.rs 受け取ると帳に入り…／受け取らないと帳は変わらず…／apps/desktop/src/lib/logins/LoginDialogs.svelte.test.ts 届いたら…	一部（実機の 2 台では未）

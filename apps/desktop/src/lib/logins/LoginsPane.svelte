@@ -29,7 +29,6 @@
     伏せ字,
     写して消す,
     名前の順,
-    同じ相手,
     形を見る,
     相手を並べる,
     渡した文の鍵,
@@ -63,7 +62,7 @@
   let メニュー = $state<string | null>(null);
   let 渡す先 = $state<ログイン | null>(null);
   let 候補 = $state<渡す相手[]>([]);
-  let 選んだ = $state<渡す相手 | null>(null);
+  let 渡している = $state(false);
   let 消すか = $state<ログイン | null>(null);
   let 記録を見る = $state<ログイン | null>(null);
   let 記録 = $state<ログインの記録[]>([]);
@@ -153,20 +152,23 @@
 
   async function 渡し始める(l: ログイン) {
     渡す先 = l;
-    選んだ = null;
     メニュー = null;
     候補 = 相手を並べる(初めの候補 ?? (await loginGiveCandidates().catch(() => null)) ?? []);
   }
 
-  async function 渡す() {
-    if (!渡す先 || !選んだ) return;
-    const 相手 = 選んだ;
+  // **名前を 1 回押せば渡す**（選んでから［渡す］を押す 2 段にしない）。受け取るかは相手が決めるので、
+  // 押し間違えても相手の手元で止まる。押した直後のもう 1 回で二重に渡さないよう、渡している間は押せない
+  async function 渡す(相手: 渡す相手) {
+    if (!渡す先 || 渡している) return;
+    渡している = true;
     try {
       const 結果 = await loginGive(渡す先.id, 相手);
       知らせ = format(t(渡した文の鍵(相手, 結果?.届いた ?? false)), { who: 相手.名 });
       渡す先 = null;
     } catch (e) {
       訳 = 読める(e);
+    } finally {
+      渡している = false;
     }
   }
 
@@ -343,21 +345,17 @@
       {#if 候補.length === 0}
         <p class="hint">{t('logins.give.none')}</p>
       {:else}
-        <ul class="people" role="listbox" aria-labelledby="login-give-title">
+        <p class="hint">{t('logins.give.hint')}</p>
+        <ul class="people" aria-labelledby="login-give-title">
           {#each 候補 as 相手 (相手.種 + 相手.鍵 + 相手.名)}
             <li>
-              <button
-                type="button"
-                role="option"
-                aria-selected={同じ相手(選んだ, 相手)}
-                class:on={同じ相手(選んだ, 相手)}
-                onclick={() => (選んだ = 相手)}
-              >
+              <button type="button" disabled={渡している} onclick={() => void 渡す(相手)}>
                 <Icon name={相手.種 === 'エージェント' ? 'desk' : 'people'} size={16} />
                 <span class="person" title={相手.名}>{相手.名}</span>
                 {#if 相手.種 === 'エージェント'}<span class="kind">{t('logins.give.agent')}</span>{/if}
                 {#if 相手.この機械}<span class="kind">{t('logins.give.thisPc')}</span>{/if}
                 {#if !相手.つながっている}<span class="kind off">{t('logins.give.offline')}</span>{/if}
+                <span class="go"><Icon name="forward" size={14} />{t('logins.give.go')}</span>
               </button>
             </li>
           {/each}
@@ -365,9 +363,6 @@
       {/if}
       <div class="tail">
         <button type="button" class="btn quiet" onclick={() => (渡す先 = null)}>{t('logins.cancel')}</button>
-        <button type="button" class="btn primary" disabled={!選んだ} onclick={() => void 渡す()}>
-          {t('logins.give.go')}
-        </button>
       </div>
     </div>
   </div>
@@ -636,9 +631,22 @@
   .people button:hover {
     background: var(--bg-hover);
   }
-  .people button.on {
+  .people button:disabled {
+    cursor: default;
+    opacity: 0.6;
+  }
+  .people .go {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+    padding: 4px 10px;
+    font-weight: 600;
+    color: var(--accent);
     background: var(--accent-subtle);
-    border-color: var(--accent-border);
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-sm);
+    flex-shrink: 0;
   }
   .person {
     flex: 1;
