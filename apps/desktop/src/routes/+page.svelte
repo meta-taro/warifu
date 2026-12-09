@@ -7,7 +7,6 @@
   // 画面の文言は**すべて辞書から取る**（D35）。ここに日本語を直接書かない。
   import TitleBar from '$lib/window/TitleBar.svelte';
   import Roster, { type Member } from '$lib/meeting/Roster.svelte';
-  import RoomSecrets from '$lib/room-secret/RoomSecrets.svelte';
   import LinkBadge from '$lib/link/LinkBadge.svelte';
   import Icon from '$lib/ui/Icon.svelte';
   import Divider from '$lib/ui/Divider.svelte';
@@ -4815,7 +4814,10 @@
             **人が部屋を開いたときに目に入る所に置く** —— 会議の面にだけ置いていたので、
             いつもの画面からは［預ける］が見つからなかった（試験の窓で人が探して見つけられなかった）
           -->
-          <RoomSecrets {locale} 部屋={見ている} />
+          <!--
+            0.1.68 では出さない。「しまう → 渡す → 受け取る」の 2 段に作り直してから出す（0.1.69）。
+            部屋ごとに宛先を選ぶ今の形は、工程が多すぎて説明なしでは使えなかった
+          -->
         {/snippet}
         {#snippet 届く先の欄()}
           <!-- **会話の欄を出しているときだけ**（自分を選んでいる間は出ない） -->

@@ -832,8 +832,12 @@ pub async fn room_secret_candidates(app: AppHandle, 部屋: String) -> Answer<Ve
     let 古いか = |k: &str| crate::room_secret_net::古い機械か(&読める, k, &鍵);
     let 連絡先 = crate::desk::連絡先の組();
     for k in &ほか {
-        let 名 = crate::claimed::引く(k)
-            .or_else(|| 連絡先.iter().find(|(c, _)| c == k).map(|(_, n)| n.clone()))
+        // **名簿と同じ名で出す**：人が連絡先に付けた呼び名が先、相手の名乗りはその次
+        let 名 = 連絡先
+            .iter()
+            .find(|(c, _)| c == k)
+            .map(|(_, n)| n.clone())
+            .or_else(|| crate::claimed::引く(k))
             .unwrap_or_else(|| crate::短く(k));
         並び.push(候補 {
             種: 相手の種::人,

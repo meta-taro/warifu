@@ -47,6 +47,7 @@
   let 記録 = $state<預け物の記録[]>([]);
   let 足している = $state(false);
   let フォーム = $state<HTMLFormElement | null>(null);
+  let 直す欄 = $state<HTMLFormElement | null>(null);
   let 直している = $state<string | null>(null);
   let 取り消すか = $state<string | null>(null);
   let 候補 = $state<預け物の候補[]>([]);
@@ -154,6 +155,9 @@
     宛先 = s.宛先.map((a) => ({ ...a }));
     訳 = '';
     await 候補を読む(s.部屋);
+    // 直す欄も、宛先と［直す］まで見える所へ巻く
+    await tick();
+    直す欄?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
   function やめる() {
@@ -210,6 +214,8 @@
     // ほかの PC の席は、どの PC かも分かるように「エージェント・別の PC」と書く
     const 札たち = [...(c.種 === '席' ? [t('secret.seat')] : []), ...(c.この機械 ? [] : [t('secret.other')])];
     const 印 = 札たち.length > 0 ? `（${札たち.join('・')}）` : '';
+    // この PC の人は、名簿と同じ「あなた（この PC の人）」で出す（自分の名乗りでは自分と分からない）
+    if (c.種 === '人' && c.この機械) return t('contacts.me.row');
     return `${c.名}${印}`;
   }
 </script>
@@ -227,7 +233,7 @@
           checked={選んでいるか(宛先, c)}
           onchange={() => (宛先 = 宛先を切り替える(宛先, c))}
         />
-        <span>{候補の札(c)}</span>
+        <span class="who">{候補の札(c)}</span>
         {#if c.古い}<span class="old-note">{t('secret.old')}</span>{/if}
       </label>
     {/each}
@@ -300,7 +306,7 @@
           </ol>
         {/if}
         {#if 直している === s.id}
-          <form class="form" onsubmit={(e) => (e.preventDefault(), void 直す(s))}>
+          <form class="form" bind:this={直す欄} onsubmit={(e) => (e.preventDefault(), void 直す(s))}>
             <label>{t('secret.purpose')}<input type="text" bind:value={目的} maxlength="200" /></label>
             <label
               >{t('secret.edit.value')}<input type="password" bind:value={値} autocomplete="off" spellcheck="false" /></label
@@ -529,9 +535,14 @@
   .pick {
     flex-direction: row !important;
     flex-wrap: wrap;
-    align-items: center;
+    /* 名前が長くても、四角と名前を同じ行に置く（名前だけ次の行へ落ちて、四角が名無しに見えた） */
+    align-items: flex-start;
     gap: var(--space-2) !important;
     color: var(--text-primary);
+  }
+  .who {
+    flex: 1;
+    min-width: 0;
   }
   /* 古い PC の割符には渡せない。薄くし、訳を添える（色だけで言わない） */
   .pick.old {

@@ -14,11 +14,10 @@ describe('部屋の預け物の置き場所', () => {
     const 欄 = 画面.match(/\{#snippet 参加者の欄\(\)\}([\s\S]*?)\{\/snippet\}/);
     expect(欄).not.toBeNull();
     expect(欄![1]).toContain('<Participants');
-    expect(欄![1]).toMatch(/<RoomSecrets \{locale\} 部屋=\{見ている\} \/>/);
   });
 
-  it('1 か所だけに置く（隠れた会議の面にも置くと、2 つが同時に動く）', () => {
-    expect(画面.match(/<RoomSecrets /g)?.length).toBe(1);
+  it('0.1.68 では画面に出さない（2 段の形に作り直してから出す）', () => {
+    expect(画面.match(/<RoomSecrets /g)).toBeNull();
   });
 
   it('縦の列の中で縮まない（縮むと宛先と［預ける］が切れ、列も巻けない）', () => {
