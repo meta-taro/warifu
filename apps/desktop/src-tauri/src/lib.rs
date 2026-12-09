@@ -133,6 +133,9 @@ mod reply;
 mod claimed;
 mod sent_at;
 mod room_group;
+mod login_book;
+mod login_give;
+mod login_use;
 mod room_secret;
 mod room_secret_ask;
 mod room_secret_net;
@@ -5737,6 +5740,8 @@ pub fn run() {
             tauri::async_runtime::spawn(redial::見張る(app.handle().clone()));
             // **受信箱の見張り**（0.1.44）。控えたアドレスに新しい通が来たら、この機械のエージェントに数だけ言う
             tauri::async_runtime::spawn(mail_watch::見張る(app.handle().clone()));
+            // **パスワード帳の、まだ届けていない荷**（0.1.69）。相手とつながったら届ける
+            tauri::async_runtime::spawn(login_give::見張る(app.handle().clone()));
 
             // **窓が開いている間に来たリンク**を受ける
             {
@@ -5862,6 +5867,20 @@ pub fn run() {
             room_secret_ask::room_secret_deposit,
             room_secret_ask::room_secret_edit,
             room_secret_ask::room_secret_cancel,
+            login_book::login_list,
+            login_book::login_add,
+            login_book::login_edit,
+            login_book::login_remove,
+            login_book::login_password,
+            login_book::login_log,
+            login_book::login_agents,
+            login_book::login_no_ask,
+            login_give::login_give_candidates,
+            login_give::login_give,
+            login_give::login_offers,
+            login_give::login_offer_answer,
+            login_use::login_use_asks,
+            login_use::login_use_answer,
             mail_send::mail_terminal_sends,
             mail_send::set_mail_terminal_send,
             mail_send::set_mail_sender,

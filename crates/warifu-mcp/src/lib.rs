@@ -82,12 +82,13 @@ pub use server::{
 };
 pub use tools::{
     AskArgs, AvatarArgs, CallArgs, ChangesArgs, ContactAddArgs, ContactNameArgs, ExportArgs,
-    ImageArgs, ImageSendArgs, InviteArgs, JoinArgs, JudgeArgs, KeyGiveArgs, MailAccountAddArgs,
-    MailAccountRemoveArgs, MailSendArgs, OpenArgs, OwedDismissArgs, ProfileArgs, ReactArgs,
-    ReadArgs, RoomCreateArgs, RoomDescribeArgs, RoomGroupDeleteArgs, RoomGroupListArgs,
-    RoomGroupSetArgs, RoomKickArgs, RoomLeaveArgs, RoomRenameArgs, SaveArgs, SayArgs, ScreenArgs,
-    SecretGetArgs, SecretListArgs, SecretWaitArgs, SentOpenArgs, SlotsArgs, StatusArgs,
-    TakePassArgs, ToolError, VoiceArgs, WaitArgs, WaitPassArgs, 会話の画像を読む, 顔の画像を読む,
+    ImageArgs, ImageSendArgs, InviteArgs, JoinArgs, JudgeArgs, KeyGiveArgs, LoginListArgs,
+    LoginUseArgs, MailAccountAddArgs, MailAccountRemoveArgs, MailSendArgs, OpenArgs,
+    OwedDismissArgs, ProfileArgs, ReactArgs, ReadArgs, RoomCreateArgs, RoomDescribeArgs,
+    RoomGroupDeleteArgs, RoomGroupListArgs, RoomGroupSetArgs, RoomKickArgs, RoomLeaveArgs,
+    RoomRenameArgs, SaveArgs, SayArgs, ScreenArgs, SecretGetArgs, SecretListArgs, SecretWaitArgs,
+    SentOpenArgs, SlotsArgs, StatusArgs, TakePassArgs, ToolError, VoiceArgs, WaitArgs,
+    WaitPassArgs, 会話の画像を読む, 顔の画像を読む,
 };
 
 #[cfg(test)]

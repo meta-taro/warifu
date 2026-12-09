@@ -510,6 +510,24 @@ pub enum ToDesk {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         秒: Option<u64>,
     },
+    /// **パスワード帳を聞く**（0.1.69）。返りは [`FromDesk::ログインたち`]。
+    ///
+    /// 返すのは名前・ID・URL だけ。**パスワードは返さない**（使うときは [`ToDesk::ログインを使う`]）。
+    ログインを聞く {},
+    /// **ログインを使う**（0.1.69）。この PC の人が画面で［渡す］を押したら、この口にだけパスワードを返す
+    /// （そのログインに「このエージェントには毎回聞かずに渡す」が入っていれば押さずに返す）。返りは [`FromDesk::ログイン`]。
+    ログインを使う {
+        /// ログインの名前か id。上限は [`ログインを指す上限`]（文字）。
+        指す: String,
+        /// **なぜ要るか。**人が押すときに読む。[`訳の上限`] まで・空は受けない。
+        訳: String,
+        /// 人の答えを何秒まで待つか。省くと待たない。**上限は [`札を待てる秒`]。**
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        秒: Option<u64>,
+        /// 前に返った [`ログインの返り::まだ`] の番号。渡すと、新しく頼まずにその答えを待つ。
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        番号: Option<u64>,
+    },
     /// **向こうに新しい版があるか尋ねる**（0.1.41・内部の Issue 027）。
     ///
     /// 人が画面のメニューを押す以外に、版を確かめる道が無かった。
@@ -1340,6 +1358,16 @@ pub enum FromDesk {
         /// いまの文。空なら使い道は無い（外した）。
         文: String,
     },
+    /// **パスワード帳**（[`ToDesk::ログインを聞く`] の返り・0.1.69）。パスワードは持たない。
+    ログインたち {
+        /// しまってあるログイン（名前の順）。
+        行: Vec<ログインの行>,
+    },
+    /// **ログインを使う答え**（[`ToDesk::ログインを使う`] の返り・0.1.69）。
+    ログイン {
+        /// 答え。
+        結果: ログインの返り,
+    },
     /// **部屋の預け物**（[`ToDesk::預け物を聞く`] の返り・0.1.68）。この席が宛先のものだけ。
     預け物たち {
         /// 部屋の id（全文）。
@@ -1455,6 +1483,99 @@ pub struct 切れの行 {
     pub 名前: Option<String>,
     /// 切れてからの秒。
     pub 秒: u64,
+}
+
+/// パスワード帳の 1 件（[`FromDesk::ログインたち`]・0.1.69）。**パスワードは持たない。**
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ログインの行 {
+    /// 乱数の id（使うときに名前の代わりに指せる）。
+    pub id: String,
+    /// 名前（「お名前.com」など）。
+    pub 名前: String,
+    /// ID（利用者名・メールアドレス）。
+    pub ユーザー: String,
+    /// URL（無ければ空）。
+    pub url: String,
+    /// この口のエージェント宛てに渡されたものか。
+    pub あなた宛て: bool,
+    /// このエージェントには毎回聞かずに渡すか。
+    pub 聞かずに渡す: bool,
+}
+
+/// **ログインを使う答え**（0.1.69）。
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ログインの返り {
+    /// **渡した。**パスワードを返す（この 1 回だけ）。
+    渡した {
+        /// 名前。
+        名前: String,
+        /// ID。
+        ユーザー: String,
+        /// URL。
+        url: String,
+        /// パスワード。**会話・記録・ファイルに写さない。**
+        パスワード: String,
+        /// 押した人。毎回聞かずに渡したときは空。
+        押した人: String,
+    },
+    /// **まだ人が答えていない。**頼みは画面に残る。この番号を [`ToDesk::ログインを使う`] に渡して待つ。
+    まだ {
+        /// 待つときに指す番号。
+        番号: u64,
+    },
+    /// **人が渡さないと決めた。**同じ頼みを繰り返さない。
+    断った,
+    /// **見当たらない**（その名前・id のログインが無い・同じ名前が 2 件ある）。
+    見当たらない,
+    /// **渡せない**（名乗っていない・番号が違う・帳が読めないなど）。
+    渡せない {
+        /// なぜか（人が読む）。
+        訳: String,
+    },
+}
+
+/// **パスワードを記録に出さない**（`{:?}` で値が写らないように）。
+impl std::fmt::Debug for ログインの返り {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::渡した {
+                名前, 押した人,
+            ..
+            } => f
+                .debug_struct("渡した")
+                .field("名前", 名前)
+                .field("パスワード", &"（伏せ字）")
+                .field("押した人", 押した人)
+                .finish_non_exhaustive(),
+            Self::まだ { 番号 } => f.debug_struct("まだ").field("番号", 番号).finish(),
+            Self::断った => f.write_str("断った"),
+            Self::見当たらない => f.write_str("見当たらない"),
+            Self::渡せない { 訳 } => f.debug_struct("渡せない").field("訳", 訳).finish(),
+        }
+    }
+}
+
+/// ログインを指す字（名前か id）の長さ（文字・0.1.69）。
+pub const ログインを指す上限: usize = 200;
+
+fn ログインを指す字を検める(指す: &str) -> Result<(), Error> {
+    let 数 = 指す.chars().count();
+    if 指す.trim().is_empty() {
+        return Err(Error::Empty);
+    }
+    if 数 > ログインを指す上限 {
+        return Err(Error::長すぎる {
+            何: "ログインの名前",
+            数,
+            上限: ログインを指す上限,
+            単位: "文字",
+        });
+    }
+    if 指す.chars().any(char::is_control) {
+        return Err(Error::Malformed);
+    }
+    Ok(())
 }
 
 /// 部屋の預け物の 1 件（[`FromDesk::預け物たち`]・0.1.68）。値は持たない。
@@ -1897,6 +2018,18 @@ impl ToDesk {
                 待つ秒を検める(*秒)?;
             }
             Self::預け物を待つ { 秒, .. } => 待つ秒を検める(*秒)?,
+            Self::ログインを聞く {} => {}
+            Self::ログインを使う {
+                指す, 訳, 秒, ..
+            } => {
+                ログインを指す字を検める(指す)?;
+                if 訳.trim().is_empty() {
+                    return Err(Error::Empty);
+                }
+                訳を検める(訳)?;
+                待つ秒を検める(*秒)?;
+            }
+
             Self::画面を指す {
                 action,
                 target,
@@ -3908,5 +4041,61 @@ mod 預け物の試験 {
         };
         assert!(!format!("{返り:?}").contains("pa55-secret"));
         assert!(!format!("{:?}", FromDesk::預け物 { 結果: 返り }).contains("pa55-secret"));
+    }
+}
+
+/// **パスワード帳の行**（0.1.69）。
+#[cfg(test)]
+mod ログインの試験 {
+    use super::*;
+
+    #[test]
+    fn 使う行は_名前と訳を書き手の側で検める() {
+        let 行 = |指す: &str, 訳: &str, 秒: Option<u64>| ToDesk::ログインを使う {
+            指す: 指す.into(),
+            訳: 訳.into(),
+            秒,
+            番号: None,
+        };
+        let 良い = 行("見本ショップ", "注文の画面を確かめるため", Some(60));
+        assert_eq!(ToDesk::読む(&良い.書く()).unwrap(), 良い);
+        assert!(
+            ToDesk::読む(&行(" ", "訳", None).書く()).is_err(),
+            "名前が空"
+        );
+        assert!(ToDesk::読む(&行("k", "  ", None).書く()).is_err(), "訳が空");
+        assert!(
+            ToDesk::読む(&行("k", "訳", Some(301)).書く()).is_err(),
+            "待つ秒が長すぎる"
+        );
+        let 聞く = ToDesk::ログインを聞く {};
+        assert_eq!(ToDesk::読む(&聞く.書く()).unwrap(), 聞く);
+    }
+
+    #[test]
+    fn 渡したパスワードは_書き表しに出ない() {
+        let 返り = ログインの返り::渡した {
+            名前: "見本".into(),
+            ユーザー: "u".into(),
+            url: String::new(),
+            パスワード: "pa55-secret".into(),
+            押した人: "人".into(),
+        };
+        assert!(!format!("{返り:?}").contains("pa55-secret"));
+        assert!(!format!("{:?}", FromDesk::ログイン { 結果: 返り }).contains("pa55-secret"));
+    }
+
+    #[test]
+    fn 一覧の行には_パスワードの欄が無い() {
+        let 行 = ログインの行 {
+            id: "0123456789abcdef".into(),
+            名前: "見本".into(),
+            ユーザー: "u".into(),
+            url: String::new(),
+            あなた宛て: false,
+            聞かずに渡す: false,
+        };
+        let 字 = FromDesk::ログインたち { 行: vec![行] }.書く();
+        assert!(!字.contains("パスワード") && !字.contains("password"));
     }
 }

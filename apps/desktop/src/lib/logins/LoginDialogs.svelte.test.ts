@@ -1,0 +1,119 @@
+// @vitest-environment jsdom
+//
+// **パスワード帳の、人が決める窓**（0.1.69）。届いたものは［受け取る］［受け取らない］、
+// エージェントの頼みは［渡す］［渡さない］。どちらも大きいボタン（`.押す列`）で、パスワードは出さない。
+import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import LoginDialogs from './LoginDialogs.svelte';
+import LoginsPane from './LoginsPane.svelte';
+
+afterEach(cleanup);
+
+const 届いた = {
+  番号: 'n1',
+  渡した人: '見本',
+  title: '見本ショップ',
+  username: 'user@example.com',
+  エージェント: null,
+};
+const 頼み = {
+  番号: 3,
+  エージェント: '見本エージェント',
+  id: '0123456789abcdef',
+  title: '見本ショップ',
+  username: 'user@example.com',
+  訳: '注文の画面を確かめるため',
+  頼んだ時刻: '12-09 10:00',
+};
+
+describe('LoginDialogs', () => {
+  it('届いたら「○○さんから『…』（ID: …）が届きました」と出し、押したほうを本体へ渡す', async () => {
+    const 受け取る = vi.fn();
+    const { container } = render(LoginDialogs, {
+      locale: 'ja',
+      届いたもの: [届いた],
+      頼みたち: [頼み],
+      受け取る,
+      答える: vi.fn(),
+    });
+    expect(screen.getByText('見本さんから『見本ショップ』（ID: user@example.com）が届きました')).toBeTruthy();
+    // 1 つずつ出す（届いたものが先）
+    expect(screen.queryByText(/使いたいと言っています/)).toBeNull();
+    expect(container.querySelector('.押す列')).toBeTruthy();
+    await fireEvent.click(screen.getByText('受け取る'));
+    expect(受け取る).toHaveBeenCalledWith('n1', true);
+    await fireEvent.click(screen.getByText('受け取らない'));
+    expect(受け取る).toHaveBeenCalledWith('n1', false);
+  });
+
+  it('エージェント宛てなら、そう書く', () => {
+    render(LoginDialogs, {
+      locale: 'ja',
+      届いたもの: [{ ...届いた, エージェント: '見本エージェント' }],
+      頼みたち: [],
+      受け取る: vi.fn(),
+      答える: vi.fn(),
+    });
+    expect(screen.getByText('見本エージェント（エージェント）宛て')).toBeTruthy();
+  });
+
+  it('エージェントが使いたいときは、訳を出して［渡す］［渡さない］', async () => {
+    const 答える = vi.fn();
+    render(LoginDialogs, { locale: 'ja', 届いたもの: [], 頼みたち: [頼み], 受け取る: vi.fn(), 答える });
+    expect(screen.getByText('見本エージェント（エージェント）が『見本ショップ』を使いたいと言っています')).toBeTruthy();
+    expect(screen.getByText('注文の画面を確かめるため')).toBeTruthy();
+    await fireEvent.click(screen.getByText('渡さない'));
+    expect(答える).toHaveBeenCalledWith(3, false);
+    await fireEvent.click(screen.getByText('渡す'));
+    expect(答える).toHaveBeenCalledWith(3, true);
+  });
+
+  it('何も無ければ何も出さない', () => {
+    const { container } = render(LoginDialogs, {
+      locale: 'ja',
+      届いたもの: [],
+      頼みたち: [],
+      受け取る: vi.fn(),
+      答える: vi.fn(),
+    });
+    expect(container.querySelector('.幕')).toBeNull();
+  });
+});
+
+describe('LoginsPane', () => {
+  it('空なら 1 文と［＋ 追加］だけ', async () => {
+    render(LoginsPane, { locale: 'ja', 初めの並び: [] });
+    expect(await screen.findByText('ID とパスワードをしまっておけます。しまったものは、人やエージェントに渡せます。')).toBeTruthy();
+    expect(screen.getAllByText('＋ 追加').length).toBe(1);
+  });
+
+  it('［＋ 追加］の窓は、名前・ID・パスワード・URL と［保存］［やめる］だけ', async () => {
+    const { container } = render(LoginsPane, { locale: 'ja', 初めの並び: [] });
+    await fireEvent.click(await screen.findByText('＋ 追加'));
+    const 欄 = container.querySelectorAll('.login-form input');
+    expect(欄.length).toBe(4);
+    expect([...container.querySelectorAll('.login-form button')].map((b) => b.textContent?.trim())).toEqual([
+      'やめる',
+      '保存',
+    ]);
+    // 名前が空なら、本体へ行く前に言う
+    await fireEvent.click(screen.getByText('保存'));
+    expect(screen.getByText('名前を入れてください')).toBeTruthy();
+  });
+
+  it('一覧の行は 名前・ID・URL と伏せ字、［写す］［渡す］［…］。パスワードは載らない', async () => {
+    const { container } = render(LoginsPane, {
+      locale: 'ja',
+      初めの並び: [
+        { id: 'a', title: '見本ショップ', username: 'user@example.com', url: 'https://example.com', 宛て: [], 聞かない: [] },
+      ],
+    });
+    expect(await screen.findByText('見本ショップ')).toBeTruthy();
+    expect(screen.getByText('user@example.com')).toBeTruthy();
+    expect(screen.getByText('https://example.com')).toBeTruthy();
+    expect(screen.getByText('写す')).toBeTruthy();
+    expect(screen.getByText('渡す')).toBeTruthy();
+    expect(container.querySelector('.mask')?.textContent).toBe('••••••••');
+  });
+});

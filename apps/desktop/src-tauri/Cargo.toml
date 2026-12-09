@@ -43,6 +43,8 @@ warifu-desk = { path = "../../../crates/warifu-desk" }
 warifu-postbox = { path = "../../../crates/warifu-postbox" }
 # 残した会話に、この機械の鍵で封をする（0.1.44）
 warifu-seal = { path = "../../../crates/warifu-seal" }
+# **パスワード帳**（0.1.69）。置き方（sshboard と同じ）と、渡すときの封
+warifu-logins = { path = "../../../crates/warifu-logins" }
 # **遮る物を調べる**（開けはしない・baseline §13）
 warifu-guard = { path = "../../../crates/warifu-guard" }
 serde = { version = "1", features = ["derive"] }

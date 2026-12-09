@@ -702,6 +702,27 @@ pub struct SecretWaitArgs {
     pub seconds: Option<u64>,
 }
 
+/// [`crate::Warifu::login_list`] の引数（0.1.69）。何も取らない。
+#[derive(Debug, Clone, Default, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LoginListArgs {}
+
+/// [`crate::Warifu::login_use`] の引数（0.1.69）。
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LoginUseArgs {
+    /// ログインの名前か id（`login_list` に出るもの）。
+    pub name: String,
+    /// **なぜ要るか**（必須・140 字まで）。人が押すときに読む。
+    pub why: String,
+    /// 人が押すまで何秒待つか（1〜300）。省くと 120。
+    #[serde(default)]
+    pub seconds: Option<u64>,
+    /// 前の `login_use` が「まだ」で返した番号。渡すと、新しく頼まずにその答えを待つ。
+    #[serde(default)]
+    pub number: Option<u64>,
+}
+
 /// [`crate::Warifu::contact_name`] の引数（0.1.40）。
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct ContactNameArgs {

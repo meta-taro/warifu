@@ -22,6 +22,7 @@ members = [
     "crates/warifu-guard",
     "crates/warifu-cli",
     "crates/warifu-turn",
+    "crates/warifu-logins",
 ]
 # GUI は別 workspace に置く。**ここへ入れない。**
 # 入れると `cargo test --workspace`（commit 前のゲートと CI）が毎回 Tauri を建てることになり、
@@ -58,6 +59,7 @@ warifu-post = { path = "crates/warifu-post" }
 warifu-postbox = { path = "crates/warifu-postbox" }
 warifu-guard = { path = "crates/warifu-guard" }
 warifu-mcp = { path = "crates/warifu-mcp" }
+warifu-logins = { path = "crates/warifu-logins" }
 # MCP は動く仕様なので、自前で追わず公式 SDK に寄せる（D25）
 rmcp = { version = "3", features = ["server", "macros", "schemars", "transport-io"] }
 schemars = "1"

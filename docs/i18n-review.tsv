@@ -295,6 +295,74 @@ link.relay.missing	Video and sound are not reaching the other side. Restart the 
 link.relayed	Relayed	中継	中继	중계				
 link.screenless	They joined without a screen (text only). Video and audio are not available.	相手は画面なしで入っています（文字だけ）。映像と音は使えません。	对方是以无界面方式加入的（仅文字）。无法使用视频和音频。	상대는 화면 없이 들어와 있습니다(문자만). 영상과 음성은 사용할 수 없습니다.				
 link.unknown	Unknown	不明	未知	알 수 없음				
+logins.add	+ Add	＋ 追加	+ 添加	+ 추가				
+logins.add.title	Keep a password	パスワードをしまう	保存密码	비밀번호 보관				
+logins.bad.line	Name, ID and URL cannot contain line breaks	名前・ID・URL に改行は入れられません	名称、ID 和 URL 不能包含换行	이름, ID, URL에는 줄바꿈을 넣을 수 없습니다				
+logins.bad.long	Too long (up to 1200 characters per item)	長すぎます（1 つの項目は 1200 字まで）	太长了（每项最多 1200 个字符）	너무 깁니다(항목당 1200자까지)				
+logins.bad.password	Enter a password	パスワードを入れてください	请输入密码	비밀번호를 입력하세요				
+logins.bad.title	Enter a name	名前を入れてください	请输入名称	이름을 입력하세요				
+logins.cancel	Cancel	やめる	取消	취소				
+logins.close	Close	閉じる	关闭	닫기				
+logins.copied	Password copied (cleared in 30 seconds)	パスワードを写しました（30 秒で消えます）	已复制密码（30 秒后清除）	비밀번호를 복사했습니다(30초 후 지워집니다)				
+logins.copy	Copy	写す	复制	복사				
+logins.edit.title	Edit	直す	修改	수정				
+logins.empty	Keep IDs and passwords here. You can hand what you keep to people and agents.	ID とパスワードをしまっておけます。しまったものは、人やエージェントに渡せます。	可以在这里保存 ID 和密码。保存的内容可以交给他人或代理。	ID와 비밀번호를 보관할 수 있습니다. 보관한 것은 사람이나 에이전트에게 건넬 수 있습니다.				
+logins.field.password	Password	パスワード	密码	비밀번호				
+logins.field.password.keep	Leave empty to keep it	変えないときは空のまま	不修改时留空	바꾸지 않으려면 비워 두세요				
+logins.field.title	Name	名前	名称	이름				
+logins.field.title.hint	e.g. My shop admin	例：お名前.com	例：我的网店后台	예: 내 쇼핑몰 관리				
+logins.field.url	URL (optional)	URL（なくてもよい）	URL（可不填）	URL(선택)				
+logins.field.username	ID	ID	ID	ID				
+logins.for	For {who}	{who} 用	给 {who}	{who} 용				
+logins.give	Give	渡す	交给	건네기				
+logins.give.agent	agent	エージェント	代理	에이전트				
+logins.give.go	Give	渡す	交给	건네기				
+logins.give.none	There is no one to give it to. People you save in Contacts appear here.	渡せる相手がいません。連絡帳で相手を覚えると、ここに出ます。	没有可以交给的人。在联系簿中记住对方后会显示在这里。	건넬 상대가 없습니다. 연락처에 상대를 저장하면 여기에 나타납니다.				
+logins.give.offline	not connected now	いまつながっていません	当前未连接	지금 연결되어 있지 않음				
+logins.give.queued	{who} is not connected now. It will arrive when they connect	{who}さんは今つながっていません。つながったら届きます	{who} 当前未连接。连接后会送达	{who} 님은 지금 연결되어 있지 않습니다. 연결되면 전달됩니다				
+logins.give.sent	Given to {who}. They decide whether to accept it	{who}に渡しました。受け取るかは相手が決めます	已交给 {who}。是否接收由对方决定	{who}에게 건넸습니다. 받을지는 상대가 정합니다				
+logins.give.sentAgent	{who} (agent) can now use it	{who}（エージェント）が使えるようにしました	已允许 {who}（代理）使用	{who}(에이전트)가 쓸 수 있게 했습니다				
+logins.give.thisPc	this PC	この PC	这台电脑	이 PC				
+logins.give.title	Who do you want to give "{name}" to?	『{name}』を誰に渡しますか	要把“{name}”交给谁？	"{name}"을(를) 누구에게 건넬까요?				
+logins.log.accepted	Accepted from {who}	{who} から受け取った	从 {who} 接收	{who}에게서 받음				
+logins.log.copied	{who} copied the password	{who} が写した	{who} 复制了密码	{who} 님이 비밀번호를 복사함				
+logins.log.edited	{who} edited it	{who} が直した	{who} 修改了	{who} 님이 수정함				
+logins.log.empty	No history yet	まだ記録はありません	还没有记录	아직 기록이 없습니다				
+logins.log.gave	Given to {who}	{who} に渡した	交给了 {who}	{who}에게 건넴				
+logins.log.gaveNoAsk	Given to {who} without asking	{who} に聞かずに渡した	未询问直接交给了 {who}	묻지 않고 {who}에게 건넴				
+logins.log.noAskOff	Set to ask each time for {who}	{who} にも毎回聞くことにした	设为每次询问 {who}	{who}에게도 매번 묻도록 함				
+logins.log.noAskOn	Set to give {who} without asking	{who} には毎回聞かずに渡すことにした	设为不询问直接交给 {who}	{who}에게 매번 묻지 않고 건네도록 함				
+logins.log.other	{what} ({who})	{what}（{who}）	{what}（{who}）	{what}({who})				
+logins.log.pressed	Pressed by {who}	押した人：{who}	按下的人：{who}	누른 사람: {who}				
+logins.log.refused	Not given to {who}	{who} に渡さなかった	没有交给 {who}	{who}에게 건네지 않음				
+logins.log.saved	{who} saved it	{who} がしまった	{who} 保存了	{who} 님이 보관함				
+logins.log.title	History of "{name}"	『{name}』の記録	“{name}”的记录	"{name}" 기록				
+logins.log.wasAccepted	{who} accepted it	{who} が受け取った	{who} 接收了	{who} 님이 받음				
+logins.log.wasDeclined	{who} declined it	{who} は受け取らなかった	{who} 没有接收	{who} 님이 받지 않음				
+logins.menu.edit	Edit	直す	修改	수정				
+logins.menu.log	History	記録	记录	기록				
+logins.menu.noAgents	No agents are connected on this PC	この PC につながっているエージェントはいません	这台电脑上没有已连接的代理	이 PC에 연결된 에이전트가 없습니다				
+logins.menu.noAsk	Give to this agent without asking each time	このエージェントには毎回聞かずに渡す	每次都不询问，直接交给这个代理	이 에이전트에게는 매번 묻지 않고 건넴				
+logins.menu.remove	Delete	消す	删除	삭제				
+logins.more	More actions	ほかの操作	更多操作	다른 작업				
+logins.noAskTag	Given without asking: {who}	聞かずに渡す：{who}	不询问直接交给：{who}	묻지 않고 건넴: {who}				
+logins.notice.accepted	{who} accepted "{name}"	{who}さんが『{name}』を受け取りました	{who} 接收了“{name}”	{who} 님이 "{name}"을(를) 받았습니다				
+logins.notice.declined	{who} declined "{name}"	{who}さんは『{name}』を受け取りませんでした	{who} 没有接收“{name}”	{who} 님은 "{name}"을(를) 받지 않았습니다				
+logins.offer.accept	Accept	受け取る	接收	받기				
+logins.offer.decline	Decline	受け取らない	不接收	받지 않기				
+logins.offer.forAgent	For {agent} (agent)	{agent}（エージェント）宛て	给 {agent}（代理）	{agent}(에이전트) 앞				
+logins.offer.hint	If you accept, it goes into this PC's password book. The password is not shown here.	受け取ると、この PC のパスワード帳に入ります。パスワードはここには出しません。	接收后会放入这台电脑的密码本。这里不显示密码。	받으면 이 PC의 비밀번호 수첩에 들어갑니다. 비밀번호는 여기에 표시하지 않습니다.				
+logins.offer.title	{who} sent you "{name}" (ID: {id})	{who}さんから『{name}』（ID: {id}）が届きました	{who} 发来了“{name}”（ID：{id}）	{who} 님이 "{name}"(ID: {id})을(를) 보냈습니다				
+logins.remove.confirm	Delete "{name}"? It is removed from this PC's password book. This cannot be undone.	『{name}』を消しますか。この PC のパスワード帳から消えます。元に戻せません。	要删除“{name}”吗？它会从这台电脑的密码本中删除，无法恢复。	"{name}"을(를) 삭제할까요? 이 PC의 비밀번호 수첩에서 지워지며 되돌릴 수 없습니다.				
+logins.remove.go	Delete	消す	删除	삭제				
+logins.save	Save	保存	保存	저장				
+logins.title	Passwords	パスワード	密码	비밀번호				
+logins.use.give	Give	渡す	交给	건네기				
+logins.use.hint	If you give it, the agent gets the ID and password this one time. It is recorded.	渡すと、このエージェントにこの 1 回だけ ID とパスワードが渡ります。記録に残ります。	交给后，这个代理仅这一次获得 ID 和密码，并会留下记录。	건네면 이 에이전트가 이번 한 번만 ID와 비밀번호를 받습니다. 기록에 남습니다.				
+logins.use.id	ID: {id}	ID: {id}	ID：{id}	ID: {id}				
+logins.use.keep	Don't give	渡さない	不交给	건네지 않기				
+logins.use.title	{agent} (agent) wants to use "{name}"	{agent}（エージェント）が『{name}』を使いたいと言っています	{agent}（代理）想使用“{name}”	{agent}(에이전트)가 "{name}"을(를) 쓰고 싶어 합니다				
+logins.use.why	Reason	訳	原因	이유				
 mail.accounts.none	No mail accounts yet. Add one with “Add account” below, or ask the agent to add one with mail_account_add (or run warifu mail add <address>).	控えた口はありません。下の［口を足す］で足すか、エージェントに mail_account_add で控えてもらいます（ターミナルなら warifu mail add <アドレス>）。	还没有登记邮箱。可用下方的“添加邮箱”添加，或让代理用 mail_account_add 登记（终端可运行 warifu mail add <地址>）。	등록한 메일이 없습니다. 아래 「메일 추가」로 추가하거나 에이전트에게 mail_account_add 로 등록을 부탁하세요(터미널은 warifu mail add <주소>).		コマンド名と口の名前は訳さない。		
 mail.accounts.title	Current addresses	いまのアドレス	已登记的邮箱	등록한 메일				
 mail.add.address	Address	アドレス	地址	주소				
@@ -470,6 +538,7 @@ notices.empty	No notices yet	まだお知らせはありません	还没有通�
 notices.title	Notices	お知らせ	通知	알림				
 pane.contacts	Contacts	連絡帳	通讯录	연락처				
 pane.divider	Divider (drag left or right to resize; double-click to reset)	仕切り（左右にドラッグで幅を変える・ダブルクリックで元の幅）	分隔线（左右拖动调整宽度，双击恢复原宽度）	구분선 (좌우로 끌어 너비 조절, 더블클릭하면 원래 너비)				
+pane.logins	Passwords	パスワード	密码	비밀번호				
 pane.mail	Mail	メール	邮件	메일		左の帯の面の名前（受信箱を読む面）。		
 pane.meeting	Room	ルーム	房间	방				
 pane.schedule	Schedule	予定	日程	일정				

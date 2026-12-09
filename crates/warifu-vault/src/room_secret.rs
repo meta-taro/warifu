@@ -102,7 +102,7 @@ impl Vault {
         self.dir.join("room-secret-log.tsv")
     }
 
-    fn 預け物の行たち(
+    pub(crate) fn 預け物の行たち(
         &self,
         path: &PathBuf,
         header: &str,
@@ -126,7 +126,7 @@ impl Vault {
             .collect())
     }
 
-    fn 預け物の行を書く(
+    pub(crate) fn 預け物の行を書く(
         &self,
         path: &PathBuf,
         header: &str,

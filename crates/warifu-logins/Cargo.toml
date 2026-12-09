@@ -1,0 +1,32 @@
+[package]
+name = "warifu-logins"
+description = "パスワード帳。ID とパスワードを OS の秘密の置き場にしまい、人やエージェントへ封をして渡す。"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+warifu-core.workspace = true
+# 渡すときの封（相手の機械の鍵にだけ開けられる）
+warifu-seal.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+getrandom.workspace = true
+# 封を 1 行の字にする。木にもうある版（rmcp・画面が使う 0.22）
+base64 = "0.22"
+
+# **OS の秘密の置き場**（キーチェーン／資格情報マネージャー）。ほかのアプリ（sshboard）と同じ項目を読み書きするので、
+# `security` の標準入力（1 行 4 KiB まで・引用符を通せない）ではなく、OS の口を直に呼ぶ。
+# macOS で建てるのは security-framework 3 で、木にもうある（rustls の証明書の確かめ）。Cargo.lock には keyring が
+# iOS 向けに引く security-framework 2 の行も増えるが、macOS と Windows では建てない
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3.6", default-features = false, features = ["apple-native"] }
+
+[target.'cfg(windows)'.dependencies]
+keyring = { version = "3.6", default-features = false, features = ["windows-native"] }
+
+[lints.rust]
+missing_docs = "warn"
+unsafe_code = "forbid"

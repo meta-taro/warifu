@@ -1328,6 +1328,61 @@ impl Chat {
         }
     }
 
+    /// **パスワード帳を聞く**（0.1.69）。名前・ID・URL だけが返る（パスワードは返らない）。
+    ///
+    /// # Errors
+    /// この機械が返事をしないとき。
+    pub async fn ログインを聞く(
+        &self,
+    ) -> Result<Vec<warifu_desk::ログインの行>, crate::ToolError> {
+        match self
+            .頼んで待つ(ToDesk::ログインを聞く {}, ログインたちの返事, 返事を待つ秒)
+            .await?
+        {
+            FromDesk::ログインたち { 行 } => Ok(行),
+            FromDesk::Denied { why } => Err(crate::ToolError::Unavailable(why)),
+            他 => Err(crate::ToolError::Unavailable(format!(
+                "この機械が想定しない返事をしました: {他:?}"
+            ))),
+        }
+    }
+
+    /// **ログインを使う**（0.1.69）。机は人が押すか `秒` が過ぎるまで返さない。
+    ///
+    /// # Errors
+    /// 形が悪い・この機械が返事をしないとき。
+    pub async fn ログインの答えを待つ(
+        &self,
+        行: ToDesk,
+        秒: u64,
+    ) -> Result<warifu_desk::ログインの返り, crate::ToolError> {
+        let 行 = ToDesk::読む(&行.書く()).map_err(|e| crate::ToolError::BadArgs(e.to_string()))?;
+        let (返す, 待つ) = oneshot::channel();
+        self.返事待ち
+            .lock()
+            .expect("毒されていない")
+            .push_back(返事の待ち {
+                返す,
+                受ける: ログインの返事,
+                長い: 秒 > 0,
+            });
+        self.送り
+            .send(行)
+            .await
+            .map_err(|_| crate::ToolError::Unavailable("この機械が閉じています".to_owned()))?;
+        let 返事 = tokio::time::timeout(std::time::Duration::from_secs(秒 + 返事を待つ秒), 待つ)
+            .await
+            .map_err(|_| crate::ToolError::Unavailable("この機械が返事をしません".to_owned()))?
+            .map_err(|_| crate::ToolError::Unavailable("この機械が閉じました".to_owned()))?;
+        match 返事 {
+            FromDesk::ログイン { 結果 } => Ok(結果),
+            FromDesk::Denied { why } => Err(crate::ToolError::Unavailable(why)),
+            他 => Err(crate::ToolError::Unavailable(format!(
+                "この機械が想定しない返事をしました: {他:?}"
+            ))),
+        }
+    }
+
     /// **控えた部屋の組**（0.1.67）。部屋の id → 組。
     #[must_use]
     pub fn 控えた組(&self) -> HashMap<String, Vec<warifu_desk::部屋の組>> {
@@ -2398,6 +2453,15 @@ fn 抜けるの返事(中身: &FromDesk) -> bool {
 fn 建てるの返事(中身: &FromDesk) -> bool {
     matches!(中身, FromDesk::建てた { .. } | FromDesk::Denied { .. })
 }
+fn ログインたちの返事(中身: &FromDesk) -> bool {
+    matches!(
+        中身,
+        FromDesk::ログインたち { .. } | FromDesk::Denied { .. }
+    )
+}
+fn ログインの返事(中身: &FromDesk) -> bool {
+    matches!(中身, FromDesk::ログイン { .. } | FromDesk::Denied { .. })
+}
 fn 預け物たちの返事(中身: &FromDesk) -> bool {
     matches!(中身, FromDesk::預け物たち { .. } | FromDesk::Denied { .. })
 }
@@ -2642,6 +2706,9 @@ fn 仕分ける(
             // **部屋の預け物も返事である**（0.1.68・`secret_*` の返り）
             | FromDesk::預け物たち { .. }
             | FromDesk::預け物 { .. }
+            // **パスワード帳も返事である**（0.1.69・`login_*` の返り）
+            | FromDesk::ログインたち { .. }
+            | FromDesk::ログイン { .. }
             // **更新の様子も返事である**（0.1.41）
             | FromDesk::更新 { .. }
             | FromDesk::入れ替え { .. }
@@ -2942,6 +3009,78 @@ pub fn 預け物の返りの言い方(結果: &warifu_desk::預け物の返り) 
     }
 }
 
+/// **パスワード帳の並び**を言う（0.1.69）。**パスワードは持たない**（行にその欄が無い）。
+#[must_use]
+pub fn ログインを並べる(行: &[warifu_desk::ログインの行]) -> String {
+    if 行.is_empty() {
+        return "この PC のパスワード帳には、まだ何もしまわれていません（しまうのは人が画面の［パスワード］から）。"
+            .to_owned();
+    }
+    let 並び: Vec<String> = 行
+        .iter()
+        .map(|r| {
+            let mut 一行 = format!("- {}（id {}）", r.名前, r.id);
+            if !r.ユーザー.is_empty() {
+                一行.push_str(&format!("　ID: {}", r.ユーザー));
+            }
+            if !r.url.is_empty() {
+                一行.push_str(&format!("　URL: {}", r.url));
+            }
+            if r.あなた宛て {
+                一行.push_str("　（あなた宛てに渡されたもの）");
+            }
+            if r.聞かずに渡す {
+                一行.push_str("　（あなたには毎回聞かずに渡す）");
+            }
+            一行
+        })
+        .collect();
+    format!(
+        "この PC のパスワード帳（パスワードは login_use で頼む・使うたびに人が押す）:\n{}",
+        並び.join("\n")
+    )
+}
+
+/// **ログインを使う答え**を言う（0.1.69）。パスワードはここでだけ返す。
+#[must_use]
+pub fn ログインの返りの言い方(結果: &warifu_desk::ログインの返り) -> String {
+    use warifu_desk::ログインの返り as 返り;
+    match 結果 {
+        返り::渡した {
+            名前,
+            ユーザー,
+            url,
+            パスワード,
+            押した人,
+        } => {
+            let 誰が = if 押した人.is_empty() {
+                "毎回聞かずに渡す設定".to_owned()
+            } else {
+                format!("{押した人} が押しました")
+            };
+            let mut 字 = format!("{名前}（{誰が}・この 1 回だけ）\nID: {ユーザー}\n");
+            if !url.is_empty() {
+                字.push_str(&format!("URL: {url}\n"));
+            }
+            字.push_str(&format!(
+                "パスワード: {パスワード}\n\n**パスワードを会話・Issue・コミット・ファイル・記録に書かないでください。**使い終えたら覚えておかないでください。"
+            ));
+            字
+        }
+        返り::まだ { 番号 } => format!(
+            "まだ押されていません（番号 {番号}）。この PC の画面に頼みが出ています。login_use に同じ name と number {番号} を渡して待ってください。新しく頼み直さないでください。"
+        ),
+        返り::断った => {
+            "この PC の人が、渡さないと決めました。同じ頼みを繰り返さないでください。".to_owned()
+        }
+        返り::見当たらない => {
+            "そのログインは見当たりません（login_list で名前と id を見られます。同じ名前が 2 件あるときは id で指してください）。"
+                .to_owned()
+        }
+        返り::渡せない { 訳 } => format!("渡せません: {訳}"),
+    }
+}
+
 /// 会議 id の頭（人が見分ける分）。
 #[must_use]
 pub fn 部屋の頭(部屋: &str) -> String {
@@ -3229,7 +3368,10 @@ pub fn 部屋ごとの宛ても見て並べる(
             | FromDesk::使い道が変わった { .. }
             // **預け物は会話の行ではない。値を会話に並べない**（0.1.68）
             | FromDesk::預け物たち { .. }
-            | FromDesk::預け物 { .. } => String::new(),
+            | FromDesk::預け物 { .. }
+            // **パスワード帳も会話の行ではない。パスワードを会話に並べない**（0.1.69）
+            | FromDesk::ログインたち { .. }
+            | FromDesk::ログイン { .. } => String::new(),
             FromDesk::Nobody => "\t\t（まだ誰も居ません）".to_owned(),
             FromDesk::Denied { why } => format!("\t\t（断られました: {why}）"),
             FromDesk::Wrote { who } => format!("\t\t（{who} として書きました）"),

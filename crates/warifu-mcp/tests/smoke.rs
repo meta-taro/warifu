@@ -238,6 +238,33 @@ fn 机を立てる(mut 待ち: 受け口) -> tokio::task::JoinHandle<Vec<String>
                         押した人: "試験の人".to_owned(),
                     },
                 }),
+                // 0.1.69：パスワード帳。聞いたら 1 件（パスワードは無い）、頼んだら「まだ」、番号で待ったら渡した
+                ToDesk::ログインを聞く {} => Some(FromDesk::ログインたち {
+                    行: vec![warifu_desk::ログインの行 {
+                        id: "0123456789abcdef".to_owned(),
+                        名前: "見本ショップ".to_owned(),
+                        ユーザー: "user@example.com".to_owned(),
+                        url: "https://example.com".to_owned(),
+                        あなた宛て: true,
+                        聞かずに渡す: false,
+                    }],
+                }),
+                ToDesk::ログインを使う { 番号: None, .. } => {
+                    Some(FromDesk::ログイン {
+                        結果: warifu_desk::ログインの返り::まだ { 番号: 9 },
+                    })
+                }
+                ToDesk::ログインを使う {
+                    番号: Some(_), ..
+                } => Some(FromDesk::ログイン {
+                    結果: warifu_desk::ログインの返り::渡した {
+                        名前: "見本ショップ".to_owned(),
+                        ユーザー: "user@example.com".to_owned(),
+                        url: "https://example.com".to_owned(),
+                        パスワード: "smoke-pass".to_owned(),
+                        押した人: "試験の人".to_owned(),
+                    },
+                }),
                 // 0.1.53：部屋を建てる口
                 ToDesk::建てる { 名前 } => Some(FromDesk::建てた {
                     部屋: "ROOMBBBBBBBBBBBBBBBBBBBBBB".to_owned(),
@@ -773,6 +800,37 @@ async fn 口を全部_1回ずつ呼ぶ() {
         ),
     ));
     結果.push((
+        "login_list",
+        format!(
+            "{:?}",
+            口.login_list(Parameters(warifu_mcp::LoginListArgs {}))
+                .await
+        ),
+    ));
+    結果.push((
+        "login_use",
+        format!(
+            "{:?}",
+            口.login_use(Parameters(warifu_mcp::LoginUseArgs {
+                name: "見本ショップ".to_owned(),
+                why: "煙の確かめ".to_owned(),
+                seconds: Some(1),
+                number: None,
+            }))
+            .await
+        ),
+    ));
+    let 押された = format!(
+        "{:?}",
+        口.login_use(Parameters(warifu_mcp::LoginUseArgs {
+            name: "見本ショップ".to_owned(),
+            why: "煙の確かめ".to_owned(),
+            seconds: Some(1),
+            number: Some(9),
+        }))
+        .await
+    );
+    結果.push((
         "room_group_delete",
         format!(
             "{:?}",
@@ -858,6 +916,23 @@ async fn 口を全部_1回ずつ呼ぶ() {
         返り("secret_wait").contains("smoke-value"),
         "{}",
         返り("secret_wait")
+    );
+    // **パスワード帳：一覧にパスワードは出ず、頼んだだけでは返らず、人が押したら返る**（0.1.69）
+    assert!(
+        返り("login_list").contains("見本ショップ")
+            && 返り("login_list").contains("あなた宛て")
+            && !返り("login_list").contains("smoke-pass"),
+        "{}",
+        返り("login_list")
+    );
+    assert!(
+        返り("login_use").contains("番号 9") && !返り("login_use").contains("smoke-pass"),
+        "{}",
+        返り("login_use")
+    );
+    assert!(
+        押された.contains("smoke-pass") && 押された.contains("試験の人"),
+        "{押された}"
     );
     // **送った返りに、その通の Message-ID が付く**（0.1.59・送信済みと突き合わせるため）
     let 送った = &結果

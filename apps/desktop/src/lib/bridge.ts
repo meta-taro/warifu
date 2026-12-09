@@ -959,3 +959,72 @@ export const roomSecretCancel = (部屋: string, id: string) => invoke<void>('ro
 export const pendingRoomSecretAsks = () => invoke<預け物の頼み[]>('pending_room_secret_asks');
 /** **人が席の頼みに答えた。**渡すなら、ここで初めて席へ値が渡る。押せるのは対象者の人だけ。 */
 export const answerRoomSecret = (番号: number, 渡す: boolean) => invoke<void>('answer_room_secret', { 番号, 渡す });
+
+/**
+ * **パスワード帳**（0.1.69）。ID とパスワードをしまい、人やエージェントに渡す。
+ * 置き場は OS の秘密の置き場（sshboard と同じ形）。一覧にパスワードは載らない（［写す］のときだけ受け取る）。
+ */
+export type ログイン = {
+  id: string;
+  title: string;
+  username: string;
+  url: string;
+  /** このエージェント宛てに渡されたもの。 */
+  宛て: string[];
+  /** 毎回聞かずに渡すエージェント。 */
+  聞かない: string[];
+};
+export type ログインの記録 = { 何: string; 誰: string; 押した: string; いつ: string };
+/** 渡す相手の候補。`つながっている` が false なら、つながったら届く。 */
+export type 渡す相手 = {
+  種: '人' | 'エージェント';
+  鍵: string;
+  名: string;
+  この機械: boolean;
+  つながっている: boolean;
+};
+/** 届いて、受け取るかを待っているもの（パスワードは持たない）。 */
+export type 届いたログイン = {
+  番号: string;
+  渡した人: string;
+  title: string;
+  username: string;
+  エージェント: string | null;
+};
+/** エージェントが使いたいと言っているもの（パスワードは持たない）。 */
+export type ログインの頼み = {
+  番号: number;
+  エージェント: string;
+  id: string;
+  title: string;
+  username: string;
+  訳: string;
+  頼んだ時刻: string;
+};
+/** パスワード帳が変わった（一覧を読み直す）。 */
+export const EVENT_LOGINS = 'warifu://logins';
+/** 届いたものの並びが変わった。 */
+export const EVENT_LOGIN_OFFERS = 'warifu://login-offers';
+/** エージェントの頼みの並びが変わった。 */
+export const EVENT_LOGIN_USE_ASK = 'warifu://login-use-ask';
+/** 渡した相手が受け取った・受け取らなかった（1 行）。 */
+export const EVENT_LOGIN_NOTICE = 'warifu://login-notice';
+export const loginList = () => invoke<ログイン[]>('login_list');
+export const loginAdd = (title: string, username: string, password: string, url: string) =>
+  invoke<void>('login_add', { title, username, password, url });
+/** password が空なら今のまま。 */
+export const loginEdit = (id: string, title: string, username: string, password: string, url: string) =>
+  invoke<void>('login_edit', { id, title, username, password, url });
+export const loginRemove = (id: string) => invoke<void>('login_remove', { id });
+/** ［写す］のためのパスワード（写したことが記録に残る）。 */
+export const loginPassword = (id: string) => invoke<string>('login_password', { id });
+export const loginLog = (id: string) => invoke<ログインの記録[]>('login_log', { id });
+export const loginAgents = () => invoke<string[]>('login_agents');
+export const loginNoAsk = (id: string, agent: string, on: boolean) => invoke<void>('login_no_ask', { id, agent, on });
+export const loginGiveCandidates = () => invoke<渡す相手[]>('login_give_candidates');
+export const loginGive = (id: string, 相手: 渡す相手) => invoke<{ 届いた: boolean }>('login_give', { id, 相手 });
+export const loginOffers = () => invoke<届いたログイン[]>('login_offers');
+export const loginOfferAnswer = (番号: string, 受ける: boolean) => invoke<void>('login_offer_answer', { 番号, 受ける });
+export const loginUseAsks = () => invoke<ログインの頼み[]>('login_use_asks');
+/** **人がエージェントの頼みに答えた。**渡すなら、ここで初めてエージェントへパスワードが渡る（その 1 回だけ）。 */
+export const loginUseAnswer = (番号: number, 渡す: boolean) => invoke<void>('login_use_answer', { 番号, 渡す });

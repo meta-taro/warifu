@@ -40,6 +40,10 @@ mod avatar;
 mod contacts;
 mod delegate;
 mod error;
+mod login_use;
+pub use login_use::{
+    LOGIN_LOG_MAX, LOGIN_QUEUE_MAX, LoginAgentMark, LoginLog, LoginMark, LoginParcel,
+};
 mod mail_judgments;
 pub use mail_judgments::{JUDGE_REASON_MAX, MailJudgment};
 mod mail_folders;

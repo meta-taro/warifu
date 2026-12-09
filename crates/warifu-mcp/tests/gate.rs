@@ -580,6 +580,9 @@ fn 出している口を_数えて名前で押さえる() {
     // 0.1.69 に owed_list / owed_dismiss を足した（返していない頼み）—— **札は chat.read**。
     // 控えるのは、この席がもう読んだ発言の番号と頭だけで、新しく読めるものは増えない。
     // 消すのもこの席の控えだけで、相手には何も届かない。
+    // 0.1.69 に login_list / login_use を足した（パスワード帳）—— **札は要らない**。
+    // 一覧は名前・ID・URL だけでパスワードを持たず、使うたびにこの PC の人が画面で［渡す］を押す
+    // （人がそのログインとエージェントの組に「毎回聞かずに渡す」を入れたときだけ押さない）。しまう・渡す口はエージェントに無い。
     let mut 名前 = Warifu::tool_names();
     名前.sort();
 
@@ -606,6 +609,8 @@ fn 出している口を_数えて名前で押さえる() {
             "inbox_list",
             "inbox_open",
             "inbox_save",
+            "login_list",
+            "login_use",
             "mail_account_add",
             "mail_account_list",
             "mail_account_remove",
@@ -1691,6 +1696,14 @@ fn 外へ出る引数名は_asciiだけ() {
     名を検める(
         "secret_list",
         &schemars::schema_for!(warifu_mcp::SecretListArgs),
+    );
+    名を検める(
+        "login_list",
+        &schemars::schema_for!(warifu_mcp::LoginListArgs),
+    );
+    名を検める(
+        "login_use",
+        &schemars::schema_for!(warifu_mcp::LoginUseArgs),
     );
     名を検める(
         "secret_get",

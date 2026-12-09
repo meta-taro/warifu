@@ -220,6 +220,75 @@ export type MessageKey =
   | 'pane.contacts'
   | 'pane.meeting'
   | 'pane.schedule'
+  | 'pane.logins'
+  | 'logins.title'
+  | 'logins.empty'
+  | 'logins.add'
+  | 'logins.add.title'
+  | 'logins.edit.title'
+  | 'logins.field.title'
+  | 'logins.field.title.hint'
+  | 'logins.field.username'
+  | 'logins.field.password'
+  | 'logins.field.password.keep'
+  | 'logins.field.url'
+  | 'logins.save'
+  | 'logins.cancel'
+  | 'logins.copy'
+  | 'logins.copied'
+  | 'logins.give'
+  | 'logins.more'
+  | 'logins.menu.edit'
+  | 'logins.menu.remove'
+  | 'logins.menu.log'
+  | 'logins.menu.noAsk'
+  | 'logins.menu.noAgents'
+  | 'logins.remove.confirm'
+  | 'logins.remove.go'
+  | 'logins.for'
+  | 'logins.noAskTag'
+  | 'logins.bad.title'
+  | 'logins.bad.password'
+  | 'logins.bad.line'
+  | 'logins.bad.long'
+  | 'logins.give.title'
+  | 'logins.give.go'
+  | 'logins.give.none'
+  | 'logins.give.agent'
+  | 'logins.give.thisPc'
+  | 'logins.give.offline'
+  | 'logins.give.sent'
+  | 'logins.give.sentAgent'
+  | 'logins.give.queued'
+  | 'logins.offer.title'
+  | 'logins.offer.forAgent'
+  | 'logins.offer.hint'
+  | 'logins.offer.accept'
+  | 'logins.offer.decline'
+  | 'logins.use.title'
+  | 'logins.use.why'
+  | 'logins.use.id'
+  | 'logins.use.hint'
+  | 'logins.use.give'
+  | 'logins.use.keep'
+  | 'logins.notice.accepted'
+  | 'logins.notice.declined'
+  | 'logins.log.title'
+  | 'logins.log.empty'
+  | 'logins.log.pressed'
+  | 'logins.log.saved'
+  | 'logins.log.edited'
+  | 'logins.log.copied'
+  | 'logins.log.gave'
+  | 'logins.log.accepted'
+  | 'logins.log.wasAccepted'
+  | 'logins.log.wasDeclined'
+  | 'logins.log.gaveNoAsk'
+  | 'logins.log.refused'
+  | 'logins.log.noAskOn'
+  | 'logins.log.noAskOff'
+  | 'logins.log.other'
+  | 'logins.close'
   | 'mail.accounts.title'
   | 'mail.all'
   | 'mail.sent'
@@ -1078,6 +1147,75 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'pane.contacts': '連絡帳',
     'pane.meeting': 'ルーム',
     'pane.schedule': '予定',
+    'pane.logins': 'パスワード',
+    'logins.title': 'パスワード',
+    'logins.empty': 'ID とパスワードをしまっておけます。しまったものは、人やエージェントに渡せます。',
+    'logins.add': '＋ 追加',
+    'logins.add.title': 'パスワードをしまう',
+    'logins.edit.title': '直す',
+    'logins.field.title': '名前',
+    'logins.field.title.hint': '例：お名前.com',
+    'logins.field.username': 'ID',
+    'logins.field.password': 'パスワード',
+    'logins.field.password.keep': '変えないときは空のまま',
+    'logins.field.url': 'URL（なくてもよい）',
+    'logins.save': '保存',
+    'logins.cancel': 'やめる',
+    'logins.copy': '写す',
+    'logins.copied': 'パスワードを写しました（30 秒で消えます）',
+    'logins.give': '渡す',
+    'logins.more': 'ほかの操作',
+    'logins.menu.edit': '直す',
+    'logins.menu.remove': '消す',
+    'logins.menu.log': '記録',
+    'logins.menu.noAsk': 'このエージェントには毎回聞かずに渡す',
+    'logins.menu.noAgents': 'この PC につながっているエージェントはいません',
+    'logins.remove.confirm': '『{name}』を消しますか。この PC のパスワード帳から消えます。元に戻せません。',
+    'logins.remove.go': '消す',
+    'logins.for': '{who} 用',
+    'logins.noAskTag': '聞かずに渡す：{who}',
+    'logins.bad.title': '名前を入れてください',
+    'logins.bad.password': 'パスワードを入れてください',
+    'logins.bad.line': '名前・ID・URL に改行は入れられません',
+    'logins.bad.long': '長すぎます（1 つの項目は 1200 字まで）',
+    'logins.give.title': '『{name}』を誰に渡しますか',
+    'logins.give.go': '渡す',
+    'logins.give.none': '渡せる相手がいません。連絡帳で相手を覚えると、ここに出ます。',
+    'logins.give.agent': 'エージェント',
+    'logins.give.thisPc': 'この PC',
+    'logins.give.offline': 'いまつながっていません',
+    'logins.give.sent': '{who}に渡しました。受け取るかは相手が決めます',
+    'logins.give.sentAgent': '{who}（エージェント）が使えるようにしました',
+    'logins.give.queued': '{who}さんは今つながっていません。つながったら届きます',
+    'logins.offer.title': '{who}さんから『{name}』（ID: {id}）が届きました',
+    'logins.offer.forAgent': '{agent}（エージェント）宛て',
+    'logins.offer.hint': '受け取ると、この PC のパスワード帳に入ります。パスワードはここには出しません。',
+    'logins.offer.accept': '受け取る',
+    'logins.offer.decline': '受け取らない',
+    'logins.use.title': '{agent}（エージェント）が『{name}』を使いたいと言っています',
+    'logins.use.why': '訳',
+    'logins.use.id': 'ID: {id}',
+    'logins.use.hint': '渡すと、このエージェントにこの 1 回だけ ID とパスワードが渡ります。記録に残ります。',
+    'logins.use.give': '渡す',
+    'logins.use.keep': '渡さない',
+    'logins.notice.accepted': '{who}さんが『{name}』を受け取りました',
+    'logins.notice.declined': '{who}さんは『{name}』を受け取りませんでした',
+    'logins.log.title': '『{name}』の記録',
+    'logins.log.empty': 'まだ記録はありません',
+    'logins.log.pressed': '押した人：{who}',
+    'logins.log.saved': '{who} がしまった',
+    'logins.log.edited': '{who} が直した',
+    'logins.log.copied': '{who} が写した',
+    'logins.log.gave': '{who} に渡した',
+    'logins.log.accepted': '{who} から受け取った',
+    'logins.log.wasAccepted': '{who} が受け取った',
+    'logins.log.wasDeclined': '{who} は受け取らなかった',
+    'logins.log.gaveNoAsk': '{who} に聞かずに渡した',
+    'logins.log.refused': '{who} に渡さなかった',
+    'logins.log.noAskOn': '{who} には毎回聞かずに渡すことにした',
+    'logins.log.noAskOff': '{who} にも毎回聞くことにした',
+    'logins.log.other': '{what}（{who}）',
+    'logins.close': '閉じる',
     'mail.accounts.title': 'いまのアドレス',
     'mail.all': 'すべての受信箱',
     'mail.sent': '送信済み',
@@ -1843,6 +1981,75 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'pane.contacts': 'Contacts',
     'pane.meeting': 'Room',
     'pane.schedule': 'Schedule',
+    'pane.logins': 'Passwords',
+    'logins.title': 'Passwords',
+    'logins.empty': 'Keep IDs and passwords here. You can hand what you keep to people and agents.',
+    'logins.add': '+ Add',
+    'logins.add.title': 'Keep a password',
+    'logins.edit.title': 'Edit',
+    'logins.field.title': 'Name',
+    'logins.field.title.hint': 'e.g. My shop admin',
+    'logins.field.username': 'ID',
+    'logins.field.password': 'Password',
+    'logins.field.password.keep': 'Leave empty to keep it',
+    'logins.field.url': 'URL (optional)',
+    'logins.save': 'Save',
+    'logins.cancel': 'Cancel',
+    'logins.copy': 'Copy',
+    'logins.copied': 'Password copied (cleared in 30 seconds)',
+    'logins.give': 'Give',
+    'logins.more': 'More actions',
+    'logins.menu.edit': 'Edit',
+    'logins.menu.remove': 'Delete',
+    'logins.menu.log': 'History',
+    'logins.menu.noAsk': 'Give to this agent without asking each time',
+    'logins.menu.noAgents': 'No agents are connected on this PC',
+    'logins.remove.confirm': 'Delete "{name}"? It is removed from this PC\'s password book. This cannot be undone.',
+    'logins.remove.go': 'Delete',
+    'logins.for': 'For {who}',
+    'logins.noAskTag': 'Given without asking: {who}',
+    'logins.bad.title': 'Enter a name',
+    'logins.bad.password': 'Enter a password',
+    'logins.bad.line': 'Name, ID and URL cannot contain line breaks',
+    'logins.bad.long': 'Too long (up to 1200 characters per item)',
+    'logins.give.title': 'Who do you want to give "{name}" to?',
+    'logins.give.go': 'Give',
+    'logins.give.none': 'There is no one to give it to. People you save in Contacts appear here.',
+    'logins.give.agent': 'agent',
+    'logins.give.thisPc': 'this PC',
+    'logins.give.offline': 'not connected now',
+    'logins.give.sent': 'Given to {who}. They decide whether to accept it',
+    'logins.give.sentAgent': '{who} (agent) can now use it',
+    'logins.give.queued': '{who} is not connected now. It will arrive when they connect',
+    'logins.offer.title': '{who} sent you "{name}" (ID: {id})',
+    'logins.offer.forAgent': 'For {agent} (agent)',
+    'logins.offer.hint': 'If you accept, it goes into this PC\'s password book. The password is not shown here.',
+    'logins.offer.accept': 'Accept',
+    'logins.offer.decline': 'Decline',
+    'logins.use.title': '{agent} (agent) wants to use "{name}"',
+    'logins.use.why': 'Reason',
+    'logins.use.id': 'ID: {id}',
+    'logins.use.hint': 'If you give it, the agent gets the ID and password this one time. It is recorded.',
+    'logins.use.give': 'Give',
+    'logins.use.keep': 'Don\'t give',
+    'logins.notice.accepted': '{who} accepted "{name}"',
+    'logins.notice.declined': '{who} declined "{name}"',
+    'logins.log.title': 'History of "{name}"',
+    'logins.log.empty': 'No history yet',
+    'logins.log.pressed': 'Pressed by {who}',
+    'logins.log.saved': '{who} saved it',
+    'logins.log.edited': '{who} edited it',
+    'logins.log.copied': '{who} copied the password',
+    'logins.log.gave': 'Given to {who}',
+    'logins.log.accepted': 'Accepted from {who}',
+    'logins.log.wasAccepted': '{who} accepted it',
+    'logins.log.wasDeclined': '{who} declined it',
+    'logins.log.gaveNoAsk': 'Given to {who} without asking',
+    'logins.log.refused': 'Not given to {who}',
+    'logins.log.noAskOn': 'Set to give {who} without asking',
+    'logins.log.noAskOff': 'Set to ask each time for {who}',
+    'logins.log.other': '{what} ({who})',
+    'logins.close': 'Close',
     'mail.accounts.title': 'Current addresses',
     'mail.all': 'All inboxes',
     'mail.sent': 'Sent',
@@ -2606,6 +2813,75 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'pane.contacts': '通讯录',
     'pane.meeting': '房间',
     'pane.schedule': '日程',
+    'pane.logins': '密码',
+    'logins.title': '密码',
+    'logins.empty': '可以在这里保存 ID 和密码。保存的内容可以交给他人或代理。',
+    'logins.add': '+ 添加',
+    'logins.add.title': '保存密码',
+    'logins.edit.title': '修改',
+    'logins.field.title': '名称',
+    'logins.field.title.hint': '例：我的网店后台',
+    'logins.field.username': 'ID',
+    'logins.field.password': '密码',
+    'logins.field.password.keep': '不修改时留空',
+    'logins.field.url': 'URL（可不填）',
+    'logins.save': '保存',
+    'logins.cancel': '取消',
+    'logins.copy': '复制',
+    'logins.copied': '已复制密码（30 秒后清除）',
+    'logins.give': '交给',
+    'logins.more': '更多操作',
+    'logins.menu.edit': '修改',
+    'logins.menu.remove': '删除',
+    'logins.menu.log': '记录',
+    'logins.menu.noAsk': '每次都不询问，直接交给这个代理',
+    'logins.menu.noAgents': '这台电脑上没有已连接的代理',
+    'logins.remove.confirm': '要删除“{name}”吗？它会从这台电脑的密码本中删除，无法恢复。',
+    'logins.remove.go': '删除',
+    'logins.for': '给 {who}',
+    'logins.noAskTag': '不询问直接交给：{who}',
+    'logins.bad.title': '请输入名称',
+    'logins.bad.password': '请输入密码',
+    'logins.bad.line': '名称、ID 和 URL 不能包含换行',
+    'logins.bad.long': '太长了（每项最多 1200 个字符）',
+    'logins.give.title': '要把“{name}”交给谁？',
+    'logins.give.go': '交给',
+    'logins.give.none': '没有可以交给的人。在联系簿中记住对方后会显示在这里。',
+    'logins.give.agent': '代理',
+    'logins.give.thisPc': '这台电脑',
+    'logins.give.offline': '当前未连接',
+    'logins.give.sent': '已交给 {who}。是否接收由对方决定',
+    'logins.give.sentAgent': '已允许 {who}（代理）使用',
+    'logins.give.queued': '{who} 当前未连接。连接后会送达',
+    'logins.offer.title': '{who} 发来了“{name}”（ID：{id}）',
+    'logins.offer.forAgent': '给 {agent}（代理）',
+    'logins.offer.hint': '接收后会放入这台电脑的密码本。这里不显示密码。',
+    'logins.offer.accept': '接收',
+    'logins.offer.decline': '不接收',
+    'logins.use.title': '{agent}（代理）想使用“{name}”',
+    'logins.use.why': '原因',
+    'logins.use.id': 'ID：{id}',
+    'logins.use.hint': '交给后，这个代理仅这一次获得 ID 和密码，并会留下记录。',
+    'logins.use.give': '交给',
+    'logins.use.keep': '不交给',
+    'logins.notice.accepted': '{who} 接收了“{name}”',
+    'logins.notice.declined': '{who} 没有接收“{name}”',
+    'logins.log.title': '“{name}”的记录',
+    'logins.log.empty': '还没有记录',
+    'logins.log.pressed': '按下的人：{who}',
+    'logins.log.saved': '{who} 保存了',
+    'logins.log.edited': '{who} 修改了',
+    'logins.log.copied': '{who} 复制了密码',
+    'logins.log.gave': '交给了 {who}',
+    'logins.log.accepted': '从 {who} 接收',
+    'logins.log.wasAccepted': '{who} 接收了',
+    'logins.log.wasDeclined': '{who} 没有接收',
+    'logins.log.gaveNoAsk': '未询问直接交给了 {who}',
+    'logins.log.refused': '没有交给 {who}',
+    'logins.log.noAskOn': '设为不询问直接交给 {who}',
+    'logins.log.noAskOff': '设为每次询问 {who}',
+    'logins.log.other': '{what}（{who}）',
+    'logins.close': '关闭',
     'mail.accounts.title': '已登记的邮箱',
     'mail.all': '所有收件箱',
     'mail.sent': '已发送',
@@ -3372,6 +3648,75 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'pane.contacts': '연락처',
     'pane.meeting': '방',
     'pane.schedule': '일정',
+    'pane.logins': '비밀번호',
+    'logins.title': '비밀번호',
+    'logins.empty': 'ID와 비밀번호를 보관할 수 있습니다. 보관한 것은 사람이나 에이전트에게 건넬 수 있습니다.',
+    'logins.add': '+ 추가',
+    'logins.add.title': '비밀번호 보관',
+    'logins.edit.title': '수정',
+    'logins.field.title': '이름',
+    'logins.field.title.hint': '예: 내 쇼핑몰 관리',
+    'logins.field.username': 'ID',
+    'logins.field.password': '비밀번호',
+    'logins.field.password.keep': '바꾸지 않으려면 비워 두세요',
+    'logins.field.url': 'URL(선택)',
+    'logins.save': '저장',
+    'logins.cancel': '취소',
+    'logins.copy': '복사',
+    'logins.copied': '비밀번호를 복사했습니다(30초 후 지워집니다)',
+    'logins.give': '건네기',
+    'logins.more': '다른 작업',
+    'logins.menu.edit': '수정',
+    'logins.menu.remove': '삭제',
+    'logins.menu.log': '기록',
+    'logins.menu.noAsk': '이 에이전트에게는 매번 묻지 않고 건넴',
+    'logins.menu.noAgents': '이 PC에 연결된 에이전트가 없습니다',
+    'logins.remove.confirm': '"{name}"을(를) 삭제할까요? 이 PC의 비밀번호 수첩에서 지워지며 되돌릴 수 없습니다.',
+    'logins.remove.go': '삭제',
+    'logins.for': '{who} 용',
+    'logins.noAskTag': '묻지 않고 건넴: {who}',
+    'logins.bad.title': '이름을 입력하세요',
+    'logins.bad.password': '비밀번호를 입력하세요',
+    'logins.bad.line': '이름, ID, URL에는 줄바꿈을 넣을 수 없습니다',
+    'logins.bad.long': '너무 깁니다(항목당 1200자까지)',
+    'logins.give.title': '"{name}"을(를) 누구에게 건넬까요?',
+    'logins.give.go': '건네기',
+    'logins.give.none': '건넬 상대가 없습니다. 연락처에 상대를 저장하면 여기에 나타납니다.',
+    'logins.give.agent': '에이전트',
+    'logins.give.thisPc': '이 PC',
+    'logins.give.offline': '지금 연결되어 있지 않음',
+    'logins.give.sent': '{who}에게 건넸습니다. 받을지는 상대가 정합니다',
+    'logins.give.sentAgent': '{who}(에이전트)가 쓸 수 있게 했습니다',
+    'logins.give.queued': '{who} 님은 지금 연결되어 있지 않습니다. 연결되면 전달됩니다',
+    'logins.offer.title': '{who} 님이 "{name}"(ID: {id})을(를) 보냈습니다',
+    'logins.offer.forAgent': '{agent}(에이전트) 앞',
+    'logins.offer.hint': '받으면 이 PC의 비밀번호 수첩에 들어갑니다. 비밀번호는 여기에 표시하지 않습니다.',
+    'logins.offer.accept': '받기',
+    'logins.offer.decline': '받지 않기',
+    'logins.use.title': '{agent}(에이전트)가 "{name}"을(를) 쓰고 싶어 합니다',
+    'logins.use.why': '이유',
+    'logins.use.id': 'ID: {id}',
+    'logins.use.hint': '건네면 이 에이전트가 이번 한 번만 ID와 비밀번호를 받습니다. 기록에 남습니다.',
+    'logins.use.give': '건네기',
+    'logins.use.keep': '건네지 않기',
+    'logins.notice.accepted': '{who} 님이 "{name}"을(를) 받았습니다',
+    'logins.notice.declined': '{who} 님은 "{name}"을(를) 받지 않았습니다',
+    'logins.log.title': '"{name}" 기록',
+    'logins.log.empty': '아직 기록이 없습니다',
+    'logins.log.pressed': '누른 사람: {who}',
+    'logins.log.saved': '{who} 님이 보관함',
+    'logins.log.edited': '{who} 님이 수정함',
+    'logins.log.copied': '{who} 님이 비밀번호를 복사함',
+    'logins.log.gave': '{who}에게 건넴',
+    'logins.log.accepted': '{who}에게서 받음',
+    'logins.log.wasAccepted': '{who} 님이 받음',
+    'logins.log.wasDeclined': '{who} 님이 받지 않음',
+    'logins.log.gaveNoAsk': '묻지 않고 {who}에게 건넴',
+    'logins.log.refused': '{who}에게 건네지 않음',
+    'logins.log.noAskOn': '{who}에게 매번 묻지 않고 건네도록 함',
+    'logins.log.noAskOff': '{who}에게도 매번 묻도록 함',
+    'logins.log.other': '{what}({who})',
+    'logins.close': '닫기',
     'mail.accounts.title': '등록한 메일',
     'mail.all': '모든 받은편지함',
     'mail.sent': '보낸 메일',

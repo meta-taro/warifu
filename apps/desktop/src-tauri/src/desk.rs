@@ -1452,6 +1452,41 @@ async fn 応じる(
             let _ = 口.送る(&返事.書く()).await;
             Ok(())
         }
+        // **パスワード帳**（0.1.69）。名前・ID・URL だけ。札は要らない（使うたびに人が押す）
+        ToDesk::ログインを聞く {} => {
+            let 名札 = エージェントたち
+                .lock()
+                .expect("毒されていない")
+                .get(&自分)
+                .cloned();
+            let 返事 = match crate::login_use::一覧(名札.as_deref()) {
+                Ok(行) => FromDesk::ログインたち { 行 },
+                Err(why) => FromDesk::Denied { why },
+            };
+            let _ = 口.送る(&返事.書く()).await;
+            Ok(())
+        }
+        // **ログインを使う**（0.1.69）。この PC の人が押したら、この口にだけパスワードを返す
+        ToDesk::ログインを使う {
+            指す, 訳, 秒, 番号
+        } => {
+            let 名札 = エージェントたち
+                .lock()
+                .expect("毒されていない")
+                .get(&自分)
+                .cloned();
+            let 結果 = crate::login_use::頼む(
+                app,
+                名札.as_deref(),
+                &指す,
+                &訳,
+                秒.unwrap_or(既定の待ち秒).min(warifu_desk::札を待てる秒),
+                番号,
+            )
+            .await;
+            let _ = 口.送る(&FromDesk::ログイン { 結果 }.書く()).await;
+            Ok(())
+        }
         // **部屋の預け物**（0.1.68）。この口の席が宛先のものだけを返す。札は要らない（宛先が許し・取り出しは人が押す）
         ToDesk::預け物を聞く { 部屋 } => {
             let 名札 = エージェントたち

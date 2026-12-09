@@ -32,6 +32,7 @@
     メール: { icon: 'mail', label: 'pane.mail' },
     会議: { icon: 'people', label: 'pane.meeting' },
     予定: { icon: 'calendar', label: 'pane.schedule' },
+    パスワード: { icon: 'key', label: 'pane.logins' },
   };
 
   const 印の文言: Record<画面の状態, MessageKey | null> = {

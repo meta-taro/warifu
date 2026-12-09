@@ -305,6 +305,9 @@ pub(crate) async fn 届いた(
             crate::room_secret_ask::ほかの機械から頼まれた(app, meeting, from, &封)
         }
         便::答え { 封 } => crate::room_secret_ask::ほかの機械から答えた(app, &封),
+        // **パスワード帳**（0.1.69）。ルームは運ぶ道に使うだけ（中身はルームと結び付かない）
+        便::ログイン { 封 } => crate::login_give::届いた(app, from, &封),
+        便::ログインの答え { 封 } => crate::login_give::答えが届いた(app, &封),
         便::記録 { 封 } => {
             match room_secret::開けて読む::<room_secret::記録の中>(身元, &封) {
                 Ok((中, 署名した)) => {

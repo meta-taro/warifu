@@ -110,6 +110,8 @@
   import { 出す名, 呼び名 } from '$lib/meeting/names';
   import { 動作の言葉 } from '$lib/pass/action';
   import PassDialog from '$lib/pass/PassDialog.svelte';
+  import LoginsPane from '$lib/logins/LoginsPane.svelte';
+  import LoginDialogs from '$lib/logins/LoginDialogs.svelte';
   import { 秘密を言う } from '$lib/chat/secret';
   import { エージェントの名を言い換える, 受けた人の名 } from '$lib/chat/name';
   import { 渡してあるか, 足す as 鍵を足す, type 出した鍵 } from '$lib/meeting/handout';
@@ -199,6 +201,15 @@
     pendingRoomSecretAsks,
     answerRoomSecret,
     type 預け物の頼み,
+    EVENT_LOGIN_OFFERS,
+    EVENT_LOGIN_USE_ASK,
+    EVENT_LOGIN_NOTICE,
+    loginOffers,
+    loginOfferAnswer,
+    loginUseAsks,
+    loginUseAnswer,
+    type 届いたログイン,
+    type ログインの頼み,
     kickMember,
     type メールの頼み,
     linkAnswered,
@@ -369,6 +380,10 @@
   let メールの頼みたち = $state<メールの頼み[]>([]);
   /** **席が預け物を取り出したい**（0.1.68）。押せるのは対象者の人だけ。押すまで値は席へ渡らない */
   let 預け物の頼みたち = $state<預け物の頼み[]>([]);
+  /** **パスワード帳に届いたもの**（0.1.69）。受け取るかは人が決める。パスワードは画面に出さない */
+  let 届いたログインたち = $state<届いたログイン[]>([]);
+  /** **エージェントがパスワード帳のログインを使いたい**（0.1.69）。押すまでパスワードは渡らない */
+  let ログインの頼みたち = $state<ログインの頼み[]>([]);
   /**
    * **鍵を手渡してきた相手**（2026-10-20）。リンクで誘われたときは `null`。
    * 誰から届いたかで、尋ね方を変える（リンクは誰でも作れるが、こちらは線の相手から来た）。
@@ -1660,6 +1675,28 @@
     }
   }
 
+  /** **届いたパスワードを受け取るか**（0.1.69）。受け取るなら、ここで初めてこの PC のパスワード帳に入る */
+  async function ログインを受け取る(番号: string, 受ける: boolean) {
+    try {
+      await loginOfferAnswer(番号, 受ける);
+    } catch (e) {
+      notice = 読める(e);
+    } finally {
+      届いたログインたち = 届いたログインたち.filter((x) => x.番号 !== 番号);
+    }
+  }
+
+  /** **エージェントの頼みに答えた**（0.1.69）。渡すなら、ここで初めてエージェントへパスワードが渡る（その 1 回だけ） */
+  async function ログインの頼みに答える(番号: number, 渡す: boolean) {
+    try {
+      await loginUseAnswer(番号, 渡す);
+    } catch (e) {
+      notice = 読める(e);
+    } finally {
+      ログインの頼みたち = ログインの頼みたち.filter((x) => x.番号 !== 番号);
+    }
+  }
+
   /** **人がメールの頼みに答えた**（D132）。送るなら、ここで初めて送る。結果は上の知らせに出す */
   async function メールに答える(番号: number, 送る: boolean) {
     try {
@@ -2170,6 +2207,25 @@
       );
       unsubs.push(
         // **席が預け物を取り出したい**（0.1.68）。部屋の会話には出さない
+        // **パスワード帳**（0.1.69）。届いたもの・エージェントの頼み・渡した相手の答え
+        await onEvent<届いたログイン[]>(EVENT_LOGIN_OFFERS, (並び) => {
+          届いたログインたち = 並び;
+        }),
+      );
+      unsubs.push(
+        await onEvent<ログインの頼み[]>(EVENT_LOGIN_USE_ASK, (並び) => {
+          ログインの頼みたち = 並び;
+        }),
+      );
+      unsubs.push(
+        await onEvent<{ 名: string; title: string; 受けた: boolean }>(EVENT_LOGIN_NOTICE, (答え) => {
+          notice = format(t(答え.受けた ? 'logins.notice.accepted' : 'logins.notice.declined'), {
+            who: 答え.名,
+            name: 答え.title,
+          });
+        }),
+      );
+      unsubs.push(
         await onEvent<預け物の頼み[]>(EVENT_ROOM_SECRET_ASK, (頼みたち) => {
           預け物の頼みたち = 頼みたち;
         }),
@@ -2392,6 +2448,8 @@
       手渡しの頼みたち = (await pendingHandoffs().catch(() => null)) ?? [];
       メールの頼みたち = (await pendingMailSends().catch(() => null)) ?? [];
       預け物の頼みたち = (await pendingRoomSecretAsks().catch(() => null)) ?? [];
+      届いたログインたち = (await loginOffers().catch(() => null)) ?? [];
+      ログインの頼みたち = (await loginUseAsks().catch(() => null)) ?? [];
       // **機械の中の TURN を覚える**（**D125**）。Rust 側は起動と並んで建てるので、
       // 画面が先に立つと、まだ無いことがある。**少しの間だけ取りに行き直す**
       void (async () => {
@@ -3836,6 +3894,15 @@
   離れていても通すを決める={(on) => void 離れていても通すを決める(on)}
 />
 
+<!-- **パスワード帳の、人が決める窓**（0.1.69）。届いたもの・エージェントが使いたいもの -->
+<LoginDialogs
+  {locale}
+  届いたもの={届いたログインたち}
+  頼みたち={ログインの頼みたち}
+  受け取る={(番号, 受ける) => void ログインを受け取る(番号, 受ける)}
+  答える={(番号, 渡す) => void ログインの頼みに答える(番号, 渡す)}
+/>
+
 <!-- **出している持続の札**（0.1.41・D129）。何を誰に任せているかが見え、いつでも取り消せる -->
 <!--
   1 枚ずつ帯にすると、札が増えるほど画面の上を占める（0.1.48 まで）。
@@ -4968,6 +5035,11 @@
   <!-- **受信箱**（0.1.45・読むだけ・DESIGN §1） -->
   {#if 面 === 'メール'}
     <div class="pane mail" role="tabpanel"><MailPane {locale} /></div>
+  {/if}
+
+  <!-- **パスワード帳**（0.1.69）。ID とパスワードをしまい、人やエージェントに渡す -->
+  {#if 面 === 'パスワード'}
+    <div class="pane logins" role="tabpanel"><LoginsPane {locale} /></div>
   {/if}
 
   <!-- 予定。**まだ動かないことを、理由つきで出す**（§2 原則 7） -->
