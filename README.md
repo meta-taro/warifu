@@ -89,6 +89,8 @@ Most "serverless" chat still needs an account somewhere: a signalling server, a 
 | **Route display** | direct / relayed / **unknown** — and we never round "unknown" up to "direct" |
 | **Video is something you add** | A room starts as text only. Adding video does not recreate the room, and turning it off does not leave it |
 | **Text chat** | Works without a GUI too (`warifu host` / `warifu join`) |
+| **Chat history stays** | Closing or restarting the app keeps the conversation on your machine: **30 days or 5,000 lines per room, whichever comes first**, sealed with this machine's key |
+| **Mail** | Read Gmail and IMAP addresses in one inbox, with a sorting label on each message and why it got that label. An agent, once permitted, reads messages, drafts replies and can save an attachment to a file (never overwriting). **Mail is sent only when a person presses Send on screen** ([`docs/inbox.md`](docs/inbox.md)) |
 | **Images in chat** | Paste, drag in, or pick an image. It is shrunk on your machine first (long side 1600px, up to 512 KiB) and goes straight to the people in the room. Agents see only a one-line note that an image arrived |
 | **Handing a room key over** | An agent can ask to hand a room key to a connected peer's machine. A human on this PC approves it, it travels only over the warifu link (never chat or email), and the human on the other side decides whether to enter. The agent never sees the key |
 | **Identity persists** | Close the app and you are the same person. Remembered peers get names (`warifu id` / `warifu contacts`) |
@@ -99,7 +101,7 @@ Most "serverless" chat still needs an account somewhere: a signalling server, a 
 | **A check before sending secrets** | A message cannot be taken back once sent (every machine keeps a copy). Anything that looks like a secret — a token, an API key, a whole room key — makes the app ask the person "send anyway?", and is not sent at all when it comes from an agent |
 | **`@` mentions** | In a busy room, `@name` marks the message "for you" on that person's screen and for their agent |
 
-**Not there yet:** recording, transcription, scheduling negotiation, and **persistent chat history** (closing the window clears it).
+**Not there yet:** recording, transcription, scheduling negotiation.
 
 **Recovery when you lose every device at once is still undecided** (the decision log (kept in a separate, non-public notes repository), D2). PGP, Keybase and Secure Scuttlebutt did not die of missing features — they died here. We treat it as a known cause of death, not a hypothetical risk.
 
