@@ -108,9 +108,66 @@ pub fn 印を書く(道: &Path, まで: u64) -> std::io::Result<()> {
     std::fs::write(道, まで.to_string())
 }
 
+/// **印より後で、もう出した発言の番号**の控え（`heard/<名>` の隣の `heard/<名>.shown`・12-09）。
+///
+/// 量の上限で古い分を残すと、印は残した中でいちばん古いものの手前に置く（残しを次の口へ渡すため）。
+/// すると次の口は、出した分もまた受け取る。選び方は新しい順なので、**同じ分を何度でも選び、
+/// 残した古い分にいつまでも届かなかった**（呼ぶたびに口を立て直す席で、同じ 20 件が繰り返し返った）。
+/// 出した番号を控えておき、次の口はそれを外してから選ぶ。
+#[must_use]
+pub fn 出した控えの場所(印の道: &Path) -> PathBuf {
+    let mut 名 = 印の道.as_os_str().to_owned();
+    名.push(".shown");
+    PathBuf::from(名)
+}
+
+/// 出した番号を読む。**読めなければ空**（控えが無いのは、残しが無いということ）。
+#[must_use]
+pub fn 出したのを読む(道: &Path) -> std::collections::BTreeSet<u64> {
+    std::fs::read_to_string(道)
+        .map(|文| {
+            文.split_whitespace()
+                .filter_map(|一つ| 一つ.parse().ok())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// 出した番号を書く。**空なら控えを消す。**
+pub fn 出したのを書く(
+    道: &Path,
+    番号: &std::collections::BTreeSet<u64>,
+) -> std::io::Result<()> {
+    if 番号.is_empty() {
+        return match std::fs::remove_file(道) {
+            Err(なぜ) if なぜ.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            それ以外 => それ以外,
+        };
+    }
+    if let Some(親) = 道.parent() {
+        std::fs::create_dir_all(親)?;
+    }
+    let 文: Vec<String> = 番号.iter().map(u64::to_string).collect();
+    std::fs::write(道, 文.join("\n"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn 出した番号は書いて読め_空にすると控えが消える() {
+        let 場所 = std::env::temp_dir().join(format!("warifu-heard-shown-{}", std::process::id()));
+        let 道 = 出した控えの場所(&印の場所(&場所, Some("docs")));
+        assert_eq!(道, 場所.join("heard").join("docs.shown"));
+        let 番号: std::collections::BTreeSet<u64> = [12, 30, 11].into_iter().collect();
+        出したのを書く(&道, &番号).unwrap();
+        assert_eq!(出したのを読む(&道), 番号);
+        出したのを書く(&道, &std::collections::BTreeSet::new()).unwrap();
+        assert!(!道.exists());
+        assert!(出したのを読む(&道).is_empty());
+        let _ = std::fs::remove_dir_all(&場所);
+    }
 
     #[test]
     fn 渡されたフォルダの下に置く() {

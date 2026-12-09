@@ -1372,6 +1372,101 @@ async fn 立ててすぐ読んでも_切れている間の発言を受け取り�
 }
 
 #[tokio::test]
+async fn 呼ぶたびに口を立て直しても_残した古い分へ進み_同じ分を繰り返さない() {
+    // **印を残しの手前に置くと、机は出した分も渡し直す**（12-09）。選び方は新しい順なので、
+    // 呼ぶたびに口を立て直す席では同じ 20 件が繰り返し返り、残した古い分にいつまでも届かなかった
+    use warifu_desk::{FromDesk, 受け口, 口 as 行の口};
+
+    let 控え = 試験の控え("reopen-rest");
+    let _ = std::fs::remove_dir_all(&控え);
+    std::fs::create_dir_all(&控え).expect("フォルダが作れること");
+    let 場所 = 試験の机("reopen-rest");
+    let _ = std::fs::remove_file(&場所);
+    let mut 待ち = 受け口::開く(&場所).await.expect("この機械が開くこと");
+
+    let 長い = "あ".repeat(900);
+    let この機械 = tokio::spawn(async move {
+        // 2 本の口に、同じ 30 件を渡す（印より後の分を全部渡し直す机のふり）
+        for _ in 0..2 {
+            let mut 口 = 行の口::新しく(待ち.受ける().await.unwrap());
+            let _挨拶 = 口.受ける().await.unwrap().unwrap();
+            for n in 1..=30u64 {
+                口.送る(
+                    &FromDesk::Heard {
+                        id: n,
+                        from: "試験".to_owned(),
+                        body: format!("長 {n:02}/30 {長い}"),
+                        at: "14:05".to_owned(),
+                        room: None,
+                        任された: false,
+                    }
+                    .書く(),
+                )
+                .await
+                .unwrap();
+            }
+            口.送る(
+                &FromDesk::Seated {
+                    at: "14:06".to_owned(),
+                    who: "docs のエージェント".to_owned(),
+                }
+                .書く(),
+            )
+            .await
+            .unwrap();
+            // 口が読んで閉じるまで線を開けておく（閉じたら次の口を受ける）
+            while let Ok(Some(_)) = 口.受ける().await {}
+        }
+    });
+
+    let mut 読んだ = Vec::new();
+    for _ in 0..2 {
+        let 口 = 用意(&["chat.read"])
+            .この機械につながる_控えは(&場所, &控え)
+            .await
+            .expect("つながれる");
+        let 出た = 口
+            .chat_read(rmcp::handler::server::wrapper::Parameters(
+                warifu_mcp::ReadArgs::default(),
+            ))
+            .await
+            .expect("読める");
+        読んだ.push(出た);
+        drop(口);
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    }
+    assert!(読んだ[0].contains("長 30/30"), "1 回目は新しい分から");
+    assert!(
+        !読んだ[0].contains("長 01/30"),
+        "1 回目で上限に届いて古い分は残る"
+    );
+    assert!(読んだ[0].contains("残っています"), "残りを言う");
+    assert!(
+        読んだ[1].contains("長 01/30"),
+        "2 回目は残した古い分が出る: {}",
+        読んだ[1].chars().take(300).collect::<String>()
+    );
+    assert!(
+        !読んだ[1].contains("長 30/30"),
+        "2 回目に同じ分を繰り返さない"
+    );
+    // 読み終えたら、印は出した中の最大（30）まで進む。2 回目が古い分だけでも、前へ戻さない
+    let 印 = 控え.join("heard").join("名乗りなし");
+    assert_eq!(
+        std::fs::read_to_string(&印).unwrap_or_default().trim(),
+        "30"
+    );
+    assert!(
+        !控え.join("heard").join("名乗りなし.shown").exists(),
+        "読み終えたら出した控えは消す"
+    );
+
+    この機械.abort();
+    let _ = std::fs::remove_file(&場所);
+    let _ = std::fs::remove_dir_all(&控え);
+}
+
+#[tokio::test]
 async fn 待っている最中にこの機械が閉じたら_繋ぎ直して待ち続ける() {
     // **画面を入れ替えると、この機械につながっていたエージェントは全部外れる**（`issues/2`）。
     // そこで待ちが終わってしまうと、**人からは「エージェントが黙った」ようにしか見えない。**

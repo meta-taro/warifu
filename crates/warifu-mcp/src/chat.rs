@@ -1864,6 +1864,16 @@ impl Chat {
             .chars()
             .count()
         };
+        // **前の口がもう出した分は外す**（12-09）。印を残しの手前に置くので、机はそれも渡し直してくる
+        let 出した控え = crate::heard::出した控えの場所(&self.印の道);
+        let mut 出した番号 = crate::heard::出したのを読む(&出した控え);
+        let 前の数 = 出た.len();
+        let mut 出た: Vec<FromDesk> = 出た
+            .into_iter()
+            .filter(|一つ| !matches!(一つ, FromDesk::Heard { id, .. } if *id > 0 && 出した番号.contains(id)))
+            .collect();
+        let 外した = 前の数 - 出た.len();
+        過去の見出しの数を減らす(&mut 出た, 外した);
         let 選んだ = crate::read_budget::選ぶ(出た, 読み方, &宛てか, &字数);
         let 一言 = crate::read_budget::残りの一言(&選んだ, 読み方);
         {
@@ -1877,7 +1887,8 @@ impl Chat {
         // **残しがあるときは、残した中でいちばん古いものの手前で控える**（12-09）。
         // 最大で控えると、呼ぶたびに口を立て直す席では、残した分が次の口へ渡らずに消えていた。
         // 出した分の一部がもう一度届くことはあるが、読まれずに消えるよりよい
-        let 出した最大 = 最後の番号(&選んだ.出す);
+        // 前の口が出した分も数える。読み終えた回が古い分だけだと、印が前へ戻り、読んだ分をまた受け取っていた
+        let 出した最大 = 最後の番号(&選んだ.出す).max(出した番号.last().copied());
         let 言える = crate::read_budget::読んだと言える番号(&選んだ);
         let 控える = if 選んだ.残す.is_empty() {
             出した最大
@@ -1886,6 +1897,24 @@ impl Chat {
         };
         if let Some(まで) = 控える {
             self.ここまで聞いたと控える(まで);
+        }
+        // 出した番号を控える。残しが無ければ印が出した最大まで進むので、控えは要らない
+        if 選んだ.残す.is_empty() {
+            出した番号.clear();
+        } else {
+            出した番号.extend(選んだ.出す.iter().filter_map(|一つ| match 一つ {
+                FromDesk::Heard { id, .. } if *id > 0 => Some(*id),
+                _ => None,
+            }));
+            let 印 = 控える.unwrap_or(0);
+            出した番号.retain(|番号| *番号 > 印);
+        }
+        if let Err(なぜ) = crate::heard::出したのを書く(&出した控え, &出した番号)
+        {
+            eprintln!(
+                "warifu mcp: 出した発言を控えられません（{}）: {なぜ}",
+                出した控え.display()
+            );
         }
         let 告げる = {
             let mut 残し = self.告げ残し.lock().expect("毒されていない");
@@ -1922,6 +1951,27 @@ fn メールの控えの道(印の道: &std::path::Path) -> std::path::PathBuf {
     let mut 名 = 印の道.as_os_str().to_owned();
     名.push(".mail");
     std::path::PathBuf::from(名)
+}
+
+/// 机が付けた「（ここから、つなぎ直す前の未読 N 件。…」の N から、前の口がもう出した分を引く（12-09）。
+fn 過去の見出しの数を減らす(出た: &mut [FromDesk], 外した: usize) {
+    const 頭: &str = "（ここから、つなぎ直す前の未読 ";
+    if 外した == 0 {
+        return;
+    }
+    for 一つ in 出た.iter_mut() {
+        let FromDesk::Heard { id: 0, body, .. } = 一つ else {
+            continue;
+        };
+        let Some(続き) = body.strip_prefix(頭) else {
+            continue;
+        };
+        let 桁: String = 続き.chars().take_while(char::is_ascii_digit).collect();
+        let Ok(数) = 桁.parse::<usize>() else {
+            continue;
+        };
+        *body = format!("{頭}{}{}", 数.saturating_sub(外した), &続き[桁.len()..]);
+    }
 }
 
 /// 取り出したものの中で、いちばん新しい発言の番号。**発言でなければ数えない。**
