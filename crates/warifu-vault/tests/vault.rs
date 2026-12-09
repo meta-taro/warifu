@@ -2028,6 +2028,7 @@ fn メールの繋ぎ先はいくつでも控え_同じアドレスは置き換�
         user: u.to_owned(),
         kind: warifu_vault::MailKind::Imap,
         notify: warifu_vault::MailNotify::Important,
+        folders: warifu_vault::MailFolders::Inbox,
     };
     let vault = Vault::at(仮の置き場("mail"));
     assert!(vault.mail_accounts().expect("読める").is_empty());
@@ -2097,6 +2098,46 @@ fn メールの種類を控え_送るだけの口は受信箱に数えない() {
     assert_eq!(箱[0].user, "a@example.com");
     assert_eq!(MailKind::from_name("resend"), Some(MailKind::Resend));
     assert_eq!(MailKind::from_name("pop3"), None);
+}
+
+/// 読む箱の欄（0.1.69）。**欄の無い今までの控えは受信箱だけ**で、知らない形は読み違えずに断る。
+#[test]
+fn 読む箱の欄が無い今までの控えは受信箱だけで_欄があれば読み_知らない形は断る() {
+    use warifu_vault::MailFolders;
+    let vault = Vault::at(仮の置き場("mail-folders"));
+    std::fs::create_dir_all(vault.dir()).expect("作れる");
+    std::fs::write(
+        vault.mail_path(),
+        "warifu-mail-v3\n\
+         a@example.com\timap.gmail.com\t993\tgmail\timportant\n\
+         b@example.com\timap.gmail.com\t993\tgmail\tall\tall\n\
+         c@example.com\timap.example.com\t993\timap\tnone\tbox:Work,Clients%2C%20old\n",
+    )
+    .expect("書ける");
+    let 控え = vault.mail_accounts().expect("読める");
+    assert_eq!(控え[0].folders, MailFolders::Inbox, "欄なし＝受信箱だけ");
+    assert_eq!(控え[1].folders, MailFolders::All);
+    assert_eq!(
+        控え[2].folders,
+        MailFolders::Named(vec!["Work".to_owned(), "Clients, old".to_owned()])
+    );
+    // 書き直しても、受信箱だけの口の行は今までの形のまま
+    assert!(
+        vault
+            .set_mail_folders("b@example.com", MailFolders::All)
+            .expect("書ける")
+    );
+    let 中 = std::fs::read_to_string(vault.mail_path()).expect("読める");
+    assert!(
+        中.contains("a@example.com\timap.gmail.com\t993\tgmail\timportant\n"),
+        "{中}"
+    );
+    std::fs::write(
+        vault.mail_path(),
+        "warifu-mail-v3\na@example.com\timap.gmail.com\t993\tgmail\timportant\tlabels:x\n",
+    )
+    .expect("書ける");
+    assert!(vault.mail_accounts().is_err(), "知らない形は断る");
 }
 
 #[test]

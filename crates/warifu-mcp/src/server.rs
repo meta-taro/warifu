@@ -587,11 +587,27 @@ pub struct メールの口 {
     pub 知らせ: String,
     /// **送れる差出人**（0.1.63）。人が割符の画面で足した別名。口のアドレスは含まない。
     pub 送れる差出人: Vec<String>,
+    /// **どの箱を読むか**（0.1.69・`inbox` / `all` / 箱の名前を「・」でつないだもの）。送るだけの口は空。
+    pub 読む箱: String,
+}
+
+/// **どの箱から読んだかの言い方**（0.1.69）。Gmail はラベル、ほかはフォルダの名を「・」でつなぐ。
+/// 受信箱だけを読む口の通（空）は `INBOX`。表の区切り（タブ・改行）は空白にする。
+fn 在りかの言い方(在りか: &[String]) -> String {
+    if 在りか.is_empty() {
+        return "INBOX".to_owned();
+    }
+    在りか
+        .iter()
+        .map(|s| s.replace(['\t', '\n', '\r'], " "))
+        .collect::<Vec<_>>()
+        .join("・")
 }
 
 /// `mail_account_list` の表（見出しと口ごとの行）。**送れる差出人は、口のアドレスから並べる**（0.1.63）。
 fn 口たちの表(口たち: &[メールの口]) -> Vec<String> {
-    let mut 行 = vec!["アドレス\t種類\t繋ぎ先\t読む\t送る\t秘密\t知らせ\t送れる差出人".to_owned()];
+    let mut 行 =
+        vec!["アドレス\t種類\t繋ぎ先\t読む\t送る\t秘密\t知らせ\t送れる差出人\t読む箱".to_owned()];
     for 口 in 口たち {
         let 差出人 = if 口.送る {
             std::iter::once(口.アドレス.as_str())
@@ -602,7 +618,7 @@ fn 口たちの表(口たち: &[メールの口]) -> Vec<String> {
             String::new()
         };
         行.push(format!(
-            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
             口.アドレス,
             口.種類,
             口.繋ぎ先,
@@ -614,7 +630,8 @@ fn 口たちの表(口たち: &[メールの口]) -> Vec<String> {
                 "まだ"
             },
             口.知らせ,
-            差出人
+            差出人,
+            口.読む箱
         ));
     }
     行
@@ -638,6 +655,7 @@ pub trait メールの控え: Send + Sync {
         ホスト: Option<&str>,
         ポート: Option<u16>,
         知らせ: Option<&str>,
+        読む箱: &[String],
     ) -> Result<メールの口, String>;
     /// 控えから外す。キーチェーンの秘密は消さない。返りは、在って外したか。
     ///
@@ -1082,7 +1100,7 @@ impl Warifu {
 impl Warifu {
     /// **控えたメールの口を並べる**（0.1.45）。秘密は出さない（入っているかだけ）。
     #[tool(
-        description = "この PC の割符が控えたメールの口（受信箱・送る口）を並べる。アドレス・種類（gmail / imap / resend）・繋ぎ先・読めるか・送れるか・秘密（パスワード・API キー）が入っているか・新しい通の知らせ方（all / important / none）・送れる差出人（mail_send の sender に書ける From。口のアドレスと、人が画面で足した別名）。秘密そのものは出さない。札は inbox.list。"
+        description = "この PC の割符が控えたメールの口（受信箱・送る口）を並べる。アドレス・種類（gmail / imap / resend）・繋ぎ先・読めるか・送れるか・秘密（パスワード・API キー）が入っているか・新しい通の知らせ方（all / important / none）・送れる差出人（mail_send の sender に書ける From。口のアドレスと、人が画面で足した別名）・読む箱（inbox / all / ラベルかフォルダの名前）。秘密そのものは出さない。札は inbox.list。"
     )]
     pub async fn mail_account_list(&self) -> Result<String, ErrorData> {
         self.通すか尋ねる("inbox.list").await?;
@@ -1105,7 +1123,7 @@ impl Warifu {
 
     /// **メールの口を控える**（0.1.45）。秘密は受け取らない。
     #[tool(
-        description = "メールの口を控える（同じアドレスは置き換える）。kind は gmail（Google Workspace を含む・読む・送る）／imap（読むだけ・host が要る）／resend（送るだけ・API）。notify は新しい通をこの PC のエージェントへどう知らせるか：important（既定・受注／問い合わせ／請求／未分類／なりすまし疑いだけ）／all／none（見張らない）。**パスワードと API キーは渡せない**（欄が無い）—— 秘密は人が割符の画面の［メール］→［控えた口］→［秘密を入れる］で入れる（macOS は端末の `warifu mail secret <アドレス>` でも入れられる）。人に頼まれたときに使う。札は mail.account。"
+        description = "メールの口を控える（同じアドレスは置き換える）。kind は gmail（Google Workspace を含む・読む・送る）／imap（読むだけ・host が要る）／resend（送るだけ・API）。notify は新しい通をこの PC のエージェントへどう知らせるか：important（既定・受注／問い合わせ／請求／未分類／なりすまし疑いだけ）／all／none（見張らない）。mailboxes はどの箱を読むか：[\"inbox\"]（既定・受信箱だけ）／[\"all\"]（Gmail は「すべてのメール」・ほかはごみ箱・迷惑・送信済み・下書きを除く全部）／ラベルかフォルダの名前の並び（例 [\"請求書\", \"Clients/ACME\"]）。Gmail のフィルタで受信トレイをスキップしてラベルだけ付けた通は、受信箱だけでは見えない。省けば今の設定のまま。**パスワードと API キーは渡せない**（欄が無い）—— 秘密は人が割符の画面の［メール］→［控えた口］→［秘密を入れる］で入れる（macOS は端末の `warifu mail secret <アドレス>` でも入れられる）。人に頼まれたときに使う。札は mail.account。"
     )]
     pub async fn mail_account_add(
         &self,
@@ -1123,6 +1141,7 @@ impl Warifu {
                 args.host.as_deref(),
                 args.port,
                 args.notify.as_deref(),
+                args.mailboxes.as_deref().unwrap_or_default(),
             )
             .map_err(ToolError::BadArgs)?;
         let 知らせ = if 口.知らせ.is_empty() {
@@ -1130,8 +1149,13 @@ impl Warifu {
         } else {
             format!("・知らせ {}", 口.知らせ)
         };
+        let 読む箱 = if 口.読む箱.is_empty() {
+            String::new()
+        } else {
+            format!("・読む箱 {}", 口.読む箱)
+        };
         let mut 文 = format!(
-            "{}（{}・{}{知らせ}）を控えました。",
+            "{}（{}・{}{知らせ}{読む箱}）を控えました。",
             口.アドレス, 口.種類, 口.繋ぎ先
         );
         if !口.秘密がある {
@@ -1165,7 +1189,8 @@ impl Warifu {
 
     /// 受信箱を metadata だけで並べる。**本文は 1 文字も返らない。**
     #[tool(
-        description = "受信箱を metadata だけで並べる。本文は返らない。末尾の列「仕分け」はヘッダだけから付けた札（画面の受信箱と同じ）で、エージェントの判定（mail_judge）があればそれを出し、機械と違えば「機械は ◯◯」と並べる。種別・優先度は承認した規則から付く。"
+        description = "受信箱を metadata だけで並べる。本文は返らない。末尾の列「仕分け」はヘッダだけから付けた札（画面の受信箱と同じ）で、エージェントの判定（mail_judge）があればそれを出し、機械と違えば「機械は ◯◯」と並べる。種別・優先度は承認した規則から付く。\
+                       受信箱のほかの箱も読む口（mail_account_add の mailboxes）があると、送信元の次に「在りか」の列が出る（Gmail はラベル、ほかはフォルダの名・「・」区切り。受信箱だけの口の通は INBOX）。"
     )]
     pub async fn inbox_list(&self) -> Result<String, ErrorData> {
         self.通すか尋ねる("inbox.list").await?;
@@ -1206,15 +1231,18 @@ impl Warifu {
                 "（受信箱を汲み直せませんでした：{訳}。前に汲んだ分を出します）"
             ));
         }
+        // **どの箱から読んだか**（0.1.69）。受信箱だけを読む口しか無ければ列を出さない（今までと同じ表）
+        let 在りかを出す = inner.messages.iter().any(|m| !m.在りか().is_empty());
         // 末尾の「仕分け」は**ヘッダだけから付けた札**（画面の受信箱と同じ）。種別・優先度は承認した規則の側
-        行.push(
-            if 件名を出す {
-                "番号\t送信元\t件名\t種別\t優先度\t要判断\t仕分け"
+        行.push(format!(
+            "番号\t送信元\t{}{}種別\t優先度\t要判断\t仕分け",
+            if 在りかを出す {
+                "在りか\t"
             } else {
-                "番号\t送信元\t種別\t優先度\t要判断\t仕分け"
-            }
-            .to_owned(),
-        );
+                ""
+            },
+            if 件名を出す { "件名\t" } else { "" }
+        ));
         let mut 規則なし = false;
         for (i, 一通) in inner.messages.iter().enumerate() {
             // **段は上げない。**View::Metadata には本文が入る場所が無い
@@ -1237,8 +1265,13 @@ impl Warifu {
             } else {
                 String::new()
             };
+            let 在りか = if 在りかを出す {
+                format!("{}\t", 在りかの言い方(一通.在りか()))
+            } else {
+                String::new()
+            };
             行.push(format!(
-                "{i}\t{}\t{件名}{種別}\t{:?}\t{}\t{札}",
+                "{i}\t{}\t{在りか}{件名}{種別}\t{:?}\t{}\t{札}",
                 m.sender().as_str(),
                 m.priority(),
                 if m.action_required() { "要" } else { "" }
@@ -1452,7 +1485,9 @@ impl Warifu {
     }
 
     /// 1 通の段を上げて読む。**段ごとに別の札が要る。**
-    #[tool(description = "1 通の段を上げて読む。段ごとに別の許可が要る。")]
+    #[tool(
+        description = "1 通の段を上げて読む。段ごとに別の許可が要る。受信箱のほかの箱から読んだ通は、頭に「在りか」（Gmail はラベル、ほかはフォルダの名）が付く。"
+    )]
     pub async fn inbox_open(
         &self,
         Parameters(args): Parameters<OpenArgs>,
@@ -1478,25 +1513,32 @@ impl Warifu {
             .get(args.index)
             .ok_or_else(|| ToolError::BadArgs(format!("{} 通目はありません", args.index)))?;
 
-        match inner
+        // **どの箱から読んだか**（0.1.69）。受信箱だけを読む口の通には付けない（今までと同じ返り）
+        let 頭 = if 一通.在りか().is_empty() {
+            String::new()
+        } else {
+            format!("在りか\t{}\n", 在りかの言い方(一通.在りか()))
+        };
+        let 中身: String = match inner
             .reader
             .open_at(一通, 段)
             .map_err(|e| ToolError::Unavailable(段が開かない訳(段, &e.to_string())))?
         {
-            View::Structured { fields, .. } => Ok(fields
+            View::Structured { fields, .. } => fields
                 .iter()
                 .map(|f| format!("{}\t{}", f.name(), f.value()))
                 .collect::<Vec<_>>()
-                .join("\n")),
-            View::Raw { body, .. } => Ok(String::from_utf8_lossy(body.as_bytes()).into_owned()),
-            View::Attachments { attachments, .. } => Ok(添付の並びの言い方(&attachments)),
-            View::Summary { summary, .. } => Ok(summary),
+                .join("\n"),
+            View::Raw { body, .. } => String::from_utf8_lossy(body.as_bytes()).into_owned(),
+            View::Attachments { attachments, .. } => 添付の並びの言い方(&attachments),
+            View::Summary { summary, .. } => summary,
             View::Metadata(_) => {
-                Err(ToolError::Unavailable("段が上がりませんでした".to_owned()).into())
+                return Err(ToolError::Unavailable("段が上がりませんでした".to_owned()).into());
             }
             // View は non_exhaustive。**知らない段を勝手に文字列にしない**
-            _ => Err(ToolError::Unavailable("知らない段が返りました".to_owned()).into()),
-        }
+            _ => return Err(ToolError::Unavailable("知らない段が返りました".to_owned()).into()),
+        };
+        Ok(format!("{頭}{中身}"))
     }
 
     /// **添付をファイルに書き出す**。札は attachments 段と同じ（`inbox.open.attachments`）。
@@ -3202,22 +3244,28 @@ mod 秘密の入れ方の試験 {
             秘密がある: false,
             知らせ: "important".into(),
             送れる差出人: vec!["desk@example.com".into()],
+            読む箱: "inbox".into(),
         }
     }
 
-    /// **送れる差出人は、口のアドレスから並べる**（0.1.63）。送れない口は空。
+    /// **送れる差出人は、口のアドレスから並べる**（0.1.63）。送れない口は空。読む箱は末尾（0.1.69）。
     #[test]
     fn 口の表に_送れる差出人を口のアドレスから並べる() {
         let mut 読むだけ = 口();
         読むだけ.送る = false;
+        読むだけ.読む箱 = "請求書・Clients/ACME".into();
         let 表 = super::口たちの表(&[口(), 読むだけ]);
-        assert!(表[0].ends_with("\t送れる差出人"), "{}", 表[0]);
+        assert!(表[0].ends_with("\t送れる差出人\t読む箱"), "{}", 表[0]);
         assert!(
-            表[1].ends_with("\ta@example.com・desk@example.com"),
+            表[1].ends_with("\ta@example.com・desk@example.com\tinbox"),
             "{}",
             表[1]
         );
-        assert!(表[2].ends_with("\timportant\t"), "{}", 表[2]);
+        assert!(
+            表[2].ends_with("\timportant\t\t請求書・Clients/ACME"),
+            "{}",
+            表[2]
+        );
     }
 
     #[test]

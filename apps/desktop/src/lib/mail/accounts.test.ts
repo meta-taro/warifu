@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { 口で絞る, 口に色を振る, 口の色合いたち, 色の点を出すか, 送るだけか, 未読の数 } from './accounts';
+import { 口で絞る, 口に色を振る, 口の色合いたち, 色の点を出すか, 送るだけか, 未読の数, 読む箱を読む } from './accounts';
 import type { メールの行 } from './order';
 
 const 行 = (user: string, uid: number, 既読: boolean): メールの行 => ({
@@ -58,5 +58,14 @@ describe('送るだけの口', () => {
     expect(送るだけか({ 読む: false, 送る: true })).toBe(true);
     expect(送るだけか({ 読む: true, 送る: true })).toBe(false);
     expect(送るだけか({ 読む: true, 送る: false })).toBe(false);
+  });
+});
+
+describe('読む箱（0.1.69）', () => {
+  it('「,」「、」改行で区切り、空なら今の設定のまま（null）', () => {
+    expect(読む箱を読む('')).toBeNull();
+    expect(読む箱を読む('  ,  ')).toBeNull();
+    expect(読む箱を読む('all')).toEqual(['all']);
+    expect(読む箱を読む(' 請求書, Clients/ACME、Work\nINBOX ')).toEqual(['請求書', 'Clients/ACME', 'Work', 'INBOX']);
   });
 });

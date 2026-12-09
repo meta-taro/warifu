@@ -25,7 +25,7 @@
   import { MESSAGES, format, type MessageKey } from '$lib/i18n/messages';
   import Icon from '$lib/ui/Icon.svelte';
   import { 本文を見やすく } from './body';
-  import { 並べる, 畳む札か, type メールの行 } from './order';
+  import { 並べる, 在りかの字, 畳む札か, 行の印, type メールの行 } from './order';
   import { 口で絞る, 口に色を振る, 色の点を出すか, 未読の数 } from './accounts';
   import MailAddressNav from './MailAddressNav.svelte';
   import MailAccounts from './MailAccounts.svelte';
@@ -190,7 +190,7 @@
     開けない = null;
     開いている = true;
     try {
-      中身 = await mailOpen(行.user, 行.uid);
+      中身 = await mailOpen(行.user, 行.uid, 行.所 ?? null);
     } catch (e) {
       開けない = String((e as { message?: string })?.message ?? e);
     } finally {
@@ -376,12 +376,12 @@
             <details class="group" class:spoof={組.札 === 'なりすまし疑い'} open={!畳む札か(組.札)}>
               <summary><span class="tag" data-tag={組.札}>{札を言う(組.札)}</span><span class="count">{組.行たち.length}</span></summary>
               <ul>
-                {#each 組.行たち as 行 (行.user + 行.uid)}
+                {#each 組.行たち as 行 (行の印(行))}
                   <li>
                     <button
                       type="button"
                       class="row"
-                      class:on={選んだ?.uid === 行.uid && 選んだ?.user === 行.user}
+                      class:on={選んだ !== null && 行の印(選んだ) === 行の印(行)}
                       class:unread={!行.既読}
                       onclick={() => void 選ぶ(行)}
                     >
@@ -398,6 +398,8 @@
                       </span>
                       <span class="at">{時刻(行.届いた)}</span>
                       <span class="subject" title={行.件名}>{行.件名 || t('mail.noSubject')}</span>
+                      <!-- **どの箱から読んだか**（0.1.69）。受信箱のほかの箱も読む口の通だけ。Gmail はラベル -->
+                      {#if 行.在りか && 行.在りか.length > 0}<span class="where" title={在りかの字(行)}>{在りかの字(行)}</span>{/if}
                     </button>
                   </li>
                 {/each}
@@ -414,6 +416,7 @@
           <h3 class="subject-big">{選んだ.件名 || t('mail.noSubject')}</h3>
           <p class="from">{選んだ.名 ? `${選んだ.名} <${選んだ.差出人}>` : 選んだ.差出人}<span class="at">{時刻(選んだ.届いた)}</span></p>
           {#if 点を出す}<p class="from">{format(t('mail.dot'), { address: 選んだ.user })}</p>{/if}
+          {#if 選んだ.在りか && 選んだ.在りか.length > 0}<p class="from">{format(t('mail.where'), { where: 在りかの字(選んだ) })}</p>{/if}
           <!-- **なぜこの仕分けか**（0.1.64）。機械の判定と、エージェントの判定（あれば）を冒頭に並べる -->
           <MailWhy {locale} 札={選んだ.札} 理由={選んだ.理由} 判定={選んだ.判定 ?? null} />
           {#if 開いている}
@@ -617,13 +620,15 @@
     font-weight: 600;
   }
   .who,
-  .subject {
+  .subject,
+  .where {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .subject {
+  .subject,
+  .where {
     grid-column: 1 / -1;
     font-size: var(--text-xs-size);
     color: var(--text-secondary);

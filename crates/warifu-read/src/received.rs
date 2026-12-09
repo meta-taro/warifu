@@ -146,6 +146,7 @@ pub struct Received {
     body: Body,
     attachments: Vec<Attachment>,
     仕分け: Option<crate::仕分け>,
+    在りか: Vec<String>,
 }
 
 impl Received {
@@ -159,6 +160,7 @@ impl Received {
             body,
             attachments: Vec::new(),
             仕分け: None,
+            在りか: Vec::new(),
         }
     }
 
@@ -190,6 +192,20 @@ impl Received {
     /// 仕分けの札。**仕分けずに作った通は `None`**（「未分類」とは言わない）。
     pub fn 仕分け(&self) -> Option<&crate::仕分け> {
         self.仕分け.as_ref()
+    }
+
+    /// **どの箱から読んだか**を添える（0.1.69）。Gmail ならラベル、ほかのサーバならフォルダの名。
+    ///
+    /// 経路の側（`warifu-imap`）が付ける。**サーバが付けた事実**で、送り手の申告（[`Claims`]）ではない。
+    /// 種別・優先度は変えない。
+    pub fn with_在りか(mut self, 在りか: Vec<String>) -> Self {
+        self.在りか = 在りか;
+        self
+    }
+
+    /// どの箱から読んだか。**受信箱だけを読む口（既定）では空**（今までと同じ・受信箱から）。
+    pub fn 在りか(&self) -> &[String] {
+        &self.在りか
     }
 
     /// どの経路から来たか。

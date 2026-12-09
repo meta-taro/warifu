@@ -20,6 +20,7 @@
 //! **人の承認した規則だけ**で行う。
 
 mod account;
+mod boxes;
 mod convert;
 mod error;
 pub mod keychain;
@@ -28,6 +29,10 @@ pub mod smtp;
 mod tls;
 
 pub use account::Account;
+pub use boxes::{
+    ごみか迷惑か, ラベルを読む, 修正utf7を解く, 同じ通をまとめる, 箱の印, 箱の名, 読む箱, 通の所,
+    開く箱, 開く箱を決める,
+};
 pub use convert::{
     to_received, 人が読む形にする, 仕分けて直す, 受け手を推す, 外の画像の数, 見出し, 見出しにする,
     送った見出し, 送った見出しにする, 送信済みの箱を選ぶ, 開いた通,

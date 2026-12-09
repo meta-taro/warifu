@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll};
 
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
-use warifu_imap::{Account, Error, Mailbox};
+use warifu_imap::{Account, Error, Mailbox, 読む箱, 通の所};
 
 /// 台本どおりに返す流れ。**こちらが書いたものは全部取っておく。**
 #[derive(Debug)]
@@ -341,4 +341,247 @@ async fn 新しい順に取ると_本文ごと取っても既読にせず_時刻
         送った.contains("FETCH 2:3 (INTERNALDATE BODY.PEEK[])"),
         "{送った}"
     );
+}
+
+/// Gmail（`X-GM-EXT-1`）で「全部」を選んだときの台本（0.1.69）。
+/// LIST に「すべてのメール」（\All）・ごみ箱・迷惑があり、すべてのメールに 3 通。うち 1 通はごみ箱のラベル。
+fn gmail_の全部の台本() -> Vec<u8> {
+    let h1 = "From: a@example.com\r\nSubject: inbox\r\n\r\n";
+    let h2 = "From: b@example.com\r\nSubject: labelled\r\n\r\n";
+    let h3 = "From: c@example.com\r\nSubject: trashed\r\n\r\n";
+    format!(
+        "* OK Gimap ready\r\n\
+         A0001 OK LOGIN completed\r\n\
+         * CAPABILITY IMAP4rev1 UNSELECT IDLE NAMESPACE QUOTA ID XLIST CHILDREN X-GM-EXT-1 UIDPLUS\r\n\
+         A0002 OK Thats all she wrote!\r\n\
+         * LIST (\\HasNoChildren) \"/\" \"INBOX\"\r\n\
+         * LIST (\\HasNoChildren) \"/\" \"&istsQmb4-\"\r\n\
+         * LIST (\\HasChildren \\Noselect) \"/\" \"[Gmail]\"\r\n\
+         * LIST (\\All \\HasNoChildren) \"/\" \"[Gmail]/&MFkweTBmMG4w4TD8MOs-\"\r\n\
+         * LIST (\\HasNoChildren \\Trash) \"/\" \"[Gmail]/&MLQw33ux-\"\r\n\
+         * LIST (\\HasNoChildren \\Junk) \"/\" \"[Gmail]/&j,dg0TDhMPww6w-\"\r\n\
+         A0003 OK Success\r\n\
+         * 3 EXISTS\r\n\
+         * OK [UIDVALIDITY 11] UIDs valid.\r\n\
+         A0004 OK [READ-ONLY] [Gmail]/All Mail selected.\r\n\
+         * 1 FETCH (UID 5 FLAGS (\\Seen) INTERNALDATE \"05-Nov-2026 11:00:00 +0900\" X-GM-MSGID 1278455344230334865 X-GM-LABELS (\\Inbox \"\\\\Important\") BODY[HEADER] {{{}}}\r\n{})\r\n\
+         * 2 FETCH (UID 6 FLAGS () INTERNALDATE \"05-Nov-2026 12:00:00 +0900\" X-GM-MSGID 1278455344230334866 X-GM-LABELS (&istsQmb4- \"Say \\\"hi\\\"\") BODY[HEADER] {{{}}}\r\n{})\r\n\
+         * 3 FETCH (UID 7 FLAGS () INTERNALDATE \"05-Nov-2026 13:00:00 +0900\" X-GM-MSGID 1278455344230334867 X-GM-LABELS (\\Trash) BODY[HEADER] {{{}}}\r\n{})\r\n\
+         A0005 OK Success\r\n",
+        h1.len(),
+        h1,
+        h2.len(),
+        h2,
+        h3.len(),
+        h3
+    )
+    .into_bytes()
+}
+
+#[tokio::test]
+async fn gmail_の全部は_すべてのメールを_all_の印で開き_ラベルを添え_ごみ箱の通を除く() {
+    let (流れ, 書かれた) = 台本::new(gmail_の全部の台本());
+    let mut 受信箱 = Mailbox::login(流れ, "watashi@例", "himitsu").await.unwrap();
+    let 行 = 受信箱.選んで一覧(&読む箱::全部, 50).await.unwrap();
+
+    assert_eq!(行.len(), 2, "ごみ箱のラベルの通は除く: {行:?}");
+    assert_eq!(行[0].件名, "labelled", "新しい順");
+    assert_eq!(行[0].在りか, ["請求書", "Say \"hi\""]);
+    assert_eq!(
+        行[0].所,
+        通の所::Gmail {
+            msgid: 1_278_455_344_230_334_866
+        }
+    );
+    assert_eq!(行[1].在りか, ["INBOX", "Important"]);
+    assert!(行[1].既読);
+
+    let 送った = String::from_utf8_lossy(&書かれた.lock().unwrap()).into_owned();
+    assert!(
+        送った.contains("EXAMINE \"[Gmail]/&MFkweTBmMG4w4TD8MOs-\""),
+        "名前ではなく \\All の印で開く: {送った}"
+    );
+    assert!(!送った.contains("EXAMINE \"INBOX\""), "{送った}");
+    assert!(
+        送った.contains("X-GM-MSGID X-GM-LABELS BODY.PEEK[HEADER]"),
+        "{送った}"
+    );
+    assert!(
+        !送った.contains("BODY[]"),
+        "本文を取りに行っています: {送った}"
+    );
+}
+
+#[tokio::test]
+async fn 受信箱だけ_既定_を選ぶと_今までと同じ命令しか送らない() {
+    let (流れ, 書かれた) = 台本::new(見出しの台本());
+    let mut 受信箱 = Mailbox::login(流れ, "watashi@例", "himitsu").await.unwrap();
+    let 行 = 受信箱.選んで一覧(&読む箱::default(), 2).await.unwrap();
+    assert_eq!(行.len(), 2);
+    assert_eq!(行[0].所, 通の所::受信箱 { uid: 30 });
+    assert!(行[0].在りか.is_empty(), "受信箱だけの口は在りかを付けない");
+    let 送った = String::from_utf8_lossy(&書かれた.lock().unwrap()).into_owned();
+    assert!(!送った.contains("CAPABILITY"), "{送った}");
+    assert!(!送った.contains("LIST"), "{送った}");
+    assert!(送った.contains("EXAMINE \"INBOX\""), "{送った}");
+}
+
+#[tokio::test]
+async fn gmail_で_2_つのラベルを名指しすると_同じ通は_1_回だけ並ぶ() {
+    let h = "From: a@example.com\r\nSubject: both\r\n\r\n";
+    let h2 = "From: b@example.com\r\nSubject: only-b\r\n\r\n";
+    let 台 = format!(
+        "* OK ready\r\nA0001 OK LOGIN completed\r\n\
+         * CAPABILITY IMAP4rev1 X-GM-EXT-1\r\nA0002 OK done\r\n\
+         * LIST (\\HasNoChildren) \"/\" \"Clients\"\r\n\
+         * LIST (\\HasNoChildren) \"/\" \"Billing\"\r\n\
+         A0003 OK done\r\n\
+         * 1 EXISTS\r\n* OK [UIDVALIDITY 3] ok\r\nA0004 OK [READ-ONLY] done\r\n\
+         * 1 FETCH (UID 40 FLAGS () INTERNALDATE \"05-Nov-2026 11:00:00 +0900\" X-GM-MSGID 900 X-GM-LABELS (Clients Billing) BODY[HEADER] {{{}}}\r\n{})\r\n\
+         A0005 OK done\r\n\
+         * 2 EXISTS\r\n* OK [UIDVALIDITY 4] ok\r\nA0006 OK [READ-ONLY] done\r\n\
+         * 1 FETCH (UID 8 FLAGS () INTERNALDATE \"05-Nov-2026 11:00:00 +0900\" X-GM-MSGID 900 X-GM-LABELS (Clients Billing) BODY[HEADER] {{{}}}\r\n{})\r\n\
+         * 2 FETCH (UID 9 FLAGS () INTERNALDATE \"05-Nov-2026 12:00:00 +0900\" X-GM-MSGID 901 X-GM-LABELS (Billing) BODY[HEADER] {{{}}}\r\n{})\r\n\
+         A0007 OK done\r\n",
+        h.len(),
+        h,
+        h.len(),
+        h,
+        h2.len(),
+        h2
+    );
+    let (流れ, _) = 台本::new(台.into_bytes());
+    let mut 受信箱 = Mailbox::login(流れ, "watashi@例", "himitsu").await.unwrap();
+    let 選び = 読む箱::名指し(vec!["Clients".into(), "Billing".into()]);
+    let 行 = 受信箱.選んで一覧(&選び, 50).await.unwrap();
+    let 件名: Vec<&str> = 行.iter().map(|h| h.件名.as_str()).collect();
+    assert_eq!(件名, ["only-b", "both"], "X-GM-MSGID が同じ通は 1 回");
+    assert_eq!(行[1].在りか, ["Clients", "Billing"]);
+}
+
+#[tokio::test]
+async fn ほかのサーバの全部は_ごみ箱などを除く箱を読み_箱の名と_uidvalidity_で所を持つ() {
+    let h = "From: a@example.com\r\nSubject: work\r\n\r\n";
+    let 台 = format!(
+        "* OK ready\r\nA0001 OK LOGIN completed\r\n\
+         * CAPABILITY IMAP4rev1 IDLE\r\nA0002 OK done\r\n\
+         * LIST (\\HasNoChildren) \".\" \"INBOX\"\r\n\
+         * LIST (\\HasNoChildren) \".\" \"Work\"\r\n\
+         * LIST (\\HasNoChildren \\Trash) \".\" \"Trash\"\r\n\
+         * LIST (\\HasNoChildren \\Sent) \".\" \"Sent\"\r\n\
+         A0003 OK done\r\n\
+         * 0 EXISTS\r\n* OK [UIDVALIDITY 1] ok\r\nA0004 OK [READ-ONLY] done\r\n\
+         * 1 EXISTS\r\n* OK [UIDVALIDITY 77] ok\r\nA0005 OK [READ-ONLY] done\r\n\
+         * 1 FETCH (UID 3 FLAGS () INTERNALDATE \"05-Nov-2026 11:00:00 +0900\" BODY[HEADER] {{{}}}\r\n{})\r\n\
+         A0006 OK done\r\n",
+        h.len(),
+        h
+    );
+    let (流れ, 書かれた) = 台本::new(台.into_bytes());
+    let mut 受信箱 = Mailbox::login(流れ, "watashi@例", "himitsu").await.unwrap();
+    let 行 = 受信箱.選んで一覧(&読む箱::全部, 50).await.unwrap();
+    assert_eq!(行.len(), 1);
+    assert_eq!(行[0].在りか, ["Work"]);
+    assert_eq!(
+        行[0].所,
+        通の所::箱 {
+            箱: "Work".into(),
+            uidvalidity: Some(77),
+            uid: 3
+        }
+    );
+    let 送った = String::from_utf8_lossy(&書かれた.lock().unwrap()).into_owned();
+    assert!(
+        !送った.contains("EXAMINE \"Trash\"") && !送った.contains("EXAMINE \"Sent\""),
+        "{送った}"
+    );
+    assert!(
+        !送った.contains("X-GM"),
+        "Gmail でなければ Gmail の欄を聞かない: {送った}"
+    );
+}
+
+#[tokio::test]
+async fn 選んだ箱から本文を取ると_新しい順の件数分だけ本文を取り_在りかを添える() {
+    let a = "From: a@example.com\r\nSubject: old\r\n\r\nhon-a\r\n";
+    let b = "From: b@example.com\r\nSubject: new\r\n\r\nhon-b\r\n";
+    let 台 = format!(
+        "* OK ready\r\nA0001 OK LOGIN completed\r\n\
+         * CAPABILITY IMAP4rev1 X-GM-EXT-1\r\nA0002 OK done\r\n\
+         * LIST (\\All \\HasNoChildren) \"/\" \"[Gmail]/All Mail\"\r\nA0003 OK done\r\n\
+         * 3 EXISTS\r\n* OK [UIDVALIDITY 11] ok\r\nA0004 OK [READ-ONLY] done\r\n\
+         * 1 FETCH (UID 1 INTERNALDATE \"05-Nov-2026 10:00:00 +0900\" X-GM-MSGID 1 X-GM-LABELS ())\r\n\
+         * 2 FETCH (UID 2 INTERNALDATE \"05-Nov-2026 11:00:00 +0900\" X-GM-MSGID 2 X-GM-LABELS (\\Inbox))\r\n\
+         * 3 FETCH (UID 3 INTERNALDATE \"05-Nov-2026 12:00:00 +0900\" X-GM-MSGID 3 X-GM-LABELS (Work))\r\n\
+         A0005 OK done\r\n\
+         * 3 EXISTS\r\nA0006 OK [READ-ONLY] done\r\n\
+         * 2 FETCH (UID 2 BODY[] {{{}}}\r\n{})\r\n\
+         * 3 FETCH (UID 3 BODY[] {{{}}}\r\n{})\r\n\
+         A0007 OK done\r\n",
+        a.len(),
+        a,
+        b.len(),
+        b
+    );
+    let (流れ, 書かれた) = 台本::new(台.into_bytes());
+    let mut 受信箱 = Mailbox::login(流れ, "watashi@例", "himitsu").await.unwrap();
+    let 通 = 受信箱
+        .選んで新しい順に取る(&読む箱::全部, 2, 1, None)
+        .await
+        .unwrap();
+    assert_eq!(通.len(), 2);
+    assert_eq!(通[0].在りか(), ["Work"]);
+    assert_eq!(通[1].在りか(), ["INBOX"]);
+    assert_eq!(通[0].received_at(), 1_793_847_600);
+    let 送った = String::from_utf8_lossy(&書かれた.lock().unwrap()).into_owned();
+    assert!(送った.contains("UID FETCH 2,3 BODY.PEEK[]"), "{送った}");
+}
+
+#[tokio::test]
+async fn gmail_の通は_すべてのメールで_x_gm_msgid_を探して開く() {
+    let 生 = "From: a@example.com\r\nContent-Type: text/plain\r\n\r\nhonbun\r\n";
+    let 台 = format!(
+        "* OK ready\r\nA0001 OK LOGIN completed\r\n\
+         * LIST (\\All \\HasNoChildren) \"/\" \"[Gmail]/All Mail\"\r\nA0002 OK done\r\n\
+         * 9 EXISTS\r\nA0003 OK [READ-ONLY] done\r\n\
+         * SEARCH 42\r\nA0004 OK done\r\n\
+         * 9 FETCH (UID 42 BODY[] {{{}}}\r\n{})\r\nA0005 OK done\r\n",
+        生.len(),
+        生
+    );
+    let (流れ, 書かれた) = 台本::new(台.into_bytes());
+    let mut 受信箱 = Mailbox::login(流れ, "watashi@例", "himitsu").await.unwrap();
+    let 開いた = 受信箱
+        .所で開く(&通の所::Gmail {
+            msgid: 1_278_455_344_230_334_865,
+        })
+        .await
+        .unwrap();
+    assert!(開いた.本文.contains("honbun"));
+    let 送った = String::from_utf8_lossy(&書かれた.lock().unwrap()).into_owned();
+    assert!(
+        送った.contains("UID SEARCH X-GM-MSGID 1278455344230334865"),
+        "{送った}"
+    );
+    assert!(送った.contains("UID FETCH 42 BODY.PEEK[]"), "{送った}");
+}
+
+#[tokio::test]
+async fn 箱が作り直されていたら_別の通を開かずに言う() {
+    let 台 = "* OK ready\r\nA0001 OK LOGIN completed\r\n\
+              * 9 EXISTS\r\n* OK [UIDVALIDITY 78] ok\r\nA0002 OK [READ-ONLY] done\r\n";
+    let (流れ, 書かれた) = 台本::new(台.as_bytes().to_vec());
+    let mut 受信箱 = Mailbox::login(流れ, "watashi@例", "himitsu").await.unwrap();
+    let 結果 = 受信箱
+        .所で開く(&通の所::箱 {
+            箱: "Work".into(),
+            uidvalidity: Some(77),
+            uid: 3,
+        })
+        .await;
+    assert!(
+        matches!(結果, Err(Error::Imap(ref m)) if m.contains("作り直されて")),
+        "{結果:?}"
+    );
+    assert!(!String::from_utf8_lossy(&書かれた.lock().unwrap()).contains("FETCH"));
 }

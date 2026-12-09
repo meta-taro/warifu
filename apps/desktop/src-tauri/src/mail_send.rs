@@ -472,6 +472,7 @@ mod tests {
             user: user.to_owned(),
             kind,
             notify: warifu_vault::MailNotify::default(),
+            folders: warifu_vault::MailFolders::default(),
         }
     }
 

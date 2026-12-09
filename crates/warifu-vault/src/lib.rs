@@ -42,6 +42,8 @@ mod delegate;
 mod error;
 mod mail_judgments;
 pub use mail_judgments::{JUDGE_REASON_MAX, MailJudgment};
+mod mail_folders;
+pub use mail_folders::{MAIL_FOLDERS_MAX, MailFolders};
 mod mail_plan;
 pub use mail_plan::{MAIL_IMAP_PORT, MailPlan, plan_mail_account};
 mod mail_senders;
@@ -350,6 +352,8 @@ pub struct MailAccount {
     pub kind: MailKind,
     /// 新しい通の知らせ方（0.1.46）。
     pub notify: MailNotify,
+    /// どの箱を読むか（0.1.69）。欄の無い控えは受信箱だけ（今までと同じ）。
+    pub folders: MailFolders,
 }
 
 /// 部屋の合言葉の控えの見出し（**D118**）。
@@ -1759,11 +1763,13 @@ impl Vault {
             user: user.to_owned(),
             kind,
             notify: MailNotify::default(),
+            folders: MailFolders::default(),
         };
-        // 控え直しても、人が決めた知らせ方は変えない
+        // 控え直しても、人が決めた知らせ方と読む箱は変えない
         match 控え.iter_mut().find(|c| c.user.eq_ignore_ascii_case(user)) {
             Some(c) => {
                 新.notify = c.notify;
+                新.folders = std::mem::take(&mut c.folders);
                 *c = 新;
             }
             None => 控え.push(新),
@@ -1791,13 +1797,19 @@ impl Vault {
         let mut out = format!("{MAIL_HEADER}\n");
         for c in 控え {
             out.push_str(&format!(
-                "{}\t{}\t{}\t{}\t{}\n",
+                "{}\t{}\t{}\t{}\t{}",
                 c.user,
                 c.host,
                 c.port,
                 c.kind.name(),
                 c.notify.name()
             ));
+            // 受信箱だけ（既定）の口は欄を書かない。今までの控えが 1 字も変わらない
+            if let Some(欄) = c.folders.to_field() {
+                out.push('\t');
+                out.push_str(&欄);
+            }
+            out.push('\n');
         }
         self.write_private(&self.mail_path(), &out, "メールの繋ぎ先を控える")
     }
@@ -1831,8 +1843,9 @@ impl Vault {
                     欄.next().and_then(|p| p.trim().parse::<u16>().ok()),
                     欄.next(),
                     欄.next(),
+                    欄.next(),
                 ) {
-                    (Some(u), Some(h), Some(port), 種類, 知らせ)
+                    (Some(u), Some(h), Some(port), 種類, 知らせ, 箱)
                         if !u.is_empty() && !h.is_empty() =>
                     {
                         // 種類の欄が無い（v2）なら繋ぎ先から決める。知らない種類は読み違えないよう断る
@@ -1849,12 +1862,20 @@ impl Vault {
                                 Error::malformed(&path, format!("知らない知らせ方です: {n}"))
                             })?,
                         };
+                        // 読む箱の欄が無い（0.1.68 まで）なら受信箱だけ。知らない形は断る
+                        let folders = match 箱 {
+                            None => MailFolders::default(),
+                            Some(f) => MailFolders::from_field(f).ok_or_else(|| {
+                                Error::malformed(&path, format!("読む箱の欄を読めません: {f}"))
+                            })?,
+                        };
                         Ok(MailAccount {
                             host: h.trim().to_owned(),
                             port,
                             user: u.trim().to_owned(),
                             kind,
                             notify,
+                            folders,
                         })
                     }
                     _ => Err(Error::malformed(

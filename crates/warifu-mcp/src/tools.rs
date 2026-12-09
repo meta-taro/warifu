@@ -732,6 +732,10 @@ pub struct MailAccountAddArgs {
     /// 請求／未分類／なりすまし疑いだけ）／`all`（すべて）／`none`（見張らない）。省けば今の設定のまま。
     #[serde(default)]
     pub notify: Option<String>,
+    /// どの箱を読むか（0.1.69）：`["inbox"]`（既定・受信箱だけ）／`["all"]`（Gmail は「すべてのメール」、
+    /// ほかはごみ箱・迷惑・送信済み・下書きを除く全部）／ラベルかフォルダの名前の並び。省けば今の設定のまま。
+    #[serde(default)]
+    pub mailboxes: Option<Vec<String>>,
 }
 
 /// [`crate::Warifu::mail_account_remove`] の引数（0.1.45）。

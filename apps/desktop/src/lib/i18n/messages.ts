@@ -279,6 +279,10 @@ export type MessageKey =
   | 'mail.add.notify.none'
   | 'mail.add.secret'
   | 'mail.add.secret.later'
+  | 'mail.add.mailboxes'
+  | 'mail.add.mailboxes.hint'
+  | 'mail.add.mailboxes.chip'
+  | 'mail.where'
   | 'mail.add.submit'
   | 'mail.secret.saved'
   | 'pass.action.mail.account'
@@ -1133,6 +1137,10 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'mail.add.notify.none': '知らせない（見張らない）',
     'mail.add.secret': '秘密（パスワード・API キー）',
     'mail.add.secret.later': '空のまま足して、あとで［秘密を入れる］で入れることもできます。',
+    'mail.add.mailboxes': '読む箱',
+    'mail.add.mailboxes.hint': 'inbox（既定・受信箱だけ）／all（Gmail はすべてのメール。ほかはごみ箱・迷惑・送信済み・下書きを除く全部）／ラベルかフォルダの名前を「,」で区切って。Gmail のフィルタで受信トレイをスキップした通は、受信箱だけでは見えません。',
+    'mail.add.mailboxes.chip': '読む箱: {boxes}',
+    'mail.where': '在りか: {where}',
     'mail.add.submit': 'この口を足す',
     'mail.secret.saved': '置きました',
     'pass.action.mail.account': 'メールの口を控える・外す',
@@ -1894,6 +1902,10 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'mail.add.notify.none': 'None (do not watch)',
     'mail.add.secret': 'Secret (password or API key)',
     'mail.add.secret.later': 'You can leave it empty and enter it later with “Enter secret”.',
+    'mail.add.mailboxes': 'Mailboxes to read',
+    'mail.add.mailboxes.hint': 'inbox (default, Inbox only) / all (Gmail: All Mail; other servers: every folder except Trash, Spam, Sent and Drafts) / label or folder names separated by commas. Mail that a Gmail filter set to skip the inbox is not in the Inbox.',
+    'mail.add.mailboxes.chip': 'Reads: {boxes}',
+    'mail.where': 'Found in: {where}',
     'mail.add.submit': 'Add this account',
     'mail.secret.saved': 'Saved',
     'pass.action.mail.account': 'Adding or removing mail accounts',
@@ -2653,6 +2665,10 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'mail.add.notify.none': '不通知（不监视）',
     'mail.add.secret': '密钥（密码・API 密钥）',
     'mail.add.secret.later': '也可以先留空添加，之后用“输入密钥”再填。',
+    'mail.add.mailboxes': '读取的邮箱',
+    'mail.add.mailboxes.hint': 'inbox（默认，仅收件箱）／all（Gmail 为“所有邮件”；其他服务器为除废纸篓、垃圾邮件、已发送、草稿外的全部）／用逗号分隔的标签或文件夹名。被 Gmail 过滤器设为跳过收件箱的邮件不在收件箱里。',
+    'mail.add.mailboxes.chip': '读取：{boxes}',
+    'mail.where': '所在：{where}',
     'mail.add.submit': '添加这个邮箱',
     'mail.secret.saved': '已保存',
     'pass.action.mail.account': '登记或移除邮箱',
@@ -3415,6 +3431,10 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'mail.add.notify.none': '알리지 않음(감시하지 않음)',
     'mail.add.secret': '비밀(비밀번호・API 키)',
     'mail.add.secret.later': '비워 두고 추가한 뒤 나중에 「비밀 입력」으로 넣을 수도 있습니다.',
+    'mail.add.mailboxes': '읽을 편지함',
+    'mail.add.mailboxes.hint': 'inbox(기본·받은편지함만) / all(Gmail은 전체보관함, 그 밖의 서버는 휴지통·스팸·보낸편지함·임시보관함을 뺀 전부) / 쉼표로 구분한 라벨이나 폴더 이름. Gmail 필터로 받은편지함을 건너뛴 메일은 받은편지함에 없습니다.',
+    'mail.add.mailboxes.chip': '읽는 곳: {boxes}',
+    'mail.where': '위치: {where}',
     'mail.add.submit': '이 메일 추가',
     'mail.secret.saved': '저장했습니다',
     'pass.action.mail.account': '메일 등록·삭제',
@@ -3963,6 +3983,10 @@ export const TRANSLATOR_NOTES: Partial<Record<MessageKey, string>> = {
     '秘密は空でも足せる。あとで入れる道があることを残す。ボタンの名前（秘密を入れる）は画面の字と揃える。',
   'mail.add.notify.none':
     '「知らせない」は受信箱を見張らないこと。メールを受け取らない意味ではない。',
+  'mail.add.mailboxes.hint':
+    'inbox と all は打つ字そのもの（訳さない）。Gmail のフィルタで受信トレイをスキップした通が受信箱に無いことを必ず残す。',
+  'mail.where':
+    '1 通がどの箱から読まれたか（Gmail はラベル、ほかのサーバはフォルダの名）。',
   'pass.action.mail.account':
     '秘密（パスワード・API キー）は含まない。アドレスと繋ぎ先だけ。',
   'chat.mention.line':

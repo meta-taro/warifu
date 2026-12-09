@@ -136,6 +136,69 @@ async fn 一覧に_ヘッダの仕分けの札が出る() {
     assert!(一覧.lines().nth(1).unwrap().ends_with("\t請求"), "{一覧}");
 }
 
+/// **どの箱から読んだか**（0.1.69）。受信箱のほかの箱も読む口の通があると、送信元の次に「在りか」が出る。
+/// 受信箱だけの通しか無ければ列を出さない（今までと同じ表）。inbox_open の頭にも付く。
+#[tokio::test]
+async fn 受信箱のほかの箱から読んだ通は_一覧と開いた頭に在りかが出る() {
+    let 受信箱だけ = 用意(&["inbox.list"]).inbox_list().await.unwrap();
+    assert!(!受信箱だけ.contains("在りか"), "{受信箱だけ}");
+
+    let mut 通 = 受信箱();
+    通.push(
+        Received::new(
+            Source::Imap,
+            SenderId::new("client@example.com").unwrap(),
+            1_756_000_100,
+            Body::new(b"hello".to_vec()),
+        )
+        .with_在りか(vec!["請求書".into(), "Important".into()]),
+    );
+    let 口 = Warifu::new(
+        通,
+        RuleStore::new(),
+        札を出す(&["inbox.list", "inbox.open.raw"]),
+        1_756_000_000,
+    );
+    let 一覧 = 口.inbox_list().await.unwrap();
+    let mut 行 = 一覧.lines();
+    assert!(
+        行.next()
+            .unwrap()
+            .starts_with("番号\t送信元\t在りか\t件名\t種別"),
+        "{一覧}"
+    );
+    assert!(
+        行.next().unwrap().starts_with("0\tbilling@例\tINBOX\t"),
+        "{一覧}"
+    );
+    assert!(
+        行.next()
+            .unwrap()
+            .starts_with("1\tclient@example.com\t請求書・Important\t"),
+        "{一覧}"
+    );
+
+    let 開いた = 口
+        .inbox_open(rmcp::handler::server::wrapper::Parameters(OpenArgs {
+            index: 1,
+            level: "raw".into(),
+        }))
+        .await
+        .unwrap();
+    assert!(
+        開いた.starts_with("在りか\t請求書・Important\nhello"),
+        "{開いた}"
+    );
+    let 受信箱の通 = 口
+        .inbox_open(rmcp::handler::server::wrapper::Parameters(OpenArgs {
+            index: 0,
+            level: "raw".into(),
+        }))
+        .await
+        .unwrap();
+    assert!(!受信箱の通.contains("在りか"), "{受信箱の通}");
+}
+
 /// **件名は、原文を読める席にだけ出す**（0.1.58）。依頼のメールを探すのに 1 通ずつ開くしかなかった
 #[tokio::test]
 async fn 件名は_原文を読む札があるときだけ一覧に出て_無ければ札の名を言う() {

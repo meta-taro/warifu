@@ -300,6 +300,9 @@ mail.accounts.title	Current addresses	いまのアドレス	已登记的邮箱	�
 mail.add.address	Address	アドレス	地址	주소				
 mail.add.host	IMAP host	IMAP のホスト	IMAP 主机	IMAP 호스트				
 mail.add.kind	Kind	種類	类型	종류				
+mail.add.mailboxes	Mailboxes to read	読む箱	读取的邮箱	읽을 편지함				
+mail.add.mailboxes.chip	Reads: {boxes}	読む箱: {boxes}	读取：{boxes}	읽는 곳: {boxes}				
+mail.add.mailboxes.hint	inbox (default, Inbox only) / all (Gmail: All Mail; other servers: every folder except Trash, Spam, Sent and Drafts) / label or folder names separated by commas. Mail that a Gmail filter set to skip the inbox is not in the Inbox.	inbox（既定・受信箱だけ）／all（Gmail はすべてのメール。ほかはごみ箱・迷惑・送信済み・下書きを除く全部）／ラベルかフォルダの名前を「,」で区切って。Gmail のフィルタで受信トレイをスキップした通は、受信箱だけでは見えません。	inbox（默认，仅收件箱）／all（Gmail 为“所有邮件”；其他服务器为除废纸篓、垃圾邮件、已发送、草稿外的全部）／用逗号分隔的标签或文件夹名。被 Gmail 过滤器设为跳过收件箱的邮件不在收件箱里。	inbox(기본·받은편지함만) / all(Gmail은 전체보관함, 그 밖의 서버는 휴지통·스팸·보낸편지함·임시보관함을 뺀 전부) / 쉼표로 구분한 라벨이나 폴더 이름. Gmail 필터로 받은편지함을 건너뛴 메일은 받은편지함에 없습니다.		inbox と all は打つ字そのもの（訳さない）。Gmail のフィルタで受信トレイをスキップした通が受信箱に無いことを必ず残す。		
 mail.add.notify	Notify on new mail	新しい通の知らせ方	新邮件的通知方式	새 메일 알림 방식				
 mail.add.notify.all	All	すべて	全部	전부				
 mail.add.notify.important	Important only (orders, inquiries, invoices, unsorted, suspected spoofing)	大事なものだけ（受注・問い合わせ・請求・未分類・なりすまし疑い）	只通知重要的（订单・咨询・账单・未分类・疑似冒充）	중요한 것만(주문・문의・청구・미분류・사칭 의심)				
@@ -414,6 +417,7 @@ mail.tag.unsorted	Unsorted	未分類	未分类	미분류
 mail.terminal.hint	Read the full text your agent tool (such as Claude Code) shows when it asks for permission, then approve. Do not set mail_send to "always allow" in that tool.	エージェントの道具（Claude Code など）が許可を求めるときに出す全文を見て許してください。その道具で mail_send を「いつも許す」にしないでください。	请在代理工具（如 Claude Code）请求许可时查看其显示的全文后再批准。不要在该工具中将 mail_send 设为“始终允许”。	에이전트 도구(Claude Code 등)가 허가를 요청할 때 표시하는 전문을 보고 허가하세요. 그 도구에서 mail_send를 "항상 허용"으로 두지 마세요.		切り替えを入れた口に出す注意。端末の許可の画面で全文を読むこと、常に許す設定にしないこと。		
 mail.terminal.label	Send on terminal approval (do not wait for Send on this screen)	端末の許可で送る（画面の［送る］を待たない）	在终端批准后发送（不等待此画面的［发送］）	터미널 허가로 보내기 (이 화면의 [보내기]를 기다리지 않음)		控えたメールの口ごとの切り替え。入れると、エージェントのメールを画面の確認なしで送る（人は端末で全文を見て許す）。		
 mail.title	Inbox	受信箱	收件箱	받은편지함				
+mail.where	Found in: {where}	在りか: {where}	所在：{where}	위치: {where}		1 通がどの箱から読まれたか（Gmail はラベル、ほかのサーバはフォルダの名）。		
 mail.why.agent	Judged by {who} (read the body, {at})	{who} の判定（本文まで読んだ・{at}）	{who} 的判定（已读正文，{at}）	{who}의 판정(본문까지 읽음, {at})				
 mail.why.differs	Differs from the machine	機械と違う	与机器判定不同	기계 판정과 다름				
 mail.why.machine	Machine (headers only)	機械の判定（ヘッダだけ）	机器判定（仅邮件头）	기계 판정(헤더만)				

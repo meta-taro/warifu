@@ -299,7 +299,11 @@ pub async fn 行う(設: &設定) -> Result<(), Box<dyn std::error::Error>> {
             for c in 控え {
                 let 入った = keychain::入っているか(c.kind.secret_service(), &c.user);
                 let 知らせ = if c.kind.reads() {
-                    format!("\t知らせ: {}", c.notify.name())
+                    format!(
+                        "\t知らせ: {}\t読む箱: {}",
+                        c.notify.name(),
+                        c.folders.describe()
+                    )
                 } else {
                     String::new()
                 };
@@ -494,6 +498,20 @@ fn 口にする(c: &MailAccount) -> warifu_mcp::メールの口 {
         送れる差出人: Vault::default_location()
             .and_then(|v| v.mail_senders(&c.user))
             .unwrap_or_default(),
+        読む箱: if c.kind.reads() {
+            c.folders.describe()
+        } else {
+            String::new()
+        },
+    }
+}
+
+/// **控えの「読む箱」を、IMAP の層の選びにする**（0.1.69）。控え（vault）と IMAP の層は互いを知らない。
+pub(crate) fn 読む箱にする(f: &warifu_vault::MailFolders) -> warifu_imap::読む箱 {
+    match f {
+        warifu_vault::MailFolders::Inbox => warifu_imap::読む箱::受信箱,
+        warifu_vault::MailFolders::All => warifu_imap::読む箱::全部,
+        warifu_vault::MailFolders::Named(名) => warifu_imap::読む箱::名指し(名.clone()),
     }
 }
 
@@ -515,11 +533,13 @@ impl warifu_mcp::メールの控え for 控えの手 {
         ホスト: Option<&str>,
         ポート: Option<u16>,
         知らせ: Option<&str>,
+        読む箱: &[String],
     ) -> Result<warifu_mcp::メールの口, String> {
         if !keychain::使えるか() {
             return Err(keychain::置けない訳.to_owned());
         }
-        let 形 = warifu_vault::plan_mail_account(種類, アドレス, ホスト, ポート, 知らせ)?;
+        let 形 = warifu_vault::plan_mail_account(種類, アドレス, ホスト, ポート, 知らせ)?
+            .with_folders(読む箱)?;
         let vault = Vault::default_location().map_err(|e| e.to_string())?;
         let 控えた = vault.add_mail_account(&形).map_err(|e| e.to_string())?;
         Ok(口にする(&控えた))
@@ -749,8 +769,14 @@ async fn 一つから汲む(
     drop(パスワード);
     let 流れ = warifu_imap::connect(&繋ぎ先).await?;
     let mut 受信箱 = Mailbox::open(流れ, &繋ぎ先).await?;
+    // **口ごとに選んだ箱から**（0.1.69）。既定の受信箱だけなら、今までと同じ命令しか送らない
     let 通 = 受信箱
-        .新しい順に取る(件数, 今, warifu_imap::受け手を推す(&c.host))
+        .選んで新しい順に取る(
+            &読む箱にする(&c.folders),
+            件数,
+            今,
+            warifu_imap::受け手を推す(&c.host),
+        )
         .await?;
     if let Err(e) = 受信箱.logout().await {
         eprintln!("（閉じるときに落ちました: {e}）");
@@ -771,7 +797,7 @@ async fn 仕分けを数える(
     drop(パスワード);
     let 流れ = warifu_imap::connect(&繋ぎ先).await?;
     let mut 受信箱 = Mailbox::open(流れ, &繋ぎ先).await?;
-    let 行たち = 受信箱.一覧(件数).await?;
+    let 行たち = 受信箱.選んで一覧(&読む箱にする(&c.folders), 件数).await?;
     if let Err(e) = 受信箱.logout().await {
         eprintln!("（閉じるときに落ちました: {e}）");
     }

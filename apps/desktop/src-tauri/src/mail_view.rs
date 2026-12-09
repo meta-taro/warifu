@@ -27,6 +27,11 @@ pub(crate) struct メールの行 {
     既読: bool,
     札: &'static str,
     理由: Vec<String>,
+    /// **サーバのどこにあるか**（0.1.69・`inbox:30` / `box:7:30:Work` / `gm:…`）。開くときにそのまま返してもらう。
+    /// 箱をまたぐと UID がぶつかるので、画面で 1 通を見分けるのもこれで行う。
+    所: String,
+    /// **どの箱から読んだか**（0.1.69）。Gmail はラベル、ほかはフォルダの名。受信箱だけの口では空。
+    在りか: Vec<String>,
     /// **エージェントの判定**（0.1.64・`mail_judge`）。機械の札と理由（上の 2 つ）は消さずに並べる。
     判定: Option<判定の行>,
 }
@@ -101,7 +106,10 @@ async fn 一つの一覧(
     判定たち: &[warifu_vault::MailJudgment],
 ) -> Result<Vec<メールの行>, String> {
     let mut 箱 = 開く(c).await?;
-    let 見出し = 箱.一覧(一覧の数).await.map_err(|e| e.to_string())?;
+    let 見出し = 箱
+        .選んで一覧(&読む箱にする(&c.folders), 一覧の数)
+        .await
+        .map_err(|e| e.to_string())?;
     let _ = 箱.logout().await;
     let 受け手 = warifu_imap::受け手を推す(&c.host);
     Ok(見出し
@@ -119,6 +127,8 @@ async fn 一つの一覧(
                 既読: h.既読,
                 札: 分.札.名(),
                 理由: 分.理由,
+                所: h.所.字にする(),
+                在りか: h.在りか,
                 判定,
             }
         })
@@ -157,9 +167,28 @@ pub(crate) async fn mail_list() -> Answer<受信箱> {
     })
 }
 
-/// **1 通を開く**（文字だけ・既読にしない）。
+/// **控えの「読む箱」を、IMAP の層の選びにする**（0.1.69）。控え（vault）と IMAP の層は互いを知らない。
+pub(crate) fn 読む箱にする(f: &warifu_vault::MailFolders) -> warifu_imap::読む箱 {
+    match f {
+        warifu_vault::MailFolders::Inbox => warifu_imap::読む箱::受信箱,
+        warifu_vault::MailFolders::All => warifu_imap::読む箱::全部,
+        warifu_vault::MailFolders::Named(名) => warifu_imap::読む箱::名指し(名.clone()),
+    }
+}
+
+/// 開く通の所。`place`（一覧の `所`）があればそれ、無ければ受信箱の UID（0.1.68 までの画面）。
+fn 開く所(uid: u32, place: Option<&str>) -> Result<warifu_imap::通の所, Failure> {
+    match place {
+        None => Ok(warifu_imap::通の所::受信箱 { uid }),
+        Some(字) => warifu_imap::通の所::字から(字)
+            .ok_or_else(|| 失敗("開く通の所を読めません（一覧を取り直してください）".to_owned())),
+    }
+}
+
+/// **1 通を開く**（文字だけ・既読にしない）。`place` は一覧の `所`（0.1.69・受信箱のほかの箱の通）。
 #[tauri::command]
-pub(crate) async fn mail_open(user: String, uid: u32) -> Answer<開いた> {
+pub(crate) async fn mail_open(user: String, uid: u32, place: Option<String>) -> Answer<開いた> {
+    let 所 = 開く所(uid, place.as_deref())?;
     let 控え = Vault::default_location()
         .and_then(|v| v.inboxes())
         .map_err(|e| 失敗(format!("メールの控えを読めません: {e}")))?;
@@ -168,8 +197,9 @@ pub(crate) async fn mail_open(user: String, uid: u32) -> Answer<開いた> {
         .find(|c| c.user.eq_ignore_ascii_case(&user))
         .ok_or_else(|| 失敗("その受信箱は控えていません".to_owned()))?;
     let mut 箱 = 開く(c).await.map_err(失敗)?;
-    let 通 = 箱.開く(uid).await.map_err(|e| 失敗(e.to_string()))?;
+    let 通 = 箱.所で開く(&所).await.map_err(|e| 失敗(e.to_string()));
     let _ = 箱.logout().await;
+    let 通 = 通?;
     Ok(開いた {
         本文: 通.本文,
         外の画像: 通.外の画像,
@@ -288,6 +318,8 @@ pub(crate) struct 控えた口 {
     秘密がある: bool,
     /// **送れる差出人**（0.1.63）。人が足した別名。口のアドレスは含まない。
     送れる差出人: Vec<String>,
+    /// **どの箱を読むか**（0.1.69・`inbox` / `all` / 名前を「・」でつないだもの）。送るだけの口は空。
+    読む箱: String,
 }
 
 /// 控えた口を、画面に出す形にする。秘密は入っているかだけ。
@@ -302,6 +334,11 @@ fn 画面の口(c: warifu_vault::MailAccount) -> 控えた口 {
         繋ぎ先: format!("{}:{}", c.host, c.port),
         読む: c.kind.reads(),
         送る: c.kind.sends(),
+        読む箱: if c.kind.reads() {
+            c.folders.describe()
+        } else {
+            String::new()
+        },
         user: c.user,
     }
 }
@@ -359,19 +396,16 @@ pub(crate) fn mail_account_add(
     host: Option<String>,
     port: Option<u16>,
     notify: Option<String>,
+    mailboxes: Option<Vec<String>>,
     secret: Option<String>,
 ) -> Answer<控えた口> {
     if !warifu_imap::keychain::使えるか() {
         return Err(失敗(warifu_imap::keychain::置けない訳.to_owned()));
     }
-    let 形 = warifu_vault::plan_mail_account(
-        &kind,
-        &user,
-        host.as_deref(),
-        port,
-        notify.as_deref(),
-    )
-    .map_err(失敗)?;
+    let 形 =
+        warifu_vault::plan_mail_account(&kind, &user, host.as_deref(), port, notify.as_deref())
+            .and_then(|形| 形.with_folders(mailboxes.as_deref().unwrap_or_default()))
+            .map_err(失敗)?;
     let 控えた = Vault::default_location()
         .and_then(|v| v.add_mail_account(&形))
         .map_err(|e| 失敗(format!("メールの口を控えられません: {e}")))?;

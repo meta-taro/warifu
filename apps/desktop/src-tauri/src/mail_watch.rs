@@ -26,22 +26,54 @@ const 最初まで: Duration = Duration::from_secs(60);
 /// 1 回に見る見出しの数。これより多く一度に届いたら「N 通以上」と言う。
 const 見る数: usize = 50;
 
-/// 見張りの覚え。**アドレスごとに、いちばん新しい UID。**
+/// 見張りの覚え。**アドレスと箱ごとに、いちばん新しい UID。**
+///
+/// UID は箱の中の番号なので、箱をまたいで比べない（0.1.69・受信箱のほかの箱も読む口）。
 #[derive(Debug, Default)]
-pub(crate) struct 見張りの覚え(BTreeMap<String, u32>);
+pub(crate) struct 見張りの覚え {
+    いちばん: BTreeMap<(String, String), u32>,
+    見たアドレス: std::collections::BTreeSet<String>,
+}
 
 impl 見張りの覚え {
-    /// 見た UID を足し、**新しく来た UID** を返す。初めて見るアドレスは覚えるだけ（空を返す）。
+    /// 受信箱だけの口の見張り。[`見張りの覚え::箱ごとに見た`] の `INBOX` 1 つぶん。
+    #[cfg(test)]
     pub(crate) fn 見た(&mut self, アドレス: &str, uid: &[u32]) -> Vec<u32> {
-        let いちばん = uid.iter().copied().max();
-        let 前 = self.0.get(アドレス).copied();
-        if let Some(新) = いちばん {
-            self.0.insert(アドレス.to_owned(), 新.max(前.unwrap_or(0)));
+        let 箱ごと: Vec<(String, u32)> = uid.iter().map(|u| ("INBOX".to_owned(), *u)).collect();
+        self.箱ごとに見た(アドレス, &箱ごと)
+            .into_iter()
+            .map(|(_, u)| u)
+            .collect()
+    }
+
+    /// 見た（箱・UID）を足し、**新しく来た（箱・UID）**を返す。初めて見るアドレスは覚えるだけ（空を返す）。
+    ///
+    /// 前に見たアドレスで、初めて出てきた箱の通は新しい（前の回は、その箱に新しいほうの通が無かった）。
+    pub(crate) fn 箱ごとに見た(
+        &mut self,
+        アドレス: &str,
+        箱ごと: &[(String, u32)],
+    ) -> Vec<(String, u32)> {
+        let 前に見た = !self.見たアドレス.insert(アドレス.to_owned());
+        let 前: BTreeMap<String, u32> = self
+            .いちばん
+            .iter()
+            .filter(|((a, _), _)| a == アドレス)
+            .map(|((_, 箱), u)| (箱.clone(), *u))
+            .collect();
+        for (箱, uid) in 箱ごと {
+            let 鍵 = (アドレス.to_owned(), 箱.clone());
+            let いま = self.いちばん.get(&鍵).copied().unwrap_or(0);
+            self.いちばん.insert(鍵, いま.max(*uid));
         }
-        match 前 {
-            None => Vec::new(),
-            Some(前) => uid.iter().copied().filter(|u| *u > 前).collect(),
+        if !前に見た {
+            return Vec::new();
         }
+        箱ごと
+            .iter()
+            .filter(|(箱, uid)| 前.get(箱).is_none_or(|p| uid > p))
+            .cloned()
+            .collect()
     }
 }
 
@@ -113,15 +145,16 @@ async fn 一回り(app: &AppHandle, 覚え: &mut 見張りの覚え) {
     for c in 控え.into_iter().filter(|c| c.notify != MailNotify::Off) {
         match 見出しの札(&c).await {
             Ok(見た) => {
-                let uid: Vec<u32> = 見た.iter().map(|(u, _)| *u).collect();
-                let 新しい = 覚え.見た(&c.user, &uid);
+                let 箱ごと: Vec<(String, u32)> =
+                    見た.iter().map(|(箱, u, _)| (箱.clone(), *u)).collect();
+                let 新しい = 覚え.箱ごとに見た(&c.user, &箱ごと);
                 if 新しい.is_empty() {
                     continue;
                 }
                 let 札たち: Vec<札> = 見た
                     .iter()
-                    .filter(|(u, _)| 新しい.contains(u))
-                    .map(|(_, 札)| *札)
+                    .filter(|(箱, u, _)| 新しい.iter().any(|(b, n)| b == 箱 && n == u))
+                    .map(|(_, _, 札)| *札)
                     .collect();
                 記録!("メールの見張り: {} に新しい通 {}", c.user, 札たち.len());
                 if let Some(文) = 知らせの文(&c.user, c.notify, &札たち) {
@@ -134,8 +167,8 @@ async fn 一回り(app: &AppHandle, 覚え: &mut 見張りの覚え) {
     }
 }
 
-/// 見出しだけを取り、UID と仕分けの札を返す（本文は読まない）。
-async fn 見出しの札(c: &warifu_vault::MailAccount) -> Result<Vec<(u32, 札)>, String> {
+/// 見出しだけを取り、箱・UID と仕分けの札を返す（本文は読まない）。読む箱は口ごとの選び（0.1.69）。
+async fn 見出しの札(c: &warifu_vault::MailAccount) -> Result<Vec<(String, u32, 札)>, String> {
     let パスワード = warifu_imap::keychain::読む(&c.user)
         .map_err(|_| warifu_imap::keychain::無いとき().to_owned())?;
     let 繋ぎ先 = warifu_imap::Account::new(&c.host, c.port, &c.user, &パスワード)
@@ -147,12 +180,18 @@ async fn 見出しの札(c: &warifu_vault::MailAccount) -> Result<Vec<(u32, 札)
     let mut 受信箱 = warifu_imap::Mailbox::open(流れ, &繋ぎ先)
         .await
         .map_err(|e| e.to_string())?;
-    let 見出し = 受信箱.一覧(見る数).await.map_err(|e| e.to_string())?;
+    let 見出し = 受信箱
+        .選んで一覧(&crate::mail_view::読む箱にする(&c.folders), 見る数)
+        .await
+        .map_err(|e| e.to_string())?;
     let _ = 受信箱.logout().await;
     let 受け手 = warifu_imap::受け手を推す(&c.host);
     Ok(見出し
-        .iter()
-        .map(|h| (h.uid, warifu_read::仕分ける(&h.手がかり, 受け手).札))
+        .into_iter()
+        .map(|h| {
+            let 札 = warifu_read::仕分ける(&h.手がかり, 受け手).札;
+            (h.箱, h.uid, 札)
+        })
         .collect())
 }
 
@@ -179,6 +218,33 @@ mod tests {
         // 空の受信箱を見ても、覚えた所は消さない
         assert!(覚え.見た("b@example.com", &[]).is_empty());
         assert_eq!(覚え.見た("b@example.com", &[3]), vec![3]);
+    }
+
+    /// 受信箱のほかの箱も読む口（0.1.69）。UID は箱の中の番号なので、箱をまたいで比べない。
+    #[test]
+    fn 箱ごとに数え_箱をまたいで_uid_を比べない() {
+        let mut 覚え = 見張りの覚え::default();
+        let 箱 = |b: &str, u: u32| (b.to_owned(), u);
+        assert!(
+            覚え
+                .箱ごとに見た("a@example.com", &[箱("INBOX", 500), 箱("Work", 3)])
+                .is_empty()
+        );
+        // Work の 4 は INBOX の 500 より小さいが、Work の中では新しい
+        assert_eq!(
+            覚え.箱ごとに見た("a@example.com", &[箱("INBOX", 500), 箱("Work", 4)]),
+            vec![箱("Work", 4)]
+        );
+        // 前の回に出ていなかった箱の通は新しい（アドレスは前に見ている）
+        assert_eq!(
+            覚え.箱ごとに見た("a@example.com", &[箱("請求書", 1)]),
+            vec![箱("請求書", 1)]
+        );
+        assert!(
+            覚え
+                .箱ごとに見た("a@example.com", &[箱("請求書", 1)])
+                .is_empty()
+        );
     }
 
     #[test]

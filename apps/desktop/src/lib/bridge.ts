@@ -855,7 +855,9 @@ export const mailList = () => invoke<受信箱の答え>('mail_list');
 
 /** 開いた 1 通（文字だけ。外の画像は読み込まず数だけ）。 */
 export type 開いたメール = { 本文: string; 外の画像: number; 添付: string[] };
-export const mailOpen = (user: string, uid: number) => invoke<開いたメール>('mail_open', { user, uid });
+/** `place` は一覧の `所`（0.1.69）。受信箱のほかの箱の通を開くのに要る。無ければ受信箱の UID で開く。 */
+export const mailOpen = (user: string, uid: number, place: string | null = null) =>
+  invoke<開いたメール>('mail_open', { user, uid, place });
 
 /** **メールの規則**（0.1.69）。作るのも外すのも人だけ（エージェントの口には承認の道具が無い）。 */
 export const mailRules = () => invoke<import('$lib/mail/rule').規則の行[]>('mail_rules');
@@ -884,6 +886,8 @@ export type 控えた口 = {
   秘密がある: boolean;
   /** **送れる差出人**（0.1.63）。人が足した別名。口のアドレスは含まない。古い本体は返さない。 */
   送れる差出人?: string[];
+  /** **どの箱を読むか**（0.1.69・`inbox` / `all` / 名前を「・」でつないだもの）。送るだけの口と古い本体は空。 */
+  読む箱?: string;
 };
 export const mailAccounts = () => invoke<控えた口[]>('mail_accounts');
 /** **人が画面で打った秘密を置く。**字は返らない・記録されない。 */
@@ -895,6 +899,8 @@ export type 足す口 = {
   host: string | null;
   port: number | null;
   notify: 'important' | 'all' | 'none' | null;
+  /** **どの箱を読むか**（0.1.69）。`['inbox']` / `['all']` / 名前の並び。`null` なら今の設定のまま。 */
+  mailboxes: string[] | null;
   /** 空なら秘密は置かない（あとで［秘密を入れる］で入れる）。字は返らない・記録されない。 */
   secret: string | null;
 };

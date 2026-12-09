@@ -381,6 +381,7 @@ async fn 口を全部_1回ずつ呼ぶ() {
                 host: None,
                 port: None,
                 notify: None,
+                mailboxes: None,
             }))
             .await
         ),

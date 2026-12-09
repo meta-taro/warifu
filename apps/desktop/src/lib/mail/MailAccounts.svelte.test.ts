@@ -75,11 +75,33 @@ describe('MailAccounts', () => {
       host: 'mail.example.com',
       port: null,
       notify: 'all',
+      mailboxes: null,
       secret: 's3cret',
     });
     await vi.waitFor(() => expect(読み直した).toBe(1));
     // 足したら畳み、打った秘密は欄ごと消える
     expect(screen.queryByLabelText('秘密（パスワード・API キー）')).toBeNull();
+  });
+
+  it('読む箱を打てば並びにして渡し、口の一覧に出す（受信箱だけなら出さない）', async () => {
+    vi.mocked(mailAccountAdd).mockClear();
+    render(MailAccounts, {
+      locale: 'ja',
+      口たち: [
+        { user: 'a@example.com', kind: 'gmail', 繋ぎ先: 'imap.gmail.com:993', 読む: true, 送る: true, 秘密がある: true, 読む箱: 'all' },
+        { user: 'b@example.com', kind: 'gmail', 繋ぎ先: 'imap.gmail.com:993', 読む: true, 送る: true, 秘密がある: true, 読む箱: 'inbox' },
+      ],
+      読み直す: async () => {},
+    });
+    expect(screen.getByText('読む箱: all')).toBeTruthy();
+    expect(screen.queryByText('読む箱: inbox')).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: '口を足す' }));
+    await fireEvent.input(screen.getByLabelText('アドレス'), { target: { value: 'c@example.com' } });
+    await fireEvent.input(screen.getByLabelText('読む箱'), { target: { value: '請求書, Clients/ACME' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'この口を足す' }));
+    expect(mailAccountAdd).toHaveBeenCalledWith(
+      expect.objectContaining({ user: 'c@example.com', mailboxes: ['請求書', 'Clients/ACME'] }),
+    );
   });
 
   it('resend は送るだけなので、ホストと知らせ方を聞かない', async () => {

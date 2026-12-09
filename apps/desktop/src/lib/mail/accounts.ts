@@ -33,3 +33,15 @@ export function 口で絞る(行たち: readonly メールの行[], user: string
 export function 送るだけか(口: { 読む: boolean; 送る: boolean }): boolean {
   return 口.送る && !口.読む;
 }
+
+/**
+ * **人が打った「読む箱」を、本体へ渡す並びにする**（0.1.69）。`,`・`、`・改行で区切る。
+ * 空なら `null`（今の設定のまま）。`inbox` / `all` かどうかの決め方は本体の 1 か所（エージェントと同じ）。
+ */
+export function 読む箱を読む(字: string): string[] | null {
+  const 名たち = 字
+    .split(/[,、\n]/)
+    .map((s) => s.trim())
+    .filter((s) => s !== '');
+  return 名たち.length === 0 ? null : 名たち;
+}

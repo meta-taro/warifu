@@ -18,7 +18,7 @@
   } from '$lib/bridge';
   import type { Locale } from '$lib/i18n/locales';
   import { format, MESSAGES, type MessageKey } from '$lib/i18n/messages';
-  import { 口に色を振る, 色の点を出すか } from './accounts';
+  import { 口に色を振る, 色の点を出すか, 読む箱を読む } from './accounts';
   import { 秘密の置き場のキー } from './sender';
 
   interface Props {
@@ -115,10 +115,18 @@
   let 足している = $state(false);
   let 足す途中 = $state(false);
   let 足せない = $state<string | null>(null);
-  let 新しい口 = $state({ user: '', kind: 'gmail' as 控えた口['kind'], host: '', port: '', notify: 'important', secret: '' });
+  let 新しい口 = $state({
+    user: '',
+    kind: 'gmail' as 控えた口['kind'],
+    host: '',
+    port: '',
+    notify: 'important',
+    mailboxes: '',
+    secret: '',
+  });
 
   function 足し始める() {
-    新しい口 = { user: '', kind: 'gmail', host: '', port: '', notify: 'important', secret: '' };
+    新しい口 = { user: '', kind: 'gmail', host: '', port: '', notify: 'important', mailboxes: '', secret: '' };
     足せない = null;
     足している = true;
   }
@@ -139,6 +147,7 @@
       host: 口.kind === 'imap' && 口.host.trim() !== '' ? 口.host.trim() : null,
       port: 口.kind === 'imap' && 口.port.trim() !== '' ? Number(口.port.trim()) : null,
       notify: 口.kind === 'resend' ? null : (口.notify as 足す口['notify']),
+      mailboxes: 口.kind === 'resend' ? null : 読む箱を読む(口.mailboxes),
       secret: 口.secret === '' ? null : 口.secret,
     };
     try {
@@ -174,6 +183,10 @@
           {#if 点を出す}<span class="dot" style={`--mail-hue: ${色.get(口.user) ?? 0}`} aria-hidden="true"></span>{/if}
           <span class="who" title={口.user}>{口.user}</span>
           <span class="chip">{t(`mail.kind.${口.kind}`)}</span>
+          <!-- **どの箱を読むか**（0.1.69）。受信箱だけ（既定）のときは出さない -->
+          {#if 口.読む箱 && 口.読む箱 !== 'inbox'}<span class="chip" title={format(t('mail.add.mailboxes.chip'), { boxes: 口.読む箱 })}
+              >{format(t('mail.add.mailboxes.chip'), { boxes: 口.読む箱 })}</span
+            >{/if}
           <span class="secret" class:missing={!口.秘密がある}
             >{t(口.秘密がある ? 'mail.secret.ok' : 'mail.secret.missing')}</span
           >
@@ -315,6 +328,17 @@
               <option value="none">{t('mail.add.notify.none')}</option>
             </select></label
           >
+          <!-- **どの箱を読むか**（0.1.69）。Gmail のフィルタで受信トレイをスキップした通は、受信箱だけでは見えない -->
+          <label class="field"
+            ><span>{t('mail.add.mailboxes')}</span><input
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="inbox"
+              bind:value={新しい口.mailboxes}
+            /></label
+          >
+          <p class="hint">{t('mail.add.mailboxes.hint')}</p>
         {/if}
         <label class="field"
           ><span>{t('mail.add.secret')}</span><input

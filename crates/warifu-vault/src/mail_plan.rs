@@ -4,7 +4,7 @@
 //! **検査を 2 か所に書くと、片方だけ直してずれる。**決め方と控え方をここに 1 つだけ置き、両方から呼ぶ。
 //! 秘密（パスワード・API キー）はここを通らない（キーチェーンに置くのは呼ぶ側）。
 
-use crate::{Error, MailAccount, MailKind, MailNotify, Vault};
+use crate::{Error, MailAccount, MailFolders, MailKind, MailNotify, Vault};
 
 /// IMAPS の既定のポート。
 pub const MAIL_IMAP_PORT: u16 = 993;
@@ -22,6 +22,24 @@ pub struct MailPlan {
     pub port: u16,
     /// 知らせ方。`None` なら今の設定のまま（新しい口は既定の important）。
     pub notify: Option<MailNotify>,
+    /// どの箱を読むか（0.1.69）。`None` なら今の設定のまま（新しい口は受信箱だけ）。
+    pub folders: Option<MailFolders>,
+}
+
+impl MailPlan {
+    /// **どの箱を読むかを添える**（0.1.69）。`["inbox"]` / `["all"]` / 箱の名前の並び。
+    /// 空なら今の設定のまま（[`MailFolders::from_words`]）。
+    ///
+    /// # Errors
+    /// 読めない言葉のとき、送るだけの口（resend）に付けたとき。人とエージェントが読む訳。
+    pub fn with_folders(mut self, 言葉: &[String]) -> Result<Self, String> {
+        let folders = MailFolders::from_words(言葉)?;
+        if folders.is_some() && !self.kind.reads() {
+            return Err("resend は送るだけの口なので、読む箱（mailboxes）は要りません".into());
+        }
+        self.folders = folders;
+        Ok(self)
+    }
 }
 
 /// **種類・アドレス・ホスト・ポート・知らせ方から、控える形を決める**（純粋）。
@@ -70,6 +88,7 @@ pub fn plan_mail_account(
         host,
         port,
         notify,
+        folders: None,
     })
 }
 
@@ -82,6 +101,9 @@ impl Vault {
         self.save_mail_kind(plan.kind, &plan.host, plan.port, &plan.user)?;
         if let Some(n) = plan.notify {
             self.set_mail_notify(&plan.user, n)?;
+        }
+        if let Some(f) = &plan.folders {
+            self.set_mail_folders(&plan.user, f.clone())?;
         }
         let 控え = self.mail_accounts()?;
         控え
@@ -162,5 +184,49 @@ mod 試験 {
             (MailKind::Imap, "mail.example.com", 993, MailNotify::Off)
         );
         assert_eq!(v.mail_accounts().expect("読める").len(), 1);
+    }
+
+    /// 読む箱（0.1.69）。既定は受信箱だけで、控え直しても人が決めた箱は変えない。送るだけの口には付けない。
+    #[test]
+    fn 読む箱は既定が受信箱で_控え直しても残り_送るだけの口には付けない() {
+        let v = 仮の置き場();
+        let 言 = |s: &[&str]| s.iter().map(|x| (*x).to_owned()).collect::<Vec<_>>();
+        let plan = plan_mail_account("gmail", "a@example.com", None, None, None).expect("通る");
+        assert_eq!(plan.folders, None);
+        let 口 = v.add_mail_account(&plan).expect("控えられる");
+        assert_eq!(口.folders, MailFolders::Inbox, "新しい口は受信箱だけ");
+
+        let 全部 = plan.clone().with_folders(&言(&["all"])).expect("通る");
+        assert_eq!(
+            v.add_mail_account(&全部).expect("控えられる").folders,
+            MailFolders::All
+        );
+        // 読む箱を書かずに控え直しても、全部のまま
+        assert_eq!(
+            v.add_mail_account(&plan).expect("控えられる").folders,
+            MailFolders::All
+        );
+        let 名指し = plan
+            .clone()
+            .with_folders(&言(&["Clients, old", "請求書"]))
+            .expect("通る");
+        assert_eq!(
+            v.add_mail_account(&名指し).expect("控えられる").folders,
+            MailFolders::Named(言(&["Clients, old", "請求書"]))
+        );
+        let 戻す = plan.clone().with_folders(&言(&["inbox"])).expect("通る");
+        assert_eq!(
+            v.add_mail_account(&戻す).expect("控えられる").folders,
+            MailFolders::Inbox
+        );
+        let 中 = std::fs::read_to_string(v.mail_path()).expect("読める");
+        assert_eq!(
+            中, "warifu-mail-v3\na@example.com\timap.gmail.com\t993\tgmail\timportant\n",
+            "受信箱だけに戻すと、欄の無い今までの形に戻る"
+        );
+
+        let r = plan_mail_account("resend", "b@example.com", None, None, None).expect("通る");
+        assert!(r.clone().with_folders(&言(&["all"])).is_err());
+        assert!(r.with_folders(&[]).is_ok(), "空は省いたのと同じ");
     }
 }
