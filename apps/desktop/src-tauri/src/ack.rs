@@ -185,7 +185,7 @@ pub(crate) async fn 届いた(
     else {
         return;
     };
-    if 二本目か(*meeting, *from, 話し手.as_deref(), 行) {
+    if 二本目か(*meeting, *from, 話し手.as_deref(), 行, *方) {
         return;
     }
     let 誰 = crate::presence::見せる名(from, 話し手.as_deref());
@@ -222,23 +222,56 @@ pub(crate) async fn 届いた(
 }
 
 /// 直接と主催ごしの 2 本の道で届いた同じ受けたを、1 本にする。
+///
+/// **同じと見るのは 10 秒の内だけ**（発言の重複の控えと同じ窓）。前は窓が無く、同じ文をあとでもう一度流すと
+/// 行の印が同じなので、2 回目の行への受けたがいつまでも「もう見た」として捨てられていた。
+/// 受け方（押した・返事・読んだ）も鍵に入れる —— 押したあとの返事は別の受けたである。
 fn 二本目か(
-    部屋: MeetingId, from: PublicKey, 話し手: Option<&str>, 行: &[u8; 32]
+    部屋: MeetingId,
+    from: PublicKey,
+    話し手: Option<&str>,
+    行: &[u8; 32],
+    方: 受け方,
 ) -> bool {
-    /// （部屋・差出人・札・行の印）
-    type 見た鍵 = (String, [u8; 32], String, [u8; 32]);
-    static 見た: Mutex<BTreeMap<見た鍵, ()>> = Mutex::new(BTreeMap::new());
+    static 見た: Mutex<BTreeMap<見た鍵, u64>> = Mutex::new(BTreeMap::new());
     let 鍵 = (
         部屋.to_string(),
         from.to_bytes(),
         話し手.unwrap_or_default().to_owned(),
         *行,
+        受け方の番号(方),
     );
-    let mut 棚 = 見た.lock().expect("毒されていない");
-    if 棚.contains_key(&鍵) {
+    let mut 棚 = 見た
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    窓の内に見たか(&mut 棚, 鍵, crate::now_secs())
+}
+
+/// （部屋・差出人・札・行の印・受け方）
+type 見た鍵 = (String, [u8; 32], String, [u8; 32], u8);
+
+/// 同じ受けたを 2 本目と見る秒。
+const 二本目の窓: u64 = 10;
+
+const fn 受け方の番号(方: 受け方) -> u8 {
+    match 方 {
+        受け方::押した => 0,
+        受け方::返事 => 1,
+        受け方::読んだ => 2,
+    }
+}
+
+/// **窓の内に同じ鍵を見ていれば真。**そうでなければ今の時刻で控えて偽。
+fn 窓の内に見たか(棚: &mut BTreeMap<見た鍵, u64>, 鍵: 見た鍵, 今: u64) -> bool {
+    if let Some(前) = 棚.get(&鍵)
+        && 今.saturating_sub(*前) <= 二本目の窓
+    {
         return true;
     }
-    棚.insert(鍵, ());
+    棚.insert(鍵, 今);
+    if 棚.len() > 覚える行 * 4 {
+        棚.retain(|_, 時| 今.saturating_sub(*時) <= 二本目の窓);
+    }
     while 棚.len() > 覚える行 * 4 {
         let 古い = 棚.keys().next().cloned().expect("空でない");
         棚.remove(&古い);
@@ -317,5 +350,27 @@ mod tests {
         assert_eq!(字を印に(&印を字に(&印)), Some(印));
         assert_eq!(字を印に("zz"), None);
         assert_eq!(字を印に(&"g".repeat(64)), None);
+    }
+
+    #[test]
+    fn 同じ受けたは10秒の内だけ捨て_あとで同じ文の行に来た受けたは通す() {
+        let mut 棚 = BTreeMap::new();
+        let 鍵 = |方: u8| {
+            (
+                String::from("部屋"),
+                [1u8; 32],
+                String::new(),
+                [2u8; 32],
+                方,
+            )
+        };
+        assert!(!窓の内に見たか(&mut 棚, 鍵(0), 100));
+        // 直接と主催ごしの 2 本目
+        assert!(窓の内に見たか(&mut 棚, 鍵(0), 103));
+        // 押したあとの返事は別の受けた
+        assert!(!窓の内に見たか(&mut 棚, 鍵(1), 104));
+        // 同じ文をあとでもう一度流した行への受けた
+        assert!(!窓の内に見たか(&mut 棚, 鍵(0), 200));
+        assert!(窓の内に見たか(&mut 棚, 鍵(0), 205));
     }
 }

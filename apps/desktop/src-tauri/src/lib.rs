@@ -4097,7 +4097,7 @@ async fn send_signal(bridge: State<'_, Bridge>, payload: SignalPayload) -> Answe
             code: None,
         });
     };
-    if desk::線へ渡す(&tx, notice).await {
+    if desk::線へ渡す(tx, notice).await {
         Ok(())
     } else {
         Err(Failure {
