@@ -1315,6 +1315,63 @@ async fn 何も無いときは_いつからつながっているかを言う() {
 }
 
 #[tokio::test]
+async fn 立ててすぐ読んでも_切れている間の発言を受け取り終えてから返す() {
+    // **机は切れている間の発言を `Seated` より先に渡す**（12-09）。
+    // 立ててすぐ `chat_read` を呼ぶと、渡し終える前の空の箱を読んで「新しい発言はありません」と返していた
+    use warifu_desk::{FromDesk, 受け口, 口 as 行の口};
+
+    let 場所 = 試験の机("early-read");
+    let _ = std::fs::remove_file(&場所);
+    let mut 待ち = 受け口::開く(&場所).await.expect("この機械が開くこと");
+
+    let この機械 = tokio::spawn(async move {
+        let mut 口 = 行の口::新しく(待ち.受ける().await.unwrap());
+        let _挨拶 = 口.受ける().await.unwrap().unwrap();
+        // 渡すまでに間がある（机が過去を選んでいる）
+        tokio::time::sleep(std::time::Duration::from_millis(600)).await;
+        口.送る(
+            &FromDesk::Heard {
+                id: 3,
+                from: "佐藤".to_owned(),
+                body: "切れている間の発言".to_owned(),
+                at: "09:01".to_owned(),
+                room: None,
+                任された: false,
+            }
+            .書く(),
+        )
+        .await
+        .unwrap();
+        口.送る(
+            &FromDesk::Seated {
+                at: "09:05".to_owned(),
+                who: "docs のエージェント".to_owned(),
+            }
+            .書く(),
+        )
+        .await
+        .unwrap();
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+    });
+
+    let 口 = 用意(&["chat.read"])
+        .この機械につながる(&場所)
+        .await
+        .expect("つながれる");
+    // **待たずに呼ぶ**
+    let 出た = 口
+        .chat_read(rmcp::handler::server::wrapper::Parameters(
+            warifu_mcp::ReadArgs::default(),
+        ))
+        .await
+        .expect("読める");
+    assert!(出た.contains("切れている間の発言"), "{出た}");
+
+    この機械.abort();
+    let _ = std::fs::remove_file(&場所);
+}
+
+#[tokio::test]
 async fn 待っている最中にこの機械が閉じたら_繋ぎ直して待ち続ける() {
     // **画面を入れ替えると、この機械につながっていたエージェントは全部外れる**（`issues/2`）。
     // そこで待ちが終わってしまうと、**人からは「エージェントが黙った」ようにしか見えない。**

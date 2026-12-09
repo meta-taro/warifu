@@ -97,6 +97,8 @@ struct Inner {
 pub const 建てた版: &str = env!("WARIFU_BUILD_VERSION");
 
 /// 何も言わなければ、これだけ待つ（秒）。
+/// 名乗りの返事（`Seated`）を待つ上限。古い机や止まった机でも、読むのをこれ以上は止めない
+const 座るのを待つ上限: std::time::Duration = std::time::Duration::from_secs(3);
 const 既定で待つ秒: u64 = 30;
 
 /// どれだけ長く待てるか（秒）。
@@ -2644,6 +2646,8 @@ impl Warifu {
     ) -> Result<String, ErrorData> {
         self.通すか尋ねる("chat.read").await?;
         let この機械 = self.この機械().await?;
+        // **立ててすぐでも、切れている間の発言を受け取り終えてから読む**（12-09）
+        この機械.座るまで待つ(座るのを待つ上限).await;
         // **読んだとこの機械へ告げる**（**D76**）。渡した時点が「読んだ」である。
         // **量を区切る**（12-07）。十万字を超えて返り、エージェントが読み切れなかった
         let (出た, 残り) = この機械
