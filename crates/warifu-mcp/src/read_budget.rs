@@ -109,7 +109,13 @@ pub fn 読んだと言える番号(選んだ: &選んだ) -> Option<u64> {
 /// 残したことを言う一言。何も残していなければ空。
 #[must_use]
 pub fn 残りの一言(選んだ: &選んだ, 読み方: &読み方) -> String {
-    let 数 = 選んだ.残す.len();
+    // **番号の無い行（机の見出し「ここまで、つなぎ直す前の未読」など）は数えない**（12-09）。
+    // 数えると「残り 4 件」と言って、次に 3 件しか出なかった
+    let 数 = 選んだ
+        .残す
+        .iter()
+        .filter(|一つ| !matches!(一つ, FromDesk::Heard { id: 0, from, .. } if from == "割符"))
+        .count();
     if 数 == 0 {
         return String::new();
     }
@@ -235,6 +241,25 @@ mod tests {
         let 出た: Vec<_> = (1..=3).map(|n| 発言(n, "雑談")).collect();
         let 選 = 選ぶ(出た, &読み方::default(), &宛てか, &十字);
         assert_eq!(読んだと言える番号(&選), Some(3));
+    }
+
+    #[test]
+    fn 残りの数に_割符の見出しの行は入れない() {
+        let 見出し = FromDesk::Heard {
+            id: 0,
+            from: "割符".to_owned(),
+            body: "（ここまで、つなぎ直す前の未読）".to_owned(),
+            at: "10:00".to_owned(),
+            room: None,
+            任された: false,
+        };
+        let 選んだ = 選んだ {
+            出す: vec![発言(9, "新しい")],
+            残す: vec![発言(1, "a"), 発言(2, "b"), 発言(3, "c"), 見出し],
+            残した宛て: 0,
+        };
+        let 文 = 残りの一言(&選んだ, &読み方::default());
+        assert!(文.contains("3 件残っています"), "{文}");
     }
 
     #[test]
