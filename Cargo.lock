@@ -4206,7 +4206,7 @@ version = "0.1.68"
 
 [[package]]
 name = "warifu-logins"
-version = "0.1.67"
+version = "0.1.68"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.3.4",
