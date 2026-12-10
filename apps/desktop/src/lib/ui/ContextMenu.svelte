@@ -11,6 +11,7 @@
   import { MESSAGES, type MessageKey } from '../i18n/messages';
   import type { Locale } from '../i18n/locales';
   import Icon from './Icon.svelte';
+  import { 確かめの鍵, 伏せの鍵, 設定を読む, 設定を書く } from '../chat/abuse';
 
   interface Props {
     locale: Locale;
@@ -25,6 +26,10 @@
   let hasSelection = $state(false);
   let target = $state<HTMLInputElement | HTMLTextAreaElement | null>(null);
   let hint = $state('');
+  /** 会話の打つ欄（`data-send-box`）なら、送る前の確かめと伏字の入切を出す（0.1.69） */
+  let 打つ欄か = $state(false);
+  let 毎回確かめる = $state(false);
+  let 伏せる = $state(true);
 
   function 開く(e: MouseEvent) {
     e.preventDefault();
@@ -32,9 +37,11 @@
     target =
       el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement ? el : null;
     editable = target !== null && !target.readOnly;
+    打つ欄か = target?.hasAttribute('data-send-box') ?? false;
+    if (打つ欄か) ({ 毎回確かめる, 伏せる } = 設定を読む());
     hasSelection = (window.getSelection()?.toString() ?? '') !== '' || 選択がある();
     // 何もできない場所では出さない。**空のメニューを出さない**
-    if (!target && !hasSelection) return;
+    if (!target && !hasSelection && !打つ欄か) return;
     x = e.clientX;
     y = e.clientY;
     hint = '';
@@ -76,6 +83,11 @@
     }
   }
 
+  function 入切(鍵: typeof 確かめの鍵 | typeof 伏せの鍵, 入: boolean) {
+    設定を書く(鍵, 入);
+    閉じる();
+  }
+
   function 全部選ぶ() {
     target?.select();
     閉じる();
@@ -104,6 +116,25 @@
     {/if}
     {#if target}
       <button type="button" role="menuitem" onclick={全部選ぶ}>{t('edit.selectAll')}</button>
+    {/if}
+    {#if 打つ欄か}
+      <hr />
+      <button
+        type="button"
+        role="menuitemcheckbox"
+        aria-checked={毎回確かめる}
+        onclick={() => 入切(確かめの鍵, !毎回確かめる)}
+      >
+        <span class="mark">{#if 毎回確かめる}<Icon name="check" size={14} />{/if}</span>{t('edit.confirmSend')}
+      </button>
+      <button
+        type="button"
+        role="menuitemcheckbox"
+        aria-checked={伏せる}
+        onclick={() => 入切(伏せの鍵, !伏せる)}
+      >
+        <span class="mark">{#if 伏せる}<Icon name="check" size={14} />{/if}</span>{t('edit.maskAbuse')}
+      </button>
     {/if}
     {#if hint}
       <p class="hint">{hint}</p>
@@ -146,6 +177,15 @@
   button:focus-visible {
     outline: 3px solid var(--accent-subtle);
     outline-offset: -3px;
+  }
+  hr {
+    margin: var(--space-1) 0;
+    border: 0;
+    border-top: 1px solid var(--border);
+  }
+  .mark {
+    display: inline-flex;
+    width: 14px;
   }
   .hint {
     margin: var(--space-1) var(--space-2) var(--space-1);

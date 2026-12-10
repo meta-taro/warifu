@@ -11,6 +11,8 @@
   import { 鍵の頭 } from '$lib/meeting/names';
   import Icon, { type IconName } from '$lib/ui/Icon.svelte';
   import Avatar from './Avatar.svelte';
+  import RoomLookMenu from './RoomLookMenu.svelte';
+  import { 覚えを読む, 覚える, 変える as 印を変える, 選べる色, type 印たち } from './room-look';
   import { 名乗りを添えるか, 呼ぶ名 } from './claimed';
   import type { ProfileRow } from '$lib/bridge';
   import { できること, type 口の種類, type 状態 } from './actions';
@@ -504,6 +506,18 @@
   function 顔を差し替えているか(行: 行): boolean {
     return !!顔の画像(行);
   }
+
+  /** ルームごとの印（アイコンと色・0.1.69）。右クリックで選ぶ。この PC の画面だけで持つ */
+  let ルームの印たち = $state<印たち>(覚えを読む());
+  let 印のメニュー = $state<{ id: string; x: number; y: number } | null>(null);
+  function 印のメニューを開く(e: MouseEvent, key: string) {
+    const id = ルームのid(key);
+    if (!id) return;
+    // 文字の編集のメニュー（ContextMenu）を出さない
+    e.preventDefault();
+    e.stopPropagation();
+    印のメニュー = { id, x: e.clientX, y: e.clientY };
+  }
 </script>
 
 <!--
@@ -520,6 +534,21 @@
     抜けるか確かめている = false;
   }}
 />
+
+{#if 印のメニュー}
+  {@const 開いた = 印のメニュー}
+  <RoomLookMenu
+    {locale}
+    x={開いた.x}
+    y={開いた.y}
+    印={ルームの印たち[開いた.id]}
+    変える={(変え) => {
+      ルームの印たち = 印を変える(ルームの印たち, 開いた.id, 変え);
+      覚える(ルームの印たち);
+    }}
+    閉じる={() => (印のメニュー = null)}
+  />
+{/if}
 
 <div class="pane">
   <div class="list">
@@ -571,11 +600,16 @@
           aria-label={読み上げる名(行)}
           aria-pressed={行.key === 選んでいる}
           onclick={() => 選ぶ(行.key === 選んでいる ? null : 行.key)}
+          oncontextmenu={(e) => 印のメニューを開く(e, 行.key)}
         >
           <!-- **ルームは顔を持たない。**人と AI にだけ顔を出す。
                顔は名前の言い換えなので、読み上げからは外す -->
           {#if ルームか(行.key)}
-            <Icon name="chat" size={16} />
+            <!-- 右クリックで選んだアイコンと色（0.1.69）。選んでいなければ吹き出し -->
+            {@const 印 = ルームの印たち[ルームのid(行.key) ?? '']}
+            <span class="room-mark" style={印?.色 ? `color: ${選べる色[印.色]}` : ''}>
+              <Icon name={印?.アイコン ?? 'chat'} size={16} />
+            </span>
           {:else}
             <!--
               **印は顔のバッヂで出す**（緑の丸、グレーの丸・2026-09-10）。
@@ -1381,6 +1415,10 @@
     border: 1px solid transparent;
     border-radius: var(--radius-sm);
     cursor: pointer;
+  }
+  .room-mark {
+    display: inline-flex;
+    flex: none;
   }
   .row.on {
     background: var(--bg-app);

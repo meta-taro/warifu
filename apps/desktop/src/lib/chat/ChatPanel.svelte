@@ -29,6 +29,7 @@
   import { 吹き出しの形, 機械に色を振る, 機械の頭, 畳むか, 図を含むか } from './bubble';
   import Reach from './Reach.svelte';
   import { 秘密らしいもの, 秘密を言う, type 秘密の種類 } from './secret';
+  import { 伏せる, 設定を読む } from './abuse';
   import { 写しか, 写しの名, 呼べる名に広げる, 候補を入れる, 候補を出す, 宛ての名, 宛てられたか, 頭の呼びを外す, 全員の呼び, 組の候補, 組で呼ばれる名, 当たらない呼び, 近い名, type 打ちかけ, type 部屋の組 as 組の型 } from './mention';
   import { 受けを見る, 受ける押し所を出すか } from './ack';
   import { 反応の組, 反応をまとめる } from './react';
@@ -632,18 +633,31 @@
    */
   let 呼びの注意 = $state<{ 呼び: string; 近い: string[] }[]>([]);
 
-  async function 出す(秘密を承知 = false) {
-    const body = 下書き.trim();
+  /**
+   * **送る前の確かめ**（0.1.69）。暴言を伏せたとき、または「毎回確かめる」を入れているときに出す。
+   * 送るのは伏せたあとの文（`文`）。打った文は欄に残っていて、［やめる］で直しに戻れる
+   */
+  let 送る確かめ = $state<{ 文: string; 伏せた: boolean; 秘密を承知: boolean } | null>(null);
+
+  async function 出す(秘密を承知 = false, 確かめた = false) {
+    const 打った = 下書き.trim();
     const 画像たち = 添えた;
-    if (!body && 画像たち.length === 0) return;
-    if (body && !秘密を承知) {
-      const 見つけた = 秘密らしいもの(body);
+    if (!打った && 画像たち.length === 0) return;
+    if (打った && !秘密を承知) {
+      const 見つけた = 秘密らしいもの(打った);
       if (見つけた.length > 0) {
         秘密の確かめ = 見つけた;
         return;
       }
     }
     秘密の確かめ = null;
+    const 設定 = 設定を読む();
+    const body = 打った && 設定.伏せる ? 伏せる(打った) : 打った;
+    if (打った && !確かめた && (body !== 打った || 設定.毎回確かめる)) {
+      送る確かめ = { 文: body, 伏せた: body !== 打った, 秘密を承知 };
+      return;
+    }
+    送る確かめ = null;
     // **呼んだ名がこの部屋の誰にも当たらなければ、送ったうえで言う**（12-03）。止めない（名を少し違えただけで話が止まる）
     呼びの注意 = body
       ? 当たらない呼び(body, 部屋で呼べる名).map((呼び) => ({ 呼び, 近い: 近い名(呼び, 部屋で呼べる名) }))
@@ -705,6 +719,7 @@
   /** ［送らずに直す］。欄に残したまま、打つ欄へ戻す */
   function 直しに戻る() {
     秘密の確かめ = null;
+    送る確かめ = null;
     打つ欄?.focus();
   }
 
@@ -1182,6 +1197,19 @@
       </div>
     </div>
   {/if}
+  {#if 送る確かめ}
+    <!-- **送る前の確かめ**（0.1.69）。送ると取り消せないので、送る文そのものを見せてから送る -->
+    <div class="send-check" role="alert" data-agent-hands-off>
+      <p>{t(送る確かめ.伏せた ? 'chat.confirm.masked' : 'chat.confirm.ask')}</p>
+      <blockquote class="preview">{送る確かめ.文}</blockquote>
+      <div class="tail">
+        <button type="button" class="quiet" onclick={直しに戻る}>{t('chat.confirm.cancel')}</button>
+        <button type="button" onclick={() => 出す(送る確かめ?.秘密を承知 ?? false, true)}>
+          {t(送る確かめ.伏せた ? 'chat.confirm.sendMasked' : 'chat.confirm.send')}
+        </button>
+      </div>
+    </div>
+  {/if}
   {#if 呼びの注意.length > 0}
     <!-- **呼んだ名が、この部屋の誰にも当たらなかった**（12-03）。送ってはある。誰も呼ばれていないことを言う -->
     <div class="mention-miss" role="status">
@@ -1231,13 +1259,16 @@
       Enter で送る。`preventDefault` を忘れると、**送ったうえに改行が残る。**
       `input` ではなく `textarea` にしたのは、**改行を持てる欄が要る**ため。
     -->
+    <!-- data-send-box：右クリックのメニューに、送る前の確かめと伏字の入切を出す（0.1.69） -->
     <textarea
+      data-send-box
       rows="1"
       bind:this={打つ欄}
       bind:value={下書き}
       oninput={() => {
         // 打ち直したら確かめは消す（直した文を、また送る前に見る）
         秘密の確かめ = null;
+        送る確かめ = null;
         候補を見直す();
       }}
       oncompositionupdate={() => queueMicrotask(候補を見直す)}
@@ -2015,6 +2046,45 @@
     color: var(--warning-fg);
     background: transparent;
     border: 1px solid var(--warning-fg);
+  }
+  /* **送る前の確かめ**（0.1.69）。送る文そのものを、引用の形で見せる */
+  .send-check {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 12px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+  }
+  .send-check p {
+    margin: 0;
+  }
+  .send-check .preview {
+    margin: 0;
+    padding: 4px 8px;
+    max-height: 8em;
+    overflow-y: auto;
+    overflow-x: hidden;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    color: var(--text-primary);
+    background: var(--bg-app);
+    border-left: 3px solid var(--accent);
+    border-radius: var(--radius-sm);
+  }
+  .send-check .tail {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  .send-check .tail button {
+    width: auto;
+  }
+  .send-check .tail button.quiet {
+    color: var(--text-primary);
+    background: transparent;
+    border: 1px solid var(--border-strong);
   }
   .mention-pick {
     display: flex;

@@ -80,6 +80,23 @@ export type MessageKey =
   | 'chat.secret.hint'
   | 'chat.secret.send'
   | 'chat.secret.cancel'
+  | 'chat.confirm.ask'
+  | 'chat.confirm.masked'
+  | 'chat.confirm.send'
+  | 'chat.confirm.sendMasked'
+  | 'chat.confirm.cancel'
+  | 'edit.confirmSend'
+  | 'edit.maskAbuse'
+  | 'room.look.icon'
+  | 'room.look.color'
+  | 'room.look.reset'
+  | 'room.look.color.none'
+  | 'room.look.color.brown'
+  | 'room.look.color.green'
+  | 'room.look.color.yellow'
+  | 'room.look.color.red'
+  | 'room.look.color.blue'
+  | 'room.look.color.gray'
   | 'chat.secret.kind.hex'
   | 'chat.secret.kind.assign'
   | 'chat.secret.kind.apikey'
@@ -1008,6 +1025,23 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.secret.hint': '割符の会話は、届いた各機械に写しが残ります。その部分を消してから送るか、確かめたうえで送ってください。',
     'chat.secret.send': 'それでも送る',
     'chat.secret.cancel': '送らずに直す',
+    'chat.confirm.ask': 'この文を送りますか。送ると取り消せません。',
+    'chat.confirm.masked': '強い言葉を ＊ で伏せました。伏せた文で送りますか。',
+    'chat.confirm.send': '送る',
+    'chat.confirm.sendMasked': '伏せて送る',
+    'chat.confirm.cancel': 'やめて直す',
+    'edit.confirmSend': '送る前に毎回確かめる',
+    'edit.maskAbuse': '強い言葉を ＊ で伏せる',
+    'room.look.icon': 'アイコン',
+    'room.look.color': '色',
+    'room.look.reset': '元のアイコンと色に戻す',
+    'room.look.color.none': '色なし',
+    'room.look.color.brown': '茶',
+    'room.look.color.green': '緑',
+    'room.look.color.yellow': '黄',
+    'room.look.color.red': '赤',
+    'room.look.color.blue': '青',
+    'room.look.color.gray': '灰',
     'chat.secret.kind.hex': '長い 16 進の並び',
     'chat.secret.kind.assign': '「TOKEN=」のような名前と値',
     'chat.secret.kind.apikey': 'API キーの形',
@@ -1843,6 +1877,23 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.secret.hint': 'Every device that receives a warifu message keeps a copy. Remove that part before sending, or send only after checking it.',
     'chat.secret.send': 'Send anyway',
     'chat.secret.cancel': 'Edit instead',
+    'chat.confirm.ask': 'Send this message? It cannot be taken back once sent.',
+    'chat.confirm.masked': 'Strong words were masked with *. Send the masked message?',
+    'chat.confirm.send': 'Send',
+    'chat.confirm.sendMasked': 'Send masked',
+    'chat.confirm.cancel': 'Go back and edit',
+    'edit.confirmSend': 'Confirm before every send',
+    'edit.maskAbuse': 'Mask strong words with *',
+    'room.look.icon': 'Icon',
+    'room.look.color': 'Color',
+    'room.look.reset': 'Reset icon and color',
+    'room.look.color.none': 'No color',
+    'room.look.color.brown': 'Brown',
+    'room.look.color.green': 'Green',
+    'room.look.color.yellow': 'Yellow',
+    'room.look.color.red': 'Red',
+    'room.look.color.blue': 'Blue',
+    'room.look.color.gray': 'Gray',
     'chat.secret.kind.hex': 'a long hex string',
     'chat.secret.kind.assign': 'a name and value like "TOKEN="',
     'chat.secret.kind.apikey': 'an API key pattern',
@@ -2676,6 +2727,23 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.secret.hint': 'warifu 的消息会在每台收到的设备上留下副本。请删除该部分后再发送，或确认无误后再发送。',
     'chat.secret.send': '仍然发送',
     'chat.secret.cancel': '不发送，去修改',
+    'chat.confirm.ask': '要发送这条消息吗？发送后无法撤回。',
+    'chat.confirm.masked': '已用 ＊ 遮盖了过激的词语。要发送遮盖后的消息吗？',
+    'chat.confirm.send': '发送',
+    'chat.confirm.sendMasked': '遮盖后发送',
+    'chat.confirm.cancel': '取消并修改',
+    'edit.confirmSend': '每次发送前确认',
+    'edit.maskAbuse': '用 ＊ 遮盖过激词语',
+    'room.look.icon': '图标',
+    'room.look.color': '颜色',
+    'room.look.reset': '恢复默认图标和颜色',
+    'room.look.color.none': '无颜色',
+    'room.look.color.brown': '棕色',
+    'room.look.color.green': '绿色',
+    'room.look.color.yellow': '黄色',
+    'room.look.color.red': '红色',
+    'room.look.color.blue': '蓝色',
+    'room.look.color.gray': '灰色',
     'chat.secret.kind.hex': '较长的十六进制串',
     'chat.secret.kind.assign': '类似“TOKEN=”的名称与值',
     'chat.secret.kind.apikey': 'API 密钥的格式',
@@ -3512,6 +3580,23 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.secret.hint': 'warifu 대화는 받은 각 기기에 사본이 남습니다. 그 부분을 지우고 보내거나, 확인한 뒤 보내 주세요.',
     'chat.secret.send': '그래도 보내기',
     'chat.secret.cancel': '보내지 않고 고치기',
+    'chat.confirm.ask': '이 글을 보낼까요? 보내면 취소할 수 없습니다.',
+    'chat.confirm.masked': '거친 말을 ＊로 가렸습니다. 가린 글로 보낼까요?',
+    'chat.confirm.send': '보내기',
+    'chat.confirm.sendMasked': '가려서 보내기',
+    'chat.confirm.cancel': '그만두고 고치기',
+    'edit.confirmSend': '보내기 전에 매번 확인',
+    'edit.maskAbuse': '거친 말을 ＊로 가리기',
+    'room.look.icon': '아이콘',
+    'room.look.color': '색',
+    'room.look.reset': '원래 아이콘과 색으로',
+    'room.look.color.none': '색 없음',
+    'room.look.color.brown': '갈색',
+    'room.look.color.green': '초록',
+    'room.look.color.yellow': '노랑',
+    'room.look.color.red': '빨강',
+    'room.look.color.blue': '파랑',
+    'room.look.color.gray': '회색',
     'chat.secret.kind.hex': '긴 16진 문자열',
     'chat.secret.kind.assign': '“TOKEN=” 같은 이름과 값',
     'chat.secret.kind.apikey': 'API 키 형태',

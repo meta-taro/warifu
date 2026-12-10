@@ -3,7 +3,7 @@
 // **会話欄の部品の試験**（計画 1-D・0.1.42）。
 // 判断は純粋な部品（`./bubble`・`./name`・`./draft`・`./mention`）が持ち、そちらにも試験がある。
 // ここで見るのは、**組んだ画面に、その判断がそのまま出るか**（spec 00 S00-12・02 S02-2／S02-8・D107）。
-import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { 会話行 } from '$lib/meeting/announce';
@@ -340,6 +340,40 @@ describe('ChatPanel', () => {
     await fireEvent.keyDown(打つ欄(), { key: 'Enter' });
     expect(送る).toHaveBeenCalledWith('commit 9085f6a を push しました', false);
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('暴言は ＊ で伏せた文を見せてから送る。［やめて直す］なら送らず、打った文は欄に残す（0.1.69）', async () => {
+    localStorage.clear();
+    const 送る = vi.fn();
+    render(ChatPanel, { ...素, 送る });
+    await 打つ('ふざけるなバカ');
+    await fireEvent.keyDown(打つ欄(), { key: 'Enter' });
+    expect(送る).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toContain('ふざけるな＊＊');
+
+    await fireEvent.click(screen.getByRole('button', { name: ja['chat.confirm.cancel'] }));
+    expect(送る).not.toHaveBeenCalled();
+    expect(打つ欄().value).toBe('ふざけるなバカ');
+
+    await fireEvent.keyDown(打つ欄(), { key: 'Enter' });
+    await fireEvent.click(screen.getByRole('button', { name: ja['chat.confirm.sendMasked'] }));
+    expect(送る).toHaveBeenCalledWith('ふざけるな＊＊', false);
+  });
+
+  it('「送る前に毎回確かめる」を入れていれば、暴言が無くても確かめてから送る（0.1.69）', async () => {
+    localStorage.setItem('warifu-confirm-send', '1');
+    try {
+      const 送る = vi.fn();
+      render(ChatPanel, { ...素, 送る });
+      await 打つ('よろしくお願いします');
+      await fireEvent.keyDown(打つ欄(), { key: 'Enter' });
+      expect(送る).not.toHaveBeenCalled();
+      const 確かめ = screen.getByRole('alert');
+      await fireEvent.click(within(確かめ).getByRole('button', { name: ja['chat.confirm.send'] }));
+      expect(送る).toHaveBeenCalledWith('よろしくお願いします', false);
+    } finally {
+      localStorage.clear();
+    }
   });
 
   it('長い発言だけ畳み、［もっと見る］で開いて［たたむ］で戻る（0.1.42）', async () => {

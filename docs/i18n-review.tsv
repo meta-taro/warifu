@@ -56,6 +56,11 @@ chat.agent	My PC agents	マイ PC エージェント	我的电脑代理	내 PC �
 chat.agentOf	{name} (agent)	{name} のエージェント	{name} 的智能体	{name}의 에이전트		会話の差出人が、この PC につながったエージェントのとき。{name} はエージェントが動いている場所の名前（フォルダ名など）。人の名前ではない。		
 chat.chart.cannot	Cannot draw a chart: {why}	グラフにできません：{why}	无法绘制图表：{why}	그래프로 그릴 수 없습니다: {why}		発言の中のグラフの書き方が読めなかったとき。{why} は理由（日本語のまま入る）。		
 chat.chart.table	Show as table	表で見る	以表格查看	표로 보기		発言の中のグラフの下にある、元の表（字）を開く折りたたみの見出し。		
+chat.confirm.ask	Send this message? It cannot be taken back once sent.	この文を送りますか。送ると取り消せません。	要发送这条消息吗？发送后无法撤回。	이 글을 보낼까요? 보내면 취소할 수 없습니다.				
+chat.confirm.cancel	Go back and edit	やめて直す	取消并修改	그만두고 고치기				
+chat.confirm.masked	Strong words were masked with *. Send the masked message?	強い言葉を ＊ で伏せました。伏せた文で送りますか。	已用 ＊ 遮盖了过激的词语。要发送遮盖后的消息吗？	거친 말을 ＊로 가렸습니다. 가린 글로 보낼까요?				
+chat.confirm.send	Send	送る	发送	보내기				
+chat.confirm.sendMasked	Send masked	伏せて送る	遮盖后发送	가려서 보내기				
 chat.copied	Copied	コピーしました	已复制	복사했습니다		［コピー］を押したあと、少しの間だけ出る知らせ。		
 chat.copy	Copy text	本文をコピー	复制正文	본문 복사		発言ごとの小さなボタンの名前（字は出さず、読み上げと hover で出る）。押すと、その発言の本文だけをクリップボードへ写す。		
 chat.desk	An agent on this computer is connected. You can talk to it even with nobody else in the room.	この PC のエージェントがつながっています。ルームに人が入っていなくても話しかけられます。	这台电脑的智能体已连上。即使 room 里没有其他人，也可以对它说话。	이 PC의 에이전트가 연결되어 있습니다. 룸에 사람이 없어도 말을 걸 수 있습니다.				
@@ -221,8 +226,10 @@ crop.hint	Drag to move and change the size. What is inside the circle becomes th
 crop.title	Choose the part to use	顔にする所を選ぶ	选择用作头像的部分	얼굴로 쓸 부분을 고릅니다				
 crop.zoom	Size	大きさ	大小	크기				
 door.refused	Refused.	断りました。	已拒绝。	거절했습니다.	★	**既に断り終えた**という完了の意味。「保留しています」「確認中です」と読める訳にしないこと。待てば通ると誤解すると、来ていない相手を待ち続ける（D31）。		
+edit.confirmSend	Confirm before every send	送る前に毎回確かめる	每次发送前确认	보내기 전에 매번 확인				
 edit.copy	Copy	コピー	复制	복사하기				
 edit.cut	Cut	切り取る	剪切	오려두기				
+edit.maskAbuse	Mask strong words with *	強い言葉を ＊ で伏せる	用 ＊ 遮盖过激词语	거친 말을 ＊로 가리기				
 edit.paste	Paste	貼り付け	粘贴	붙여넣기				
 edit.pasteHint	Use Cmd+V to paste.	貼り付けは ⌘V を使ってください。	请使用 Cmd+V 粘贴。	붙여넣기는 Cmd+V를 사용하세요.				
 edit.selectAll	Select All	すべてを選択	全选	전체 선택				
@@ -642,6 +649,16 @@ room.leave	Leave this room	このルームを抜ける	退出这个 room	이 룸
 room.leave.confirm	Leave this room?	このルームを抜けますか？	要退出这个 room 吗？	이 룸에서 나갈까요?				
 room.leave.do	Leave	抜ける	退出	나가기				
 room.leave.hint	Everyone in the room is told you left. The conversation here is not kept. To come back you need a room key again.	抜けたことは、このルームの全員に伝わります。ここの会話は残りません。入り直すには、ルームキーをもう一度もらってください。	room 里的所有人都会知道你退出了。这里的会话不会保留。要再进来需要重新拿到room key。	나간 것은 이 룸의 모두에게 전해집니다. 여기의 대화는 남지 않습니다. 다시 들어오려면 룸 키를 다시 받아야 합니다.				
+room.look.color	Color	色	颜色	색				
+room.look.color.blue	Blue	青	蓝色	파랑				
+room.look.color.brown	Brown	茶	棕色	갈색				
+room.look.color.gray	Gray	灰	灰色	회색				
+room.look.color.green	Green	緑	绿色	초록				
+room.look.color.none	No color	色なし	无颜色	색 없음				
+room.look.color.red	Red	赤	红色	빨강				
+room.look.color.yellow	Yellow	黄	黄色	노랑				
+room.look.icon	Icon	アイコン	图标	아이콘				
+room.look.reset	Reset icon and color	元のアイコンと色に戻す	恢复默认图标和颜色	원래 아이콘과 색으로				
 room.manage	This room (invite, name, leave)	このルーム（人を呼ぶ・名前・抜ける）	这个房间（邀请・名称・退出）	이 룸（초대・이름・나가기）				
 room.members.some	People are here.	人が入っています。	有人在。	사람이 있습니다.				
 room.mine	you set this up	あなたが建てた	你建的	내가 만든 룸				
