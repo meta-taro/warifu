@@ -48,6 +48,14 @@ pub fn 読まれていない呼びを分ける(
     出す
 }
 
+/// **`reply_to` で返した呼びを、起こし直す控えから外す**（0.1.69）。
+///
+/// 知らせ（channels）の本文で呼びを読み、`chat_read` をせずに返す席がある。
+/// 返したのに 10 分後に「まだ受け取っていません」と起こすと、読んだ席を無駄に起こす。
+pub fn 返した呼びを外す(控え: &mut Vec<(FromDesk, Instant)>, id: u64) {
+    控え.retain(|(行, _)| !matches!(行, FromDesk::Heard { id: 番号, .. } if *番号 == id));
+}
+
 /// **呼んだ側の控え** 1 つ。流した番号・本文・流した時。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct 呼んだ控え {
@@ -227,5 +235,21 @@ mod tests {
         assert!(控え.is_empty());
         assert!(呼んでいるか("＠見積くん"));
         assert!(!呼んでいるか("見積くん"));
+    }
+
+    #[test]
+    fn 返した呼びは_起こし直す控えから外れ_ほかの呼びは残る() {
+        let 行 = |id: u64| FromDesk::Heard {
+            id,
+            from: "A".to_owned(),
+            body: "@me 見てください".to_owned(),
+            at: "12:00".to_owned(),
+            room: None,
+            任された: false,
+        };
+        let 今 = Instant::now();
+        let mut 控え = vec![(行(7), 今), (行(8), 今)];
+        返した呼びを外す(&mut 控え, 7);
+        assert_eq!(控え, vec![(行(8), 今)]);
     }
 }

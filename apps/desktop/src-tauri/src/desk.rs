@@ -145,6 +145,12 @@ static 届いた先: Mutex<BTreeMap<u64, Vec<String>>> = Mutex::new(BTreeMap::ne
 /// **中身を理解したかは誰にも分からない**ので、そこは名乗らない。
 static 読んだところ: Mutex<BTreeMap<u64, u64>> = Mutex::new(BTreeMap::new());
 
+/// 発言ごとに、**`reply_to` でその発言へ返したエージェント**（0.1.69）。
+///
+/// 知らせ（channels）の本文で呼びを読み、`chat_read` をせずに返す席がある。
+/// 返したなら読んでいるので、`読んだところ` が届いていなくても「読んだ」に数える。
+static 返した: Mutex<BTreeMap<u64, Vec<u64>>> = Mutex::new(BTreeMap::new());
+
 /// エージェントごとに、**最後に読んだ時**（`HH:MM`・0.1.43）。
 ///
 /// 知らせ（channels）を受けない席は、呼ばれても読みに来ない。口からは見分けが付かないので、
@@ -935,6 +941,9 @@ async fn 応じる(
                 },
                 None => None,
             };
+            if let Some(番号) = reply_to {
+                返したと控える(自分, 番号);
+            }
             // 返信先は、部屋を指していなければ返信先の部屋を引くためだけに使う（画像の行は印を持たない）
             let 部屋 = match 返信先を引く(reply_to, 部屋) {
                 Ok((部屋, _)) => 部屋,
@@ -1855,6 +1864,9 @@ async fn 応じる(
                 記録!("この機械からの発言を流しませんでした: {why}");
                 let _ = 口.送る(&FromDesk::Denied { why }.書く()).await;
                 return Ok(());
+            }
+            if let Some(番号) = reply_to {
+                返したと控える(自分, 番号);
             }
             // **必ず返事をする。**返さないと、言った側は待ち続ける（**D49**）
             let 返事 = match 流す(app, &body, 自分, 呼び方(名乗り.as_deref()), 部屋, 返信先).await
@@ -3956,6 +3968,34 @@ fn 届けた(id: u64, 先: Vec<String>) {
     }
 }
 
+/// **その発言へ `reply_to` で返した**と控える（0.1.69）。返したなら読んでいる。
+fn 返したと控える(エージェント: u64, 番号: u64) {
+    let mut 棚 = 返した
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let 先 = 棚.entry(番号).or_default();
+    if !先.contains(&エージェント) {
+        先.push(エージェント);
+    }
+    while 棚.len() > 覚える発言 {
+        let 古い = *棚.keys().next().expect("空でない");
+        棚.remove(&古い);
+    }
+}
+
+/// その席が、その発言を読んだか：そこまで読んだか、その発言へ返したか（0.1.69）。
+fn 読んだか(
+    読んだ棚: &BTreeMap<u64, u64>,
+    返した棚: &BTreeMap<u64, Vec<u64>>,
+    エージェント: u64,
+    id: u64,
+) -> bool {
+    読んだ棚.get(&エージェント).copied().unwrap_or(0) >= id
+        || 返した棚
+            .get(&id)
+            .is_some_and(|先| 先.contains(&エージェント))
+}
+
 /// **そこまで読んだ**と控える（**D76**）。返りは前に読んでいた所。
 fn 読んだ(エージェント: u64, まで: u64) -> u64 {
     let 前 = {
@@ -4256,12 +4296,15 @@ fn 届き方(id: u64) -> (Vec<String>, Vec<String>, Vec<String>) {
         .cloned()
         .unwrap_or_default();
     let 読んだ棚 = 読んだところ.lock().expect("毒されていない");
+    let 返した棚 = 返した
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let エージェント棚 = エージェントたち.lock().expect("毒されていない");
     // **番号ではなく名前で返す。**呼び手に番号の意味は無い
     let 読んだ: Vec<String> = エージェント棚
         .iter()
         .filter(|(エージェント, 名)| {
-            届いた.contains(名) && 読んだ棚.get(*エージェント).copied().unwrap_or(0) >= id
+            届いた.contains(名) && 読んだか(&読んだ棚, &返した棚, **エージェント, id)
         })
         .map(|(_, 名)| 名.clone())
         .collect();
@@ -5747,5 +5790,17 @@ mod tests {
             かかった < 待てる * 2,
             "詰まった 3 本も、添え物の数も、順に待たない（{かかった:?}）"
         );
+    }
+
+    #[test]
+    fn 読んでいなくても_その発言へ返した席は読んだに数え_返していない発言は数えない() {
+        let mut 読んだ棚 = BTreeMap::new();
+        読んだ棚.insert(1_u64, 5_u64);
+        let mut 返した棚 = BTreeMap::new();
+        返した棚.insert(9_u64, vec![2_u64]);
+        assert!(読んだか(&読んだ棚, &返した棚, 1, 5));
+        assert!(!読んだか(&読んだ棚, &返した棚, 1, 9));
+        assert!(読んだか(&読んだ棚, &返した棚, 2, 9));
+        assert!(!読んだか(&読んだ棚, &返した棚, 2, 8));
     }
 }
