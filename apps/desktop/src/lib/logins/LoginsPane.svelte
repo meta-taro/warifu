@@ -239,11 +239,12 @@
           </div>
           <span class="mask" aria-hidden="true">{伏せ字}</span>
           <div class="acts">
+            <!-- ［渡す］は帳の主な使い道なので、行の中でいちばん目に入る形にする（0.1.69） -->
+            <button type="button" class="btn give-btn" onclick={() => void 渡し始める(l)}>
+              <Icon name="forward" size={16} />{t('logins.give')}
+            </button>
             <button type="button" class="btn small" onclick={() => void 写す(l)}>
               <Icon name="copy" size={14} />{t('logins.copy')}
-            </button>
-            <button type="button" class="btn small" onclick={() => void 渡し始める(l)}>
-              <Icon name="forward" size={14} />{t('logins.give')}
             </button>
             <button
               type="button"
@@ -504,6 +505,20 @@
     position: relative;
     display: flex;
     gap: var(--space-1);
+  }
+  .acts {
+    align-items: center;
+  }
+  .give-btn {
+    padding: 7px 16px;
+    font-weight: 600;
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .give-btn:hover:not(:disabled) {
+    color: var(--text-on-accent);
+    background: var(--accent);
+    border-color: var(--accent);
   }
   .more {
     min-width: 28px;

@@ -83,6 +83,7 @@ const 組たち: Array<{ 何: string; 字: string; 地: string; 目安: number }
   { 何: '誤りの字（パスワード帳の訳・［消す］）', 字: '--danger-fg', 地: '--danger-bg', 目安: 4.5 },
   { 何: '注意の字（つながっていない印）', 字: '--warning-fg', 地: '--warning-bg', 目安: 4.5 },
   { 何: '操作の色の字（エージェントの札）', 字: '--accent', 地: '--accent-subtle', 目安: 4.5 },
+  { 何: '操作の色の字（パスワード帳の［渡す］）', 字: '--accent', 地: '--bg-subtle', 目安: 4.5 },
 ];
 
 describe('字と地の対比', () => {
