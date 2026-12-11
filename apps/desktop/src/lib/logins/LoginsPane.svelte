@@ -308,8 +308,8 @@
       <p class="what" id="login-form-title">{t(書いている === '足す' ? 'logins.add.title' : 'logins.edit.title')}</p>
       <label>
         <span>{t('logins.field.title')}</span>
-        <!-- svelte-ignore a11y_autofocus -->
-        <input type="text" bind:value={下.title} placeholder={t('logins.field.title.hint')} autofocus />
+        <!-- 窓を開いたときに自動で選ばない（0.1.69）。JS で選んだ欄へ日本語入力で打つと、最初の確定が落ちた -->
+        <input type="text" bind:value={下.title} placeholder={t('logins.field.title.hint')} />
       </label>
       <label>
         <span>{t('logins.field.username')}</span>
