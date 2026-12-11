@@ -309,8 +309,9 @@
     color: var(--accent);
     border: 1px solid var(--accent-border);
     border-radius: var(--radius-sm);
-    padding: 2px var(--space-2);
-    font-size: var(--text-2xs-size);
+    min-height: 28px;
+    padding: 4px var(--space-2);
+    font-size: var(--text-sm-size);
     cursor: pointer;
   }
   .roster li button.quiet:focus-visible {

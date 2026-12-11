@@ -101,7 +101,7 @@
     gap: 2px;
     padding: 8px 4px;
     font: inherit;
-    font-size: var(--text-2xs-size);
+    font-size: var(--text-xs-size);
     color: var(--text-secondary);
     background: transparent;
     border: 1px solid transparent;

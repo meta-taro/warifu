@@ -387,8 +387,9 @@
     gap: 2px;
   }
   .views button {
-    font-size: var(--text-2xs-size);
-    padding: 2px var(--space-2);
+    min-height: 28px;
+    font-size: var(--text-sm-size);
+    padding: 4px var(--space-3);
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
     background: transparent;
@@ -470,8 +471,9 @@
   button.quiet,
   button.danger,
   .add {
-    font-size: var(--text-2xs-size);
-    padding: 2px var(--space-2);
+    min-height: 28px;
+    font-size: var(--text-sm-size);
+    padding: 4px var(--space-3);
     border-radius: var(--radius-sm);
     cursor: pointer;
   }

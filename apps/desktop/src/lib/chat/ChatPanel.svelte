@@ -1447,7 +1447,12 @@
     position: absolute;
     top: 4px;
     right: 4px;
-    padding: 2px 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    min-height: 28px;
+    padding: 4px;
     background: var(--bg-elevated);
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
@@ -1484,8 +1489,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 20px;
-    height: 20px;
+    width: 24px;
+    height: 24px;
     padding: 0;
     color: var(--text-primary);
     background: var(--bg-elevated);
@@ -1848,9 +1853,10 @@
   /* **畳む・開くは吹き出しの右下に置く**（左の吹き出しでも右の吹き出しでも）。読み終えた目が行き着く所 */
   .more {
     align-self: flex-end;
-    padding: 0 4px;
+    min-height: 24px;
+    padding: 2px 6px;
     font: inherit;
-    font-size: 0.85em;
+    font-size: var(--text-sm-size);
     color: var(--accent);
     background: none;
     border: none;
@@ -1863,9 +1869,10 @@
   .earlier {
     align-self: center;
     margin: 4px 0 8px;
-    padding: 2px 10px;
+    min-height: 28px;
+    padding: 4px 14px;
     font: inherit;
-    font-size: 0.85em;
+    font-size: var(--text-sm-size);
     color: var(--accent);
     background: none;
     border: 1px solid var(--border);
@@ -1877,6 +1884,7 @@
   }
   .foot {
     display: flex;
+    align-items: center;
     gap: 4px;
   }
   /* **発言への反応**（0.1.63）。吹き出しの下に小さく並べる。自分が付けた札は字と枠の色で分ける */
@@ -1888,9 +1896,10 @@
     margin-top: 2px;
   }
   .react {
-    padding: 0 8px;
+    min-height: 26px;
+    padding: 3px 10px;
     font: inherit;
-    font-size: var(--text-2xs-size);
+    font-size: var(--text-xs-size);
     color: var(--text-secondary);
     background: var(--bg-sunken);
     border: 1px solid var(--border);
@@ -1930,8 +1939,9 @@
     align-items: center;
     gap: 4px;
     width: auto;
-    padding: 4px 10px;
-    font-size: var(--text-xs-size);
+    min-height: 32px;
+    padding: 6px 14px;
+    font-size: var(--text-sm-size);
     border-radius: var(--radius-full);
     box-shadow: var(--shadow-sm, 0 1px 4px rgb(0 0 0 / 0.25));
   }
@@ -1969,9 +1979,10 @@
   }
   /* **受ける押し所。**呼ばれた行の足もとに、小さく */
   .ack {
-    padding: 0 8px;
+    min-height: 26px;
+    padding: 3px 12px;
     font: inherit;
-    font-size: var(--text-2xs-size);
+    font-size: var(--text-xs-size);
     color: var(--accent);
     background: var(--accent-subtle);
     border: 1px solid var(--accent-border);
@@ -2098,8 +2109,9 @@
   /* **選んでいない候補は控えめに**（主要な操作に見せない・DESIGN.md §2） */
   .mention-pick button {
     width: auto;
-    padding: 2px 8px;
-    font-size: var(--text-xs-size);
+    min-height: 28px;
+    padding: 4px 10px;
+    font-size: var(--text-sm-size);
     color: var(--text-secondary);
     background: transparent;
     border: 1px solid var(--border);
@@ -2146,7 +2158,10 @@
   .copy {
     display: inline-flex;
     align-items: center;
-    padding: 1px 3px;
+    justify-content: center;
+    min-width: 24px;
+    min-height: 24px;
+    padding: 4px;
     border: none;
     background: none;
     color: var(--text-tertiary);
@@ -2168,12 +2183,13 @@
     gap: 4px;
     max-width: 100%;
     margin-bottom: 2px;
-    padding: 1px 6px;
+    min-height: 24px;
+    padding: 2px 8px;
     border: none;
     border-left: 2px solid var(--border);
     background: none;
     color: var(--text-tertiary);
-    font-size: var(--text-2xs-size);
+    font-size: var(--text-xs-size);
     text-align: left;
     cursor: pointer;
     overflow: hidden;
@@ -2289,9 +2305,10 @@
     border-radius: var(--radius-md);
   }
   .tag-list .chip {
-    padding: 2px 10px;
+    min-height: 28px;
+    padding: 4px 12px;
     font: inherit;
-    font-size: var(--text-xs-size);
+    font-size: var(--text-sm-size);
     color: var(--text-secondary);
     background: var(--bg-elevated);
     border: 1px solid var(--border);
@@ -2309,9 +2326,10 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    padding: 3px 12px;
+    min-height: 28px;
+    padding: 4px 12px;
     font: inherit;
-    font-size: var(--text-xs-size);
+    font-size: var(--text-sm-size);
     color: var(--text-secondary);
     background: var(--bg-elevated);
     border: 1px solid var(--border);

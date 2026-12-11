@@ -171,7 +171,8 @@
   }
   /* 入っていることが一目で分かるように、枠と地を付ける。押すと切れる */
   .away-chip {
-    padding: 1px var(--space-2);
+    min-height: 24px;
+    padding: 2px var(--space-3);
     border: 1px solid var(--accent);
     border-radius: var(--radius-full);
     background: var(--accent-subtle);

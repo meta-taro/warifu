@@ -188,8 +188,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 22px;
-    height: 22px;
+    width: 28px;
+    height: 28px;
     padding: 0;
     border: none;
     border-radius: var(--radius-full);
@@ -243,7 +243,9 @@
     color: var(--text-primary);
   }
   .閉じる {
-    padding: 2px 4px;
+    min-width: 28px;
+    min-height: 28px;
+    padding: 4px 6px;
   }
   /* 改行をそのまま見せる（箇条書きで書く人が多い）。長い URL ははみ出させずに折る */
   .本文 {

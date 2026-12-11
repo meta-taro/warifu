@@ -325,7 +325,7 @@ logins.give	Give	渡す	交给	건네기
 logins.give.agent	agent	エージェント	代理	에이전트				
 logins.give.go	Give	渡す	交给	건네기				
 logins.give.hint	Press a name to give it. They decide whether to accept.	名前を押すと渡します。受け取るかは相手が決めます。	点名字即可交给对方。是否接收由对方决定。	이름을 누르면 건넵니다. 받을지는 상대가 정합니다.				
-logins.give.none	There is no one to give it to. People you save in Contacts appear here.	渡せる相手がいません。連絡帳で相手を覚えると、ここに出ます。	没有可以交给的人。在联系簿中记住对方后会显示在这里。	건넬 상대가 없습니다. 연락처에 상대를 저장하면 여기에 나타납니다.				
+logins.give.none	There is no one to give it to. Join the same room as them, or save them in Contacts, and they appear here. To join a room, paste the room key they gave you.	渡せる相手がいません。相手と同じルームに入るか、連絡帳で相手を覚えると、ここに出ます。ルームへは、相手からもらったルームキーを貼って入ります。	没有可以交给的人。和对方进入同一个房间，或在联系簿中记住对方后，会显示在这里。进入房间时，粘贴对方给你的房间密钥。	건넬 상대가 없습니다. 상대와 같은 룸에 들어가거나 연락처에 상대를 저장하면 여기에 나타납니다. 룸에는 상대에게 받은 룸 키를 붙여 넣어 들어갑니다.				
 logins.give.offline	not connected now	いまつながっていません	当前未连接	지금 연결되어 있지 않음				
 logins.give.queued	{who} is not connected now. It will arrive when they connect	{who}さんは今つながっていません。つながったら届きます	{who} 当前未连接。连接后会送达	{who} 님은 지금 연결되어 있지 않습니다. 연결되면 전달됩니다				
 logins.give.sent	Given to {who}. They decide whether to accept it	{who}に渡しました。受け取るかは相手が決めます	已交给 {who}。是否接收由对方决定	{who}에게 건넸습니다. 받을지는 상대가 정합니다				

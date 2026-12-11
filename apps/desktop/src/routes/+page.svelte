@@ -5392,7 +5392,11 @@
 
   .standing-list .dismiss {
     display: inline-flex;
-    padding: 1px;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    min-height: 24px;
+    padding: 4px;
     color: inherit;
     background: transparent;
     border: none;
@@ -5747,7 +5751,11 @@
   .notice .dismiss {
     flex: none;
     display: inline-flex;
-    padding: 2px;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    min-height: 24px;
+    padding: 4px;
     color: inherit;
     background: transparent;
     border: none;
@@ -6029,8 +6037,9 @@
     background: transparent;
     color: var(--accent);
     border-color: var(--accent-border);
-    padding: 3px var(--space-2);
-    font-size: var(--text-2xs-size);
+    min-height: 28px;
+    padding: 4px var(--space-3);
+    font-size: var(--text-sm-size);
   }
   button.quiet:hover:not(:disabled) {
     background: var(--accent-subtle);

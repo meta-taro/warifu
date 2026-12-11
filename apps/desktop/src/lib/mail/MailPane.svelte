@@ -539,9 +539,6 @@
     font-size: var(--text-sm-size);
     color: var(--text-secondary);
   }
-  .small {
-    font-size: var(--text-xs-size);
-  }
   .who-line {
     display: flex;
     align-items: center;

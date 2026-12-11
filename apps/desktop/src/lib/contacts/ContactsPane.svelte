@@ -1380,7 +1380,11 @@
   /* **名前の隣の鉛筆。**押せることは分かるが、名前より前に出ない */
   button.pencil {
     display: inline-flex;
-    padding: 3px;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    min-height: 24px;
+    padding: 4px;
     color: var(--text-tertiary);
     background: transparent;
     border: 1px solid transparent;
@@ -1543,13 +1547,13 @@
     top: var(--space-3);
     right: var(--space-3);
     z-index: 2;
-    width: 18px;
-    height: 18px;
+    width: 24px;
+    height: 24px;
     padding: 0;
     display: inline-grid;
     place-items: center;
     font: inherit;
-    font-size: 10px;
+    font-size: var(--text-xs-size);
     font-weight: 700;
     line-height: 1;
     color: var(--text-tertiary);
@@ -1881,7 +1885,7 @@
   }
   button.quiet {
     padding: 5px 10px;
-    font-size: var(--text-xs-size);
+    font-size: var(--text-sm-size);
     color: var(--text-secondary);
     background: transparent;
     border-color: var(--border);
