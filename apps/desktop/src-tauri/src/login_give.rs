@@ -125,6 +125,11 @@ pub async fn login_give_candidates(app: AppHandle) -> Answer<Vec<渡す相手>> 
             この機械: false,
         });
     }
+    let 面々: Vec<String> = 会議
+        .iter()
+        .flat_map(|(_, 面々)| 面々.iter().cloned())
+        .collect();
+    名の無い人を足す(&mut 並び, &me, &面々, crate::claimed::引く);
     for (m, 面々) in &会議 {
         let ほか: Vec<String> = 面々.iter().filter(|k| **k != me).cloned().collect();
         for (鍵, 名) in crate::desk::部屋で話した席(&m.to_string(), &ほか) {
@@ -144,6 +149,34 @@ pub async fn login_give_candidates(app: AppHandle) -> Answer<Vec<渡す相手>> 
         }
     }
     Ok(並び)
+}
+
+/// **連絡先に名前を付けていない、いまルームに居る人**を候補へ足す（0.1.69）。
+///
+/// 名前を付けた相手だけを出すと、初めて会った人へは渡せず、なぜ出ないかも分からない。
+/// 名は相手の名乗り、無ければ鍵の頭。同じ機械は 1 回だけ出す。
+fn 名の無い人を足す(
+    並び: &mut Vec<渡す相手>,
+    me: &str,
+    面々: &[String],
+    名乗り: impl Fn(&str) -> Option<String>,
+) {
+    for 鍵 in 面々 {
+        if 鍵 == me || 並び.iter().any(|a| a.種 == "人" && &a.鍵 == 鍵) {
+            continue;
+        }
+        let 名 = 名乗り(鍵).unwrap_or_else(|| {
+            let 頭: String = 鍵.chars().take(12).collect();
+            format!("{頭}…")
+        });
+        並び.push(渡す相手 {
+            種: "人".into(),
+            鍵: 鍵.clone(),
+            名,
+            この機械: false,
+            つながっている: true,
+        });
+    }
 }
 
 /// 渡した結果。
@@ -456,6 +489,26 @@ mod tests {
         let 字 = serde_json::to_string(&答え).expect("字");
         assert!(字.contains(r#""受けた":true"#) && 字.contains("見本ショップ"));
         assert!(!字.contains("password"));
+    }
+
+    #[test]
+    fn 名前を付けていない_ルームの人も候補に出て_自分と重なりは出ない() {
+        let mut 並び = vec![渡す相手 {
+            種: "人".into(),
+            鍵: "BBBB".into(),
+            名: "付けた名".into(),
+            この機械: false,
+            つながっている: true,
+        }];
+        let 面々: Vec<String> = ["ME", "BBBB", "CCCCCCCCCCCCCCCC", "DDDD", "CCCCCCCCCCCCCCCC"]
+            .map(String::from)
+            .to_vec();
+        名の無い人を足す(&mut 並び, "ME", &面々, |k| {
+            (k == "DDDD").then(|| "名乗った人".into())
+        });
+        let 名: Vec<&str> = 並び.iter().map(|a| a.名.as_str()).collect();
+        assert_eq!(名, ["付けた名", "CCCCCCCCCCCC…", "名乗った人"]);
+        assert!(並び.iter().all(|a| a.種 == "人" && a.つながっている));
     }
 
     fn 機械(名: &str) -> warifu_core::Device {
