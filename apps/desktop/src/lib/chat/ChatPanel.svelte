@@ -2282,10 +2282,11 @@
     align-items: center;
     gap: 6px;
   }
-  /* 1 行に収める（折り返して段を増やさない）。文字の大きさは右に寄せる */
+  /* ふだんは 1 行。入らないときだけ 2 行目へ回し、隠さない（0.1.69。札を 28px にした分、タグの札が出ると
+     右端の［特大］が切れていた）。文字の大きさは右に寄せる */
   .view-bar {
-    flex-wrap: nowrap;
-    overflow: hidden;
+    flex-wrap: wrap;
+    row-gap: 4px;
   }
   .view-bar .chip {
     flex: none;
@@ -2356,11 +2357,17 @@
   }
   .size {
     display: inline-flex;
+    flex: none;
     align-items: center;
     gap: 4px;
     margin-left: auto;
   }
+  /* 1 字の札は左右を詰めて、1 行に入りやすくする */
+  .size button {
+    padding: 4px 8px;
+  }
   .size-label {
+    white-space: nowrap;
     font-size: var(--text-2xs-size);
     color: var(--text-tertiary);
   }
