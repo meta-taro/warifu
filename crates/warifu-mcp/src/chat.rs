@@ -2072,7 +2072,12 @@ impl Chat {
         if 道.exists() {
             return;
         }
-        if let Err(なぜ) = std::fs::write(&道, b"") {
+        // 新しい置き場所には heard/ がまだ無い（0.1.71・試験の身元で毎回書けずにいた）
+        let 書けた = 道
+            .parent()
+            .map_or(Ok(()), std::fs::create_dir_all)
+            .and_then(|()| std::fs::write(&道, b""));
+        if let Err(なぜ) = 書けた {
             eprintln!(
                 "warifu mcp: メールを扱う席だと控えられません（{}）: {なぜ}",
                 道.display()

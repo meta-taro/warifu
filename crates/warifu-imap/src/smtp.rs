@@ -63,6 +63,16 @@ pub fn 中身の種類(中身: &[u8]) -> Option<&'static str> {
 }
 
 /// ファイル名を見出しに入れる形にする（RFC 2231・UTF-8 を % で包む）。
+/// ファイル名を、引用符の中の encoded-word にする（0.1.71）。古い Outlook は RFC 2231 の形を読まないので、
+/// Gmail が自分で送るときと同じ形も並べる。**1 語のまま切らない** —— 引用符の中で切った語のあいだの空白を、
+/// 名前の一部として残す読み手がある（試験で、名前の途中に空白が入った）。
+fn 名前を言葉で包む(名前: &str) -> String {
+    if 名前.is_ascii() && !名前.contains(['"', '\\']) {
+        return format!("\"{名前}\"");
+    }
+    format!("\"=?UTF-8?B?{}?=\"", B64.encode(名前.as_bytes()))
+}
+
 fn 名前を包む(名前: &str) -> String {
     let mut 包んだ = String::new();
     for b in 名前.bytes() {
@@ -189,8 +199,9 @@ pub fn 組む(通: &送る通, 日時: &str, id: &str) -> String {
     );
     for a in &通.添付 {
         let 名 = 名前を包む(&a.名前);
+        let 言葉 = 名前を言葉で包む(&a.名前);
         中.push_str(&format!(
-            "--{区切り}\r\nContent-Type: {}\r\nContent-Disposition: attachment; filename*={名}\r\nContent-Transfer-Encoding: base64\r\n\r\n{}\r\n",
+            "--{区切り}\r\nContent-Type: {};\r\n\tname={言葉}\r\nContent-Disposition: attachment;\r\n\tfilename={言葉};\r\n\tfilename*={名}\r\nContent-Transfer-Encoding: base64\r\n\r\n{}\r\n",
             a.種類,
             折る(&B64.encode(&a.中身))
         ));
@@ -350,6 +361,59 @@ mod tests {
         let mut 重い = 付き;
         重い.添付[0].中身.resize(添付の大きさの上限 + 1, 0);
         assert!(検める(&重い).is_err());
+    }
+
+    /// **日本語・空白・全角括弧の名前を、受け取った側で元に戻せる**（0.1.71）。4 つ・合わせて 4.8 MB も通る
+    #[test]
+    fn 日本語の名前と_合わせて_5_メガ近くの添付を_受け取った側で戻せる() {
+        use mail_parser::{MessageParser, MimeHeaders as _};
+        let 名前たち = [
+            "1_代理店さま向け ライセンスシステムご案内_v1.5.1.pdf",
+            "2_料金表（2026年12月版）.pdf",
+            "3_導入の流れ.pdf",
+            "画面 (1).png",
+        ];
+        let 大きさ = [3_200_000usize, 300_000, 1_100_000, 200_000];
+        let mut 付き = 通();
+        付き.添付 = 名前たち
+            .iter()
+            .zip(大きさ)
+            .map(|(名, n)| {
+                let mut 中身 = if 名.ends_with(".png") {
+                    b"\x89PNG\r\n\x1a\n".to_vec()
+                } else {
+                    b"%PDF-1.7".to_vec()
+                };
+                中身.resize(n, 7);
+                添付 {
+                    名前: (*名).to_owned(),
+                    種類: 中身の種類(&中身).unwrap(),
+                    中身,
+                }
+            })
+            .collect();
+        assert!(検める(&付き).is_ok());
+        let 組んだ = 組む(&付き, "Thu, 12 Nov 2026 14:00:00 +0900", "<9@warifu>");
+        // 見出しの行は 998 字を超えない（RFC 5322）
+        assert!(組んだ.split("\r\n").all(|l| l.len() <= 998));
+        let 読んだ = MessageParser::default().parse(組んだ.as_bytes()).unwrap();
+        let 戻った: Vec<_> = 読んだ
+            .attachments()
+            .map(|a| {
+                (
+                    a.attachment_name().unwrap_or_default().to_owned(),
+                    a.contents().len(),
+                )
+            })
+            .collect();
+        let 期待: Vec<_> = 名前たち
+            .iter()
+            .map(|n| (*n).to_owned())
+            .zip(大きさ)
+            .collect();
+        assert_eq!(戻った, 期待);
+        // 古いメーラー向けの形（encoded-word）も並んでいる
+        assert!(組んだ.contains("name=\"=?UTF-8?B?"), "{}", &組んだ[..800]);
     }
 
     #[test]
