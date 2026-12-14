@@ -354,6 +354,11 @@ pub enum ToDesk {
         /// 無ければ（古い口）この機械が決める。
         #[serde(default, skip_serializing_if = "Option::is_none")]
         通の印: Option<String>,
+        /// **人が、エージェントの道具の「人への問い合わせ」（MCP の elicitation）で全文を見て［送る］を選んだ**（0.1.70）。
+        /// この機械に「画面の前に居ないときの承認」が入っているときだけ、画面の［送る］を待たずに送る。
+        /// 入っていなければ見ない（画面の［送る］を待つ）。**偽なら書かない** —— 古い机は知らない欄の行を読めない。
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        問い合わせで許した: bool,
     },
     /// **ルームキーで、この機械の割符をそのルームへ入れる**（0.1.30）。
     ///
@@ -1944,6 +1949,7 @@ impl ToDesk {
                 参照,
                 秒,
                 通の印,
+                ..
             } => {
                 メールを検める(口, 宛先, 件名, 本文, 返信先.as_deref(), 参照.as_deref())?;
                 // 差出人は見出し（From）に入る。改行・空白・山かっこを運ばない
@@ -2543,6 +2549,7 @@ mod tests {
             参照: None,
             秒: Some(30),
             通の印: Some("<1.2@example.com>".to_owned()),
+            問い合わせで許した: false,
         };
         let 良い = 頼み(vec!["you@example.com"], "Re: 見積", "確かめました").書く();
         assert!(matches!(
@@ -2593,9 +2600,12 @@ mod tests {
                 参照,
                 秒,
                 通の印: Some(印.to_owned()),
+                問い合わせで許した: false,
             };
             assert!(ToDesk::読む(&悪い.書く()).is_err(), "{印}");
         }
+        // **問い合わせで許した印は、偽なら書かない**（0.1.70）。古い机は知らない欄の行を読めない
+        assert!(!良い.contains("問い合わせで許した"), "{良い}");
         // **古い口は通の印を書かない**。無くても読める
         let 古い = 良い.replace(",\"通の印\":\"<1.2@example.com>\"", "");
         assert!(!古い.contains("通の印"), "{古い}");
@@ -2620,6 +2630,7 @@ mod tests {
             参照: None,
             秒: Some(30),
             通の印: None,
+            問い合わせで許した: false,
         };
         assert!(
             !頼み("").書く().contains("差出人"),

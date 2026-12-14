@@ -204,6 +204,19 @@ pub struct SayArgs {
     pub reply_to: Option<u64>,
 }
 
+/// **離れているときに、人へ「このメールを送るか」を問う答え**（0.1.70・MCP の elicitation）。
+/// 道具の許可（「いつも許す」にできる）とは別の仕組みで、人にだけ出て、エージェントは答えられない。
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct メールを送るかの答え {
+    /// 送るなら真（上の宛先・件名・本文の全文を読んでから選ぶ）。
+    #[schemars(
+        title = "このメールを送る",
+        description = "上の宛先・件名・本文を読んで、送ってよければ選ぶ"
+    )]
+    pub 送る: bool,
+}
+rmcp::elicit_safe!(メールを送るかの答え);
+
 /// [`crate::Warifu::mail_send`] の引数（D132）。
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]

@@ -1482,11 +1482,13 @@ impl Chat {
         参照: Option<String>,
         秒: Option<u64>,
         通の印: Option<String>,
+        問い合わせで許した: bool,
     ) -> Result<(warifu_desk::メールの返り, Option<String>), crate::ToolError> {
         let 待つ秒 = 秒
             .unwrap_or(手渡しを待つ秒)
             .clamp(1, warifu_desk::札を待てる秒);
-        let 行 = |通の印: Option<String>| ToDesk::メールを送る {
+        let mut 許した = 問い合わせで許した;
+        let 行 = |通の印: Option<String>, 許した: bool| ToDesk::メールを送る {
             口: 口.trim().to_owned(),
             差出人: 差出人.trim().to_owned(),
             宛先: 宛先.clone(),
@@ -1496,16 +1498,25 @@ impl Chat {
             参照: 参照.clone(),
             秒: Some(待つ秒),
             通の印,
+            問い合わせで許した: 許した,
         };
         let mut 印 = 通の印;
         let mut 返事 = self
-            .頼んで待つ(行(印.clone()), メールの返事, 待つ秒 + 返事を待つ秒)
+            .頼んで待つ(行(印.clone(), 許した), メールの返事, 待つ秒 + 返事を待つ秒)
             .await?;
+        // **古い画面（0.1.69 まで）は「問い合わせで許した」の欄を読めない**（0.1.70）。外して送り直す。
+        // 古い画面は、画面の前に居ないときの承認が入っていれば、そのまま送る（人は問い合わせで許している）
+        if 許した && matches!(&返事, FromDesk::Denied { why } if why.contains("行の形")) {
+            許した = false;
+            返事 = self
+                .頼んで待つ(行(印.clone(), 許した), メールの返事, 待つ秒 + 返事を待つ秒)
+                .await?;
+        }
         if 印.is_some() && matches!(&返事, FromDesk::Denied { why } if why.contains("行の形"))
         {
             印 = None;
             返事 = self
-                .頼んで待つ(行(None), メールの返事, 待つ秒 + 返事を待つ秒)
+                .頼んで待つ(行(None, 許した), メールの返事, 待つ秒 + 返事を待つ秒)
                 .await?;
         }
         match 返事 {

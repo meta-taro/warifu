@@ -1126,6 +1126,7 @@ async fn 応じる(
             参照,
             秒,
             通の印,
+            問い合わせで許した,
         } => {
             let 待つ秒 = 秒.unwrap_or(既定の待ち秒).min(warifu_desk::札を待てる秒);
             let 結果 = crate::mail_send::頼む(
@@ -1140,6 +1141,7 @@ async fn 応じる(
                 通の印,
                 &呼び方(名乗り.as_deref()),
                 待つ秒,
+                問い合わせで許した,
             )
             .await;
             let _ = 口.送る(&FromDesk::メール { 結果 }.書く()).await;

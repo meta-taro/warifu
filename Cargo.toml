@@ -61,7 +61,7 @@ warifu-guard = { path = "crates/warifu-guard" }
 warifu-mcp = { path = "crates/warifu-mcp" }
 warifu-logins = { path = "crates/warifu-logins" }
 # MCP は動く仕様なので、自前で追わず公式 SDK に寄せる（D25）
-rmcp = { version = "3", features = ["server", "macros", "schemars", "transport-io"] }
+rmcp = { version = "3", features = ["server", "macros", "schemars", "transport-io", "elicitation"] }
 schemars = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
