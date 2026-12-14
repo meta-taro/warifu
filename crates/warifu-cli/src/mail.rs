@@ -503,6 +503,10 @@ fn 口にする(c: &MailAccount) -> warifu_mcp::メールの口 {
         } else {
             String::new()
         },
+        // 読めなければ「待つ」と出す（机も、読めなければ［送る］を待つ側に倒す）
+        端末の許可で送る: Vault::default_location()
+            .and_then(|v| v.mail_terminal_sends())
+            .is_ok_and(|並び| 並び.iter().any(|a| a == &c.user)),
     }
 }
 
