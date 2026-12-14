@@ -37,6 +37,7 @@
   import MailPane from '$lib/mail/MailPane.svelte';
   import { メールの映り } from '$lib/mail/seen.svelte';
   import { 差出人を見せる } from '$lib/mail/sender';
+  import { 大きさを言う } from '$lib/mail/size';
   import { 既定の面, 押した後の面, 会話が見えているか, type 面 as 面の型 } from '$lib/shell/panes';
   import ContactsPane from '$lib/contacts/ContactsPane.svelte';
   import CropDialog from '$lib/contacts/CropDialog.svelte';
@@ -3979,6 +3980,15 @@
       <dd>{頼み.宛先.join(', ')}</dd>
       <dt>{t('mail.send.subject')}</dt>
       <dd>{頼み.件名}</dd>
+      <!-- **何を添えたかを、押す前に見せる**（0.1.71）。名前と大きさ -->
+      {#if 頼み.添付?.length}
+        <dt>{t('mail.send.attachments')}</dt>
+        <dd>
+          <ul class="mail-attach">
+            {#each 頼み.添付 as 一つ, i (i)}<li>{一つ.名前}<span class="size">{大きさを言う(一つ.大きさ)}</span></li>{/each}
+          </ul>
+        </dd>
+      {/if}
     </dl>
     <pre class="mail-body">{頼み.本文}</pre>
     <div class="tail 押す列">
@@ -5440,6 +5450,20 @@
     margin-left: 8px;
     font-size: var(--text-xs-size);
     color: var(--text-secondary);
+  }
+  /* 添えるファイル（0.1.71）。名前は折り返し、大きさは薄く添える */
+  .mail-attach {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .mail-attach li {
+    overflow-wrap: anywhere;
+  }
+  .mail-attach .size {
+    margin-left: var(--space-2);
+    color: var(--text-secondary);
+    font-size: var(--text-sm-size);
   }
   .mail-body {
     max-height: 40vh;

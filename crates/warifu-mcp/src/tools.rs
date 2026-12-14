@@ -246,6 +246,10 @@ pub struct MailSendArgs {
     /// 24 時間以内に送信済みにあれば送らずに止める。sent_list で前の通を確かめてから付ける。
     #[serde(default)]
     pub send_again: bool,
+    /// **添えるファイルのパス**（0.1.71）。この PC のファイル。PNG・JPEG・PDF だけ（中身の頭で見る）・
+    /// 5 つまで・合わせて 10 MB まで。人の［送る］の帯と問い合わせに、名前と大きさが出る。
+    #[serde(default)]
+    pub attachments: Option<Vec<String>>,
 }
 
 /// [`crate::Warifu::screen`] の引数（11-12・エージェントの専用カーソル）。

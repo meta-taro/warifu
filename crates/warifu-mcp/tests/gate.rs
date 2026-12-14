@@ -964,6 +964,7 @@ fn 送る頼み(
         sender: None,
         seconds: None,
         send_again: false,
+        attachments: None,
     })
 }
 
@@ -2123,6 +2124,7 @@ fn 新しく送る頼み(
         sender: None,
         seconds: Some(1),
         send_again,
+        attachments: None,
     })
 }
 

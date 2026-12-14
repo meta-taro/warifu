@@ -797,6 +797,7 @@ export type MessageKey =
   | 'mail.send.who'
   | 'mail.send.to'
   | 'mail.send.subject'
+  | 'mail.send.attachments'
   | 'mail.send.go'
   | 'mail.send.keep'
   | 'pass.action.mail.send'
@@ -959,6 +960,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'mail.send.who': '{who} が {from} から送ろうとしています。全文を読んでから押してください',
     'mail.send.to': '宛先',
     'mail.send.subject': '件名',
+    'mail.send.attachments': '添付',
     'mail.send.go': '送る',
     'mail.send.keep': '送らない',
     'pass.action.mail.send': 'メールの送信',
@@ -1812,6 +1814,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'mail.send.who': '{who} wants to send this from {from}. Read the whole text before you press',
     'mail.send.to': 'To',
     'mail.send.subject': 'Subject',
+    'mail.send.attachments': 'Attachments',
     'mail.send.go': 'Send',
     'mail.send.keep': 'Don\'t send',
     'pass.action.mail.send': 'Sending email',
@@ -2665,6 +2668,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'mail.send.who': '{who} 想用 {from} 发送。请读完全文后再按',
     'mail.send.to': '收件人',
     'mail.send.subject': '主题',
+    'mail.send.attachments': '附件',
     'mail.send.go': '发送',
     'mail.send.keep': '不发送',
     'pass.action.mail.send': '发送邮件',
@@ -3515,6 +3519,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'mail.send.who': '{who}이(가) {from}에서 보내려고 합니다. 전문을 읽은 뒤 누르세요',
     'mail.send.to': '받는 사람',
     'mail.send.subject': '제목',
+    'mail.send.attachments': '첨부',
     'mail.send.go': '보내기',
     'mail.send.keep': '보내지 않기',
     'pass.action.mail.send': '메일 보내기',
@@ -4304,6 +4309,7 @@ export const CRITICAL_KEYS: readonly MessageKey[] = [
 
 /** 翻訳者への注記。**訳文と一緒に渡す。** */
 export const TRANSLATOR_NOTES: Partial<Record<MessageKey, string>> = {
+  'mail.send.attachments': 'メールを送る前の確かめの、添えるファイルの見出し。',
   'pane.logins.hint':
     'エージェントが画面の入り口を指すときに、この文の語で探す。「パスワード帳」「預け物」に当たる語を残すこと',
   'chat.secret.send':

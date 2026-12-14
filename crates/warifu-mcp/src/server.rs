@@ -639,6 +639,7 @@ fn 問い合わせの文(
     宛先: &[String],
     件名: &str,
     本文: &str,
+    添付: &[String],
 ) -> String {
     let 口 = 口
         .filter(|s| !s.trim().is_empty())
@@ -647,14 +648,63 @@ fn 問い合わせの文(
         .filter(|s| !s.trim().is_empty())
         .map(|s| format!("差出人: {s}\n"))
         .unwrap_or_default();
+    let 添付 = if 添付.is_empty() {
+        String::new()
+    } else {
+        format!("添付: {}\n", 添付.join("・"))
+    };
     // **1 行目に宛先と件名を置く**（Claude Code は長い問い合わせを数行に畳む。畳まれても何のメールかは見える）
     format!(
         "割符のメール：{} へ「{件名}」を送ってよいですか（取り消せません）\n\
          送ってよければ「このメールを送る」を選んでください。\n\n\
-         口: {口}\n{差出人}宛先: {}\n件名: {件名}\n\n{本文}",
+         口: {口}\n{差出人}宛先: {}\n件名: {件名}\n{添付}\n{本文}",
         宛先.join(", "),
         宛先.join(", ")
     )
+}
+
+/// **添えるファイルを見て、「名前（大きさ）」の並びにする**（0.1.71）。無い・ふつうのファイルでない・
+/// 多すぎる・大きすぎるなら断る（人に問う前に）。中身の種類は画面の側が読んで確かめる。
+fn 添付を見る(パス: &[String]) -> Result<Vec<String>, String> {
+    if パス.len() > warifu_desk::メールの添付の数の上限 {
+        return Err(format!(
+            "添付は 1 通に {} つまでです",
+            warifu_desk::メールの添付の数の上限
+        ));
+    }
+    let mut 合計: u64 = 0;
+    let mut 行 = Vec::new();
+    for p in パス {
+        let 道 = std::path::Path::new(p.trim());
+        let 名前 = 道
+            .file_name()
+            .and_then(|n| n.to_str())
+            .ok_or_else(|| format!("添付のファイル名が読めません: {p}"))?;
+        let 様子 = std::fs::symlink_metadata(道)
+            .map_err(|e| format!("添付が見つかりません（{p}）: {e}"))?;
+        if !様子.is_file() {
+            return Err(format!("添付はふつうのファイルだけです（{p}）"));
+        }
+        合計 += 様子.len();
+        行.push(format!("{名前}（{}）", 大きさの言い方(様子.len())));
+    }
+    if 合計 > 10 * 1024 * 1024 {
+        return Err("添付の大きさの合計が 10 MB を超えています".to_owned());
+    }
+    Ok(行)
+}
+
+/// ファイルの大きさを人が読む形にする（画面の `大きさを言う` と同じ数え方）。
+fn 大きさの言い方(バイト: u64) -> String {
+    if バイト < 1024 {
+        format!("{バイト} B")
+    } else if バイト < 1024 * 1024 {
+        format!("{} KB", (バイト + 512) / 1024)
+    } else {
+        #[allow(clippy::cast_precision_loss)]
+        let mb = バイト as f64 / (1024.0 * 1024.0);
+        format!("{mb:.1} MB")
+    }
 }
 
 /// **人へ問う**（0.1.70・MCP の elicitation）。待つのは [`warifu_desk::札を待てる秒`] まで。
@@ -1434,6 +1484,7 @@ impl Warifu {
                        返信なら reply_to に inbox_list の番号を書くと、宛先（Reply-To か差出人）・件名（Re:）・スレッドの見出しを元の通から埋める。返信でなければ to と subject を書く。\
                        最長 seconds 秒（1〜60・既定 30）待ち、押されなければ「まだ」が返る（頼みは画面に残り、押されると送って、結果は会話に「メールの送信: …」で届く）。同じ頼みを繰り返さない。\
                        ただし人が画面でその口を「端末の許可で送る」にしていれば、［送る］を待たずにすぐ送り、返りの頭に「人の［送る］を待たずに送りました」と書く（人はこの道具の許可の画面で全文を見て許す。道具の側で「いつも許す」にしていると、人は一度も見ない）。口ごとの入り切りは mail_account_list の「［送る］を待つか」の列に出る。画面の前に居ないときの承認（離れていても通す）が入っていれば、Claude Code に「人への問い合わせ」（elicitation）を出し、人が全文を見て［送る］を選んだときだけ送る（道具を「いつも許す」にしていても止まる。エージェントは答えられない）。問い合わせを出せない道具なら、画面の［送る］を待つ。\
+                       **attachments にこの PC のファイルのパスを並べると添付する**（PNG・JPEG・PDF だけ・中身の頭で見る・5 つまで・合わせて 10 MB まで・返信でも使える）。人の［送る］の帯と問い合わせに名前と大きさが出る。\
                        返りにはその通の Message-ID が付く（sent_list の印の列と突き合わせて、送信済みに入ったかを確かめられる）。\
                        **送る前に送信済みを見て、同じ口・同じ宛先・同じ件名の通が 24 時間以内にあれば送らずに止める**（前の通の時刻と Message-ID を返す）。もう一度送ると分かっているときだけ send_again: true を付ける。口ごとに 24 時間前まで（200 通まで）遡る。読めなかった口・遡りきれなかった口は、どの口か・なぜかを返りに書いて［送る］へ進む。\
                        from はどの口から送るか（口のアドレス）。sender は差出人（From）で、省けば口のアドレス。別名で送れるのは、人が割符の画面で足した送れる差出人（Gmail 側で承認済みの別名）だけで、それ以外は送らずに断る（mail_account_list に並ぶ）。\
@@ -1496,6 +1547,10 @@ impl Warifu {
                 ),
             }
         };
+        // **添えるファイルを先に見る**（0.1.71）。無い・大きすぎるなら、人に問う前に断る。
+        // 中身（PNG・JPEG・PDF か）は画面の側が読んで確かめる
+        let 添付 = args.attachments.clone().unwrap_or_default();
+        let 添付の行 = 添付を見る(&添付).map_err(ToolError::BadArgs)?;
         let この機械 = self.この機械().await?;
         // **離れていても通すが入っていれば、人へ全文を問う**（0.1.70）。道具の許可の確認では止まらない
         // （12-14、席の道具が「いつも許す」で、人が一度も見ないまま取引先へ出た）
@@ -1516,6 +1571,7 @@ impl Warifu {
                 &宛先,
                 &件名,
                 &args.body,
+                &添付の行,
             );
             match 人へ問う(問う口, 文).await {
                 問いの答え::許した => (true, String::new()),
@@ -1537,12 +1593,14 @@ impl Warifu {
                 args.seconds,
                 Some(通の印を作る()),
                 問い合わせで許した,
+                添付,
             )
             .await?;
         // 古い画面（0.1.58 まで）は印を受け取らず、自分で決める。そのときは「分からない」と言う
         let 印 = 印.unwrap_or_else(|| {
             "（この画面の版では分かりません。sent_list で宛先と時刻から探してください）".to_owned()
         });
+        let 送った = matches!(結果, warifu_desk::メールの返り::送った { .. });
         let 返り = match 結果 {
             warifu_desk::メールの返り::送った { 宛先の数 } => format!(
                 "{}送りました（{宛先の数} 人へ・Message-ID {印}）。送信済みに入ったかは sent_list の印の列で確かめられます。",
@@ -1565,7 +1623,12 @@ impl Warifu {
                 format!("送れませんでした：{訳}")
             }
         };
-        Ok(format!("{確かめ}{問いの注}{返り}"))
+        let 添付の注 = if 添付の行.is_empty() || !送った {
+            String::new()
+        } else {
+            format!("添付: {}\n", 添付の行.join("・"))
+        };
+        Ok(format!("{確かめ}{問いの注}{返り}{添付の注}"))
     }
 
     /// **人への問い合わせ（elicitation）を出せる道具なら、その口**（0.1.70）。握手の前・出せない道具なら無い。
@@ -3571,6 +3634,7 @@ mod 秘密の入れ方の試験 {
             &["b@example.org".into()],
             "Re: 見積",
             "本文の全文",
+            &["画面.png（200 KB）".into()],
         );
         for 語 in [
             "a@example.com",
@@ -3578,6 +3642,7 @@ mod 秘密の入れ方の試験 {
             "Re: 見積",
             "本文の全文",
             "取り消せません",
+            "添付: 画面.png（200 KB）",
         ] {
             assert!(文.contains(語), "{文}");
         }
@@ -3589,6 +3654,28 @@ mod 秘密の入れ方の試験 {
         assert!(文.contains("本文の全文"), "{文}");
         assert!(super::問い合わせの行(true).contains("出せる"));
         assert!(super::問い合わせの行(false).contains("出せない"));
+    }
+
+    /// **添付は、人に問う前に有るか・数・大きさを見る**（0.1.71）。名前と大きさを並べる
+    #[test]
+    fn 添付は_無い_多い_ふつうのファイルでないなら断り_有れば名前と大きさを並べる() {
+        let 置き場 = std::env::temp_dir().join(format!("warifu-mcp-添付-{}", std::process::id()));
+        std::fs::create_dir_all(&置き場).unwrap();
+        let 絵 = 置き場.join("画面.png");
+        std::fs::write(&絵, vec![0u8; 2048]).unwrap();
+        let 絵の道 = 絵.to_string_lossy().into_owned();
+        assert_eq!(
+            super::添付を見る(std::slice::from_ref(&絵の道)).unwrap(),
+            vec!["画面.png（2 KB）".to_owned()]
+        );
+        assert!(
+            super::添付を見る(&[置き場.join("無い.png").to_string_lossy().into_owned()]).is_err()
+        );
+        assert!(super::添付を見る(&[置き場.to_string_lossy().into_owned()]).is_err());
+        assert!(super::添付を見る(&vec![絵の道; 6]).is_err());
+        assert_eq!(super::大きさの言い方(512), "512 B");
+        assert_eq!(super::大きさの言い方(3 * 1024 * 1024), "3.0 MB");
+        let _ = std::fs::remove_dir_all(&置き場);
     }
 
     /// **送れる差出人は、口のアドレスから並べる**（0.1.63）。送れない口は空。読む箱（0.1.69）・［送る］を待つか（0.1.70）は末尾。

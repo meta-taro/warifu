@@ -39,6 +39,11 @@ pub struct 頼み {
     pub 頼んだ人: String,
     /// いつ頼んだか（`MM-DD HH:MM`・0.1.58・`mail_pending` が出す）。
     pub 頼んだ時刻: String,
+    /// **添えるファイルの名前と大きさ**（0.1.71）。人が何を付けたかを見てから押す。
+    pub 添付: Vec<添付の見せ方>,
+    /// 添えるファイルの中身（読んで確かめたもの）。画面には送らない。
+    #[serde(skip)]
+    添付の中身: Vec<warifu_imap::smtp::添付>,
     #[serde(skip)]
     返信先: Option<String>,
     #[serde(skip)]
@@ -46,6 +51,46 @@ pub struct 頼み {
     /// この通に付ける `Message-ID`（0.1.59・頼む側が決める。古い口なら空で、送るときに決める）。
     #[serde(skip)]
     通の印: Option<String>,
+}
+
+/// 人の画面に出す、添えるファイル 1 つ（0.1.71）。
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct 添付の見せ方 {
+    /// ファイル名（パスは含まない）。
+    pub 名前: String,
+    /// 大きさ（バイト）。
+    pub 大きさ: usize,
+}
+
+/// **添えるファイルを読んで確かめる**（0.1.71）。ふつうのファイルだけ（リンクは辿らない）・PNG・JPEG・PDF だけ・
+/// 合わせて [`warifu_imap::smtp::添付の大きさの上限`] まで。読めない・合わないものがあれば、どれかを言って送らない。
+fn 添付を読む(パス: &[String]) -> Result<Vec<warifu_imap::smtp::添付>, String> {
+    let mut 読んだ = Vec::new();
+    let mut 合計 = 0usize;
+    for p in パス {
+        let 道 = std::path::Path::new(p.trim());
+        let 名前 = 道
+            .file_name()
+            .and_then(|n| n.to_str())
+            .ok_or_else(|| format!("添付のファイル名が読めません: {p}"))?
+            .to_owned();
+        let 様子 = std::fs::symlink_metadata(道)
+            .map_err(|e| format!("添付を読めません（{名前}）: {e}"))?;
+        if !様子.is_file() {
+            return Err(format!("添付はふつうのファイルだけです（{名前}）"));
+        }
+        合計 += usize::try_from(様子.len()).unwrap_or(usize::MAX);
+        if 合計 > warifu_imap::smtp::添付の大きさの上限 {
+            return Err("添付の大きさの合計が 10 MB を超えています".to_owned());
+        }
+        let 中身 = std::fs::read(道).map_err(|e| format!("添付を読めません（{名前}）: {e}"))?;
+        let 種類 = warifu_imap::smtp::中身の種類(&中身)
+            .ok_or_else(|| format!("添付は PNG・JPEG・PDF だけです（{名前}）"))?;
+        読んだ.push(warifu_imap::smtp::添付 {
+            名前, 種類, 中身
+        });
+    }
+    Ok(読んだ)
 }
 
 static 頼みの棚: Mutex<Vec<頼み>> = Mutex::new(Vec::new());
@@ -194,6 +239,7 @@ pub async fn 頼む(
     頼んだ人: &str,
     待つ秒: u64,
     問い合わせで許した: bool,
+    添付のパス: Vec<String>,
 ) -> メールの返り {
     let 控え = match warifu_vault::Vault::default_location().and_then(|v| v.mail_accounts()) {
         Ok(c) => c,
@@ -212,6 +258,10 @@ pub async fn 頼む(
         Ok(s) => s,
         Err(訳) => return 送れない(訳),
     };
+    let 添付の中身 = match 添付を読む(&添付のパス) {
+        Ok(a) => a,
+        Err(訳) => return 送れない(訳),
+    };
     let 番号 = 次の番号.fetch_add(1, Ordering::Relaxed);
     let 頼 = 頼み {
         番号,
@@ -226,6 +276,14 @@ pub async fn 頼む(
         返信先,
         参照,
         通の印,
+        添付: 添付の中身
+            .iter()
+            .map(|a| 添付の見せ方 {
+                名前: a.名前.clone(),
+                大きさ: a.中身.len(),
+            })
+            .collect(),
+        添付の中身,
     };
     // **人が画面でこの口を「端末の許可で送る」にしていれば、［送る］を待たずに送る**（0.1.53）。
     // 人は、エージェントの道具が許可を求めるときに出す全文を見て許している（リモートでも送れるように）
@@ -452,6 +510,7 @@ async fn 送り出す(頼: &頼み) -> メールの返り {
         本文: 頼.本文.clone(),
         返信先: 頼.返信先.clone(),
         参照: 頼.参照.clone(),
+        添付: 頼.添付の中身.clone(),
     };
     let 日時 = chrono::Local::now().to_rfc2822();
     let id = 頼.通の印.clone().unwrap_or_else(|| {

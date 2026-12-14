@@ -1483,6 +1483,7 @@ impl Chat {
         秒: Option<u64>,
         通の印: Option<String>,
         問い合わせで許した: bool,
+        添付: Vec<String>,
     ) -> Result<(warifu_desk::メールの返り, Option<String>), crate::ToolError> {
         let 待つ秒 = 秒
             .unwrap_or(手渡しを待つ秒)
@@ -1499,6 +1500,7 @@ impl Chat {
             秒: Some(待つ秒),
             通の印,
             問い合わせで許した: 許した,
+            添付: 添付.clone(),
         };
         let mut 印 = 通の印;
         let mut 返事 = self
@@ -1521,6 +1523,13 @@ impl Chat {
         }
         match 返事 {
             FromDesk::メール { 結果 } => Ok((結果, 印)),
+            // **添付を付けたのに古い画面が行を読めなかった**（0.1.71）。外して送ると添付の無いメールが出るので、断る
+            FromDesk::Denied { why } if !添付.is_empty() && why.contains("行の形") => {
+                Err(crate::ToolError::Unavailable(
+                    "この PC の割符の画面が古く、添付を付けられません。画面を 0.1.71 以降にしてください（送っていません）"
+                        .to_owned(),
+                ))
+            }
             // **差出人を書いたのに古い画面が行を読めなかった**（0.1.63）。差出人を外して送り直すと、
             // 思った差出人ではなくログインのアドレスから出てしまうので、送り直さずに断る
             FromDesk::Denied { why } if !差出人.trim().is_empty() && why.contains("行の形") => {

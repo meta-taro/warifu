@@ -27,6 +27,52 @@ pub struct 送る通 {
     pub 返信先: Option<String>,
     /// 返信なら、元の通の `References`（無ければ `返信先` だけ）。
     pub 参照: Option<String>,
+    /// **添付**（0.1.71）。空なら今までどおり本文だけの通を組む。
+    pub 添付: Vec<添付>,
+}
+
+/// 添える 1 つ（0.1.71）。中身の種類は [`中身の種類`] で決めたもの。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct 添付 {
+    /// 相手に見せるファイル名（パスは含まない）。
+    pub 名前: String,
+    /// `image/png` など。
+    pub 種類: &'static str,
+    /// 中身。
+    pub 中身: Vec<u8>,
+}
+
+/// 1 通に添えられる数（0.1.71）。
+pub const 添付の数の上限: usize = 5;
+/// 1 通に添えられる大きさの合計（0.1.71・10 MB）。Gmail の上限（25 MB）より十分小さく、base64 で 4/3 に膨らんでも収まる。
+pub const 添付の大きさの上限: usize = 10 * 1024 * 1024;
+
+/// **中身の頭から種類を決める**（0.1.71）。拡張子は見ない（名前を変えた実行ファイルを付けさせない）。
+/// 付けてよいのは PNG・JPEG・PDF だけ。
+#[must_use]
+pub fn 中身の種類(中身: &[u8]) -> Option<&'static str> {
+    if 中身.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Some("image/png")
+    } else if 中身.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        Some("image/jpeg")
+    } else if 中身.starts_with(b"%PDF-") {
+        Some("application/pdf")
+    } else {
+        None
+    }
+}
+
+/// ファイル名を見出しに入れる形にする（RFC 2231・UTF-8 を % で包む）。
+fn 名前を包む(名前: &str) -> String {
+    let mut 包んだ = String::new();
+    for b in 名前.bytes() {
+        if b.is_ascii_alphanumeric() || b"-._".contains(&b) {
+            包んだ.push(char::from(b));
+        } else {
+            包んだ.push_str(&format!("%{b:02X}"));
+        }
+    }
+    format!("UTF-8''{包んだ}")
 }
 
 /// 見出しに入れてよい字か（改行・制御字を入れさせない）。
@@ -70,6 +116,21 @@ pub fn 検める(通: &送る通) -> Result<(), String> {
     if 通.本文.trim().is_empty() {
         return Err("本文が空です".to_owned());
     }
+    if 通.添付.len() > 添付の数の上限 {
+        return Err(format!("添付は 1 通に {添付の数の上限} つまでです"));
+    }
+    if 通.添付.iter().map(|a| a.中身.len()).sum::<usize>() > 添付の大きさの上限 {
+        return Err("添付の大きさの合計が 10 MB を超えています".to_owned());
+    }
+    for a in &通.添付 {
+        if a.名前.is_empty() || !見出しに入れてよいか(&a.名前) || a.名前.contains(['/', '\\'])
+        {
+            return Err(format!("添付の名前として使えません: {}", a.名前));
+        }
+        if 中身の種類(&a.中身) != Some(a.種類) {
+            return Err(format!("添付は PNG・JPEG・PDF だけです: {}", a.名前));
+        }
+    }
     Ok(())
 }
 
@@ -105,14 +166,37 @@ pub fn 組む(通: &送る通, 日時: &str, id: &str) -> String {
         見出し.push(format!("References: {}", 通.参照.as_deref().unwrap_or(先)));
     }
     見出し.push("MIME-Version: 1.0".to_owned());
-    見出し.push("Content-Type: text/plain; charset=UTF-8".to_owned());
-    見出し.push("Content-Transfer-Encoding: base64".to_owned());
     let 本文 = 通.本文.replace("\r\n", "\n").replace('\n', "\r\n");
-    format!(
-        "{}\r\n\r\n{}\r\n",
-        見出し.join("\r\n"),
-        折る(&B64.encode(本文.as_bytes()))
-    )
+    let 本文の字 = 折る(&B64.encode(本文.as_bytes()));
+    if 通.添付.is_empty() {
+        見出し.push("Content-Type: text/plain; charset=UTF-8".to_owned());
+        見出し.push("Content-Transfer-Encoding: base64".to_owned());
+        return format!("{}\r\n\r\n{本文の字}\r\n", 見出し.join("\r\n"));
+    }
+    // **添付があれば multipart/mixed**（0.1.71）。区切りは Message-ID から作る（base64 の字には `=` 以外の記号が出ないので、
+    // `=_` を含む区切りは中身とぶつからない）
+    let 区切り = format!(
+        "=_warifu_{}",
+        id.chars()
+            .filter(char::is_ascii_alphanumeric)
+            .collect::<String>()
+    );
+    見出し.push(format!(
+        "Content-Type: multipart/mixed; boundary=\"{区切り}\""
+    ));
+    let mut 中 = format!(
+        "--{区切り}\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n{本文の字}\r\n"
+    );
+    for a in &通.添付 {
+        let 名 = 名前を包む(&a.名前);
+        中.push_str(&format!(
+            "--{区切り}\r\nContent-Type: {}\r\nContent-Disposition: attachment; filename*={名}\r\nContent-Transfer-Encoding: base64\r\n\r\n{}\r\n",
+            a.種類,
+            折る(&B64.encode(&a.中身))
+        ));
+    }
+    中.push_str(&format!("--{区切り}--\r\n"));
+    format!("{}\r\n\r\n{中}", 見出し.join("\r\n"))
 }
 
 /// サーバの返りを 1 つ読む（`250-…` の続きの行は読み飛ばし、最後の行の番号を返す）。
@@ -211,6 +295,7 @@ mod tests {
 
     fn 通() -> 送る通 {
         送る通 {
+            添付: Vec::new(),
             差出人: "me@example.com".to_owned(),
             宛先: vec!["you@example.org".to_owned()],
             件名: "Re: 見積の件".to_owned(),
@@ -230,6 +315,41 @@ mod tests {
         let 本文の字 = 組んだ.split("\r\n\r\n").nth(1).unwrap().replace("\r\n", "");
         let 戻した = String::from_utf8(B64.decode(本文の字).unwrap()).unwrap();
         assert_eq!(戻した, "確かめました。\r\n明日お送りします。");
+    }
+
+    /// **添付は multipart/mixed で組み、中身の頭で種類を決める**（0.1.71）。
+    #[test]
+    fn 添付を付けると_multipart_で組み_名前を包み_中身を戻せる() {
+        let png = b"\x89PNG\r\n\x1a\nabc".to_vec();
+        assert_eq!(中身の種類(&png), Some("image/png"));
+        assert_eq!(中身の種類(b"%PDF-1.7"), Some("application/pdf"));
+        assert_eq!(中身の種類(&[0xFF, 0xD8, 0xFF, 0xE0]), Some("image/jpeg"));
+        assert_eq!(中身の種類(b"MZ\x90\x00"), None);
+        let mut 付き = 通();
+        付き.添付 = vec![添付 {
+            名前: "画面 1.png".to_owned(),
+            種類: "image/png",
+            中身: png.clone(),
+        }];
+        assert!(検める(&付き).is_ok());
+        let 組んだ = 組む(&付き, "Thu, 12 Nov 2026 14:00:00 +0900", "<1@warifu>");
+        assert!(組んだ.contains("Content-Type: multipart/mixed; boundary=\"=_warifu_1warifu\""));
+        assert!(組んだ.contains("filename*=UTF-8''%E7%94%BB%E9%9D%A2%201.png"));
+        assert!(組んだ.contains(&B64.encode(&png)));
+        assert!(組んだ.trim_end().ends_with("--=_warifu_1warifu--"));
+        // 種類が中身と合わない・名前にパス・多すぎる・大きすぎるは送らない
+        let mut 偽 = 付き.clone();
+        偽.添付[0].中身 = b"MZ".to_vec();
+        assert!(検める(&偽).is_err());
+        let mut 道 = 付き.clone();
+        道.添付[0].名前 = "../x.png".to_owned();
+        assert!(検める(&道).is_err());
+        let mut 多い = 付き.clone();
+        多い.添付 = vec![付き.添付[0].clone(); 添付の数の上限 + 1];
+        assert!(検める(&多い).is_err());
+        let mut 重い = 付き;
+        重い.添付[0].中身.resize(添付の大きさの上限 + 1, 0);
+        assert!(検める(&重い).is_err());
     }
 
     #[test]

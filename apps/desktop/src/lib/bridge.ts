@@ -289,6 +289,8 @@ export type メールの頼み = {
   返信: boolean;
   /** どのエージェントが頼んだか。 */
   頼んだ人: string;
+  /** **添えるファイルの名前と大きさ**（0.1.71）。古い本体は返さない。 */
+  添付?: { 名前: string; 大きさ: number }[];
 };
 /** 送ってよいかの頼みの並びが変わった（D132）。 */
 export const EVENT_MAIL_SEND = 'warifu://mail-send';

@@ -359,6 +359,11 @@ pub enum ToDesk {
         /// 入っていなければ見ない（画面の［送る］を待つ）。**偽なら書かない** —— 古い机は知らない欄の行を読めない。
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         問い合わせで許した: bool,
+        /// **添えるファイルのパス**（0.1.71）。この機械が読み、中身の頭で PNG・JPEG・PDF かを確かめ、
+        /// 人の［送る］の帯に名前と大きさを出す。[`メールの添付の数の上限`] まで。
+        /// **空なら書かない** —— 古い机は知らない欄の行を読めない。
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        添付: Vec<String>,
     },
     /// **ルームキーで、この機械の割符をそのルームへ入れる**（0.1.30）。
     ///
@@ -760,6 +765,24 @@ pub fn 通の印として読めるか(id: &str) -> bool {
 }
 
 /// メールを送る頼みの形を見る（D132）。**見出しに改行を入れさせない**（宛先・件名・返信先）。
+/// 1 通に添えられるファイルの数（0.1.71）。
+pub const メールの添付の数の上限: usize = 5;
+/// 添えるファイルのパスの長さの上限（0.1.71・バイト）。
+pub const メールの添付のパスの上限: usize = 1024;
+
+/// **添えるファイルのパスを検める**（0.1.71）。中身はこの機械が読むときに見る。
+fn 添付のパスを検める(添付: &[String]) -> Result<(), Error> {
+    if 添付.len() > メールの添付の数の上限 {
+        return Err(Error::Malformed);
+    }
+    if 添付.iter().any(|p| {
+        p.trim().is_empty() || p.len() > メールの添付のパスの上限 || p.chars().any(char::is_control)
+    }) {
+        return Err(Error::Malformed);
+    }
+    Ok(())
+}
+
 fn メールを検める(
     口: &str,
     宛先: &[String],
@@ -1949,9 +1972,11 @@ impl ToDesk {
                 参照,
                 秒,
                 通の印,
+                添付,
                 ..
             } => {
                 メールを検める(口, 宛先, 件名, 本文, 返信先.as_deref(), 参照.as_deref())?;
+                添付のパスを検める(添付)?;
                 // 差出人は見出し（From）に入る。改行・空白・山かっこを運ばない
                 if 差出人
                     .chars()
@@ -2550,6 +2575,7 @@ mod tests {
             秒: Some(30),
             通の印: Some("<1.2@example.com>".to_owned()),
             問い合わせで許した: false,
+            添付: Vec::new(),
         };
         let 良い = 頼み(vec!["you@example.com"], "Re: 見積", "確かめました").書く();
         assert!(matches!(
@@ -2601,9 +2627,16 @@ mod tests {
                 秒,
                 通の印: Some(印.to_owned()),
                 問い合わせで許した: false,
+                添付: Vec::new(),
             };
             assert!(ToDesk::読む(&悪い.書く()).is_err(), "{印}");
         }
+        // **添付は空なら書かない**（0.1.71）。多すぎる・改行のあるパスは運ばない
+        assert!(super::添付のパスを検める(&["/tmp/a.png".to_owned()]).is_ok());
+        assert!(super::添付のパスを検める(&vec!["/tmp/a.png".to_owned(); 6]).is_err());
+        assert!(super::添付のパスを検める(&["/tmp/a\n.png".to_owned()]).is_err());
+        assert!(super::添付のパスを検める(&[" ".to_owned()]).is_err());
+        assert!(!良い.contains("添付"), "{良い}");
         // **問い合わせで許した印は、偽なら書かない**（0.1.70）。古い机は知らない欄の行を読めない
         assert!(!良い.contains("問い合わせで許した"), "{良い}");
         // **古い口は通の印を書かない**。無くても読める
@@ -2631,6 +2664,7 @@ mod tests {
             秒: Some(30),
             通の印: None,
             問い合わせで許した: false,
+            添付: Vec::new(),
         };
         assert!(
             !頼み("").書く().contains("差出人"),

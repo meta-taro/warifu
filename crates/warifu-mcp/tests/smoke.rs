@@ -612,6 +612,7 @@ async fn 口を全部_1回ずつ呼ぶ() {
                 sender: None,
                 seconds: Some(1),
                 send_again: false,
+                attachments: None,
             }))
             .await
         ),
