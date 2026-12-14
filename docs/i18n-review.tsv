@@ -547,6 +547,7 @@ notices.title	Notices	お知らせ	通知	알림
 pane.contacts	Contacts	連絡帳	通讯录	연락처				
 pane.divider	Divider (drag left or right to resize; double-click to reset)	仕切り（左右にドラッグで幅を変える・ダブルクリックで元の幅）	分隔线（左右拖动调整宽度，双击恢复原宽度）	구분선 (좌우로 끌어 너비 조절, 더블클릭하면 원래 너비)				
 pane.logins	Passwords	パスワード	密码	비밀번호				
+pane.logins.hint	Password book: store IDs and passwords, and hand them to people or agents with [Give] (replaces room secrets)	パスワード帳：ID とパスワードをしまい、［渡す］で人やエージェントへ渡す（ルームの預け物の代わり）	密码本：保存 ID 和密码，用［交给］发给人或代理（取代房间的寄存物）	비밀번호 장부: ID와 비밀번호를 보관하고 [건네기]로 사람이나 에이전트에게 건넵니다 (룸 보관물 대신)		エージェントが画面の入り口を指すときに、この文の語で探す。「パスワード帳」「預け物」に当たる語を残すこと
 pane.mail	Mail	メール	邮件	메일		左の帯の面の名前（受信箱を読む面）。		
 pane.meeting	Room	ルーム	房间	방				
 pane.schedule	Schedule	予定	日程	일정				

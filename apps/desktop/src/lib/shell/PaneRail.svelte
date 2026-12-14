@@ -27,12 +27,14 @@
 
   const t = (key: MessageKey) => MESSAGES[locale][key];
 
-  const 見た目: Record<面, { icon: IconName; label: MessageKey }> = {
+  // hint は hover の説明で、エージェントの指し示し（`screen` の point）が探す呼び名にもなる（0.1.70）。
+  // 「パスワード帳」「預け物」と言われても［パスワード］を指せるように、その語を入れておく
+  const 見た目: Record<面, { icon: IconName; label: MessageKey; hint?: MessageKey }> = {
     連絡帳: { icon: 'book', label: 'pane.contacts' },
     メール: { icon: 'mail', label: 'pane.mail' },
     会議: { icon: 'people', label: 'pane.meeting' },
     予定: { icon: 'calendar', label: 'pane.schedule' },
-    パスワード: { icon: 'key', label: 'pane.logins' },
+    パスワード: { icon: 'key', label: 'pane.logins', hint: 'pane.logins.hint' },
   };
 
   const 印の文言: Record<画面の状態, MessageKey | null> = {
@@ -57,6 +59,7 @@
       role="tab"
       aria-selected={一つ === いまの面}
       aria-label={t(見た目[一つ].label)}
+      title={見た目[一つ].hint ? t(見た目[一つ].hint) : undefined}
       aria-describedby={印 && 印の文言[印] ? `印-${一つ}` : undefined}
       class:on={一つ === いまの面}
       onclick={() => 選ぶ(一つ)}

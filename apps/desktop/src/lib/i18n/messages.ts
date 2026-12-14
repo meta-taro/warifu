@@ -238,6 +238,7 @@ export type MessageKey =
   | 'pane.meeting'
   | 'pane.schedule'
   | 'pane.logins'
+  | 'pane.logins.hint'
   | 'logins.title'
   | 'logins.empty'
   | 'logins.add'
@@ -1183,6 +1184,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'pane.meeting': 'ルーム',
     'pane.schedule': '予定',
     'pane.logins': 'パスワード',
+    'pane.logins.hint': 'パスワード帳：ID とパスワードをしまい、［渡す］で人やエージェントへ渡す（ルームの預け物の代わり）',
     'logins.title': 'パスワード',
     'logins.empty': 'ID とパスワードをしまっておけます。しまったものは、人やエージェントに渡せます。',
     'logins.add': '＋ 追加',
@@ -2035,6 +2037,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'pane.meeting': 'Room',
     'pane.schedule': 'Schedule',
     'pane.logins': 'Passwords',
+    'pane.logins.hint': 'Password book: store IDs and passwords, and hand them to people or agents with [Give] (replaces room secrets)',
     'logins.title': 'Passwords',
     'logins.empty': 'Keep IDs and passwords here. You can hand what you keep to people and agents.',
     'logins.add': '+ Add',
@@ -2885,6 +2888,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'pane.meeting': '房间',
     'pane.schedule': '日程',
     'pane.logins': '密码',
+    'pane.logins.hint': '密码本：保存 ID 和密码，用［交给］发给人或代理（取代房间的寄存物）',
     'logins.title': '密码',
     'logins.empty': '可以在这里保存 ID 和密码。保存的内容可以交给他人或代理。',
     'logins.add': '+ 添加',
@@ -3738,6 +3742,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'pane.meeting': '방',
     'pane.schedule': '일정',
     'pane.logins': '비밀번호',
+    'pane.logins.hint': '비밀번호 장부: ID와 비밀번호를 보관하고 [건네기]로 사람이나 에이전트에게 건넵니다 (룸 보관물 대신)',
     'logins.title': '비밀번호',
     'logins.empty': 'ID와 비밀번호를 보관할 수 있습니다. 보관한 것은 사람이나 에이전트에게 건넬 수 있습니다.',
     'logins.add': '+ 추가',
@@ -4299,6 +4304,8 @@ export const CRITICAL_KEYS: readonly MessageKey[] = [
 
 /** 翻訳者への注記。**訳文と一緒に渡す。** */
 export const TRANSLATOR_NOTES: Partial<Record<MessageKey, string>> = {
+  'pane.logins.hint':
+    'エージェントが画面の入り口を指すときに、この文の語で探す。「パスワード帳」「預け物」に当たる語を残すこと',
   'chat.secret.send':
     '確かめたうえで、取り消せないことを承知して送る押し所。' +
     '「送信」だけの訳にしないこと（ふだんの送る押し所と見分けが付かなくなる）。',
