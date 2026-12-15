@@ -13,6 +13,7 @@
 #   4. 配布の文書が、その版の数字になっている（check-doc-version.py）
 #   5. 公開してはいけない語が無い（check-public-words.sh）
 #   6. 作業の木がきれい
+#   7. README と配布ページ（LP）が、その版に追いついている（check-readme-lp.py・0.1.73）
 #
 # **これは人を介す所を減らすためのもので、押し通すためのものではない。**
 # 落ちたら直してから打つ。`--no-verify` に当たるものは無い。
@@ -98,6 +99,18 @@ if python3 scripts/check-doc-version.py >/dev/null 2>&1; then
   pass "配布の文書は Cargo.toml の版と合う"
 else
   fail "配布の文書の版が合いません（scripts/check-doc-version.py）"
+fi
+
+# 7. README と LP。配る物の名前は、前のタグの Release で照らす
+readme_lp_args=("${version}")
+if [ -n "${prev_tag}" ]; then
+  readme_lp_args+=(--assets-from "${prev_tag}")
+fi
+if readme_lp_out="$(python3 scripts/check-readme-lp.py "${readme_lp_args[@]}" 2>&1)"; then
+  pass "README と LP は v${version} に追いついている"
+else
+  fail "README と LP が v${version} に追いついていません（scripts/check-readme-lp.py）"
+  echo "${readme_lp_out}" | sed 's/^/  /'
 fi
 
 # 5. 公開してはいけない語
