@@ -242,9 +242,15 @@ async fn 言って待つ<S: AsyncRead + AsyncWrite + Unpin>(
     待つ番号: &[u16],
     何を: &str,
 ) -> Result<(), Error> {
-    流れ
-        .get_mut()
+    let 書く = 流れ.get_mut();
+    書く
         .write_all(format!("{行}\r\n").as_bytes())
+        .await
+        .map_err(|e| Error::Network(e.to_string()))?;
+    // **返りを待つ前に flush する**（0.1.73）。TLS の層は、網が詰まると書いた残りを手元に溜めて
+    // 「書けた」と返す。flush しないと本文の終わりが相手へ出ず、4.7 MB の添付で 250 を待ち続けた
+    書く
+        .flush()
         .await
         .map_err(|e| Error::Network(e.to_string()))?;
     let (番号, 頭) = 返りを読む(流れ).await?;
@@ -292,7 +298,13 @@ pub async fn 送る<S: AsyncRead + AsyncWrite + Unpin>(
     let 中身 = 組む(通, 日時, id);
     言って待つ(&mut 流れ, &format!("{中身}."), &[250], "本文").await?;
     // 閉じるときの返りは待たない（送れたことは本文の 250 で決まっている）
-    let _ = 流れ.get_mut().write_all(b"QUIT\r\n").await;
+    // 閉じるのは短い上限で包む（ここで詰まって外の上限に当たると、送れた通を「分からない」と言ってしまう）
+    let _ = tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        let 書く = 流れ.get_mut();
+        let _ = 書く.write_all(b"QUIT\r\n").await;
+        let _ = 書く.flush().await;
+    })
+    .await;
     Ok(())
 }
 
@@ -470,6 +482,85 @@ mod tests {
         fn poll_shutdown(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<std::io::Result<()>> {
             Poll::Ready(Ok(()))
         }
+    }
+
+    /// **TLS の層を真似る流れ**：書いた分は手元に溜まり、flush で初めて相手へ出る。
+    /// 溜まりが残っている間、相手（サーバ）は返りを返せない（受け取っていないので）。
+    struct 溜める台本 {
+        中: 台本,
+        溜まり: Vec<u8>,
+    }
+    impl AsyncRead for 溜める台本 {
+        fn poll_read(
+            mut self: Pin<&mut Self>,
+            cx: &mut Context<'_>,
+            buf: &mut ReadBuf<'_>,
+        ) -> Poll<std::io::Result<()>> {
+            if !self.溜まり.is_empty() {
+                // 相手へ出ていない。返りは来ない（起こす手も無い。試験は時間切れで落ちる）
+                return Poll::Pending;
+            }
+            // **1 回に 1 行だけ返す**（サーバは、受け取った頼みにだけ返す）
+            let _ = cx;
+            let 残り = &self.中.読ませる[self.中.位置..];
+            let 行末 = 残り
+                .iter()
+                .position(|c| *c == b'\n')
+                .map_or(残り.len(), |i| i + 1);
+            let n = 行末.min(buf.remaining());
+            buf.put_slice(&残り[..n]);
+            self.中.位置 += n;
+            Poll::Ready(Ok(()))
+        }
+    }
+    impl AsyncWrite for 溜める台本 {
+        fn poll_write(
+            mut self: Pin<&mut Self>,
+            _: &mut Context<'_>,
+            b: &[u8],
+        ) -> Poll<std::io::Result<usize>> {
+            self.溜まり.extend_from_slice(b);
+            Poll::Ready(Ok(b.len()))
+        }
+        fn poll_flush(mut self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+            let 出す = std::mem::take(&mut self.溜まり);
+            self.中.書かれた.lock().unwrap().extend_from_slice(&出す);
+            Poll::Ready(Ok(()))
+        }
+        fn poll_shutdown(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+            Poll::Ready(Ok(()))
+        }
+    }
+
+    /// **書いたら flush してから返りを待つ**（0.1.73）。TLS の層は、網が詰まると書いた残りを手元に溜め、
+    /// flush するまで出さない。4.7 MB の添付で本文の終わりが出ず、250 を待ち続けていた
+    #[tokio::test]
+    async fn 書いた分は_返りを待つ前に_相手へ出し切る() {
+        let (中, 書かれた) = 台本で(
+            "220 smtp.example ready\r\n250 OK\r\n235 ok\r\n250 ok\r\n250 ok\r\n354 go\r\n250 queued\r\n221 bye\r\n",
+        );
+        let 流れ = 溜める台本 {
+            中,
+            溜まり: Vec::new(),
+        };
+        let 一通 = 通();
+        let 送り = 送る(
+            流れ,
+            "me@example.com",
+            "himitsu",
+            &一通,
+            "Thu, 12 Nov 2026 14:00:00 +0900",
+            "<1@warifu>",
+        );
+        tokio::time::timeout(std::time::Duration::from_secs(5), 送り)
+            .await
+            .expect("flush せずに返りを待つと、ここで止まる")
+            .unwrap();
+        let 送った = String::from_utf8(書かれた.lock().unwrap().clone()).unwrap();
+        assert!(
+            送った.contains("\r\n.\r\n"),
+            "本文の終わりの点まで相手へ出ている"
+        );
     }
 
     fn 台本で(返り: &str) -> (台本, Arc<Mutex<Vec<u8>>>) {
