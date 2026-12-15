@@ -353,6 +353,7 @@ logins.menu.noAgents	No agents are connected on this PC	この PC につなが�
 logins.menu.noAsk	Give to this agent without asking each time	このエージェントには毎回聞かずに渡す	每次都不询问，直接交给这个代理	이 에이전트에게는 매번 묻지 않고 건넴				
 logins.menu.remove	Delete	消す	删除	삭제				
 logins.more	More actions	ほかの操作	更多操作	다른 작업				
+logins.noAskOff	Stop giving to {who} without asking (ask every time)	{who} に聞かずに渡すのをやめる（次から毎回聞く）	不再不问就交给 {who}（以后每次都问）	{who}에게 묻지 않고 건네기를 그만두기(다음부터 매번 묻기)				
 logins.noAskTag	Given without asking: {who}	聞かずに渡す：{who}	不询问直接交给：{who}	묻지 않고 건넴: {who}				
 logins.notice.accepted	{who} accepted "{name}"	{who}さんが『{name}』を受け取りました	{who} 接收了“{name}”	{who} 님이 "{name}"을(를) 받았습니다				
 logins.notice.declined	{who} declined "{name}"	{who}さんは『{name}』を受け取りませんでした	{who} 没有接收“{name}”	{who} 님은 "{name}"을(를) 받지 않았습니다				
@@ -365,6 +366,8 @@ logins.remove.confirm	Delete "{name}"? It is removed from this PC's password boo
 logins.remove.go	Delete	消す	删除	삭제				
 logins.save	Save	保存	保存	저장				
 logins.title	Passwords	パスワード	密码	비밀번호				
+logins.use.always	Always give to this agent	このエージェントにはずっと渡す	以后一直交给这个代理	이 에이전트에게는 항상 건네기				
+logins.use.alwaysHint	With Always give, this agent gets it from now on without you pressing anything (it is still logged). You can turn it off later on the Passwords screen.	［ずっと渡す］にすると、次からこのエージェントには押さずに渡ります（記録には残ります）。あとから［パスワード］の画面で外せます。	选择“一直交给”后，以后不用按就会交给这个代理（仍会留下记录）。之后可以在［密码］画面里取消。	［항상 건네기］를 고르면 다음부터 이 에이전트에게는 누르지 않아도 건네집니다(기록은 남습니다). 나중에［비밀번호］화면에서 해제할 수 있습니다.				
 logins.use.give	Give	渡す	交给	건네기				
 logins.use.hint	If you give it, the agent gets the ID and password this one time. It is recorded.	渡すと、このエージェントにこの 1 回だけ ID とパスワードが渡ります。記録に残ります。	交给后，这个代理仅这一次获得 ID 和密码，并会留下记录。	건네면 이 에이전트가 이번 한 번만 ID와 비밀번호를 받습니다. 기록에 남습니다.				
 logins.use.id	ID: {id}	ID: {id}	ID：{id}	ID: {id}				
@@ -454,11 +457,11 @@ mail.secret.saved	Saved	置きました	已保存	저장했습니다
 mail.secretMissing	Some addresses have no password or API key yet.	パスワードや API キーがまだ入っていないアドレスがあります。	有地址尚未填入密码或 API 密钥。	비밀번호나 API 키가 아직 없는 주소가 있습니다.				
 mail.send.ask	An agent is asking to send an email	エージェントがメールを送ってよいか聞いています	智能体请求发送邮件	에이전트가 메일을 보내도 되는지 묻고 있습니다		帯の見出し。エージェントが新しいメールを送りたがっていて、人が押すまで送らない。		
 mail.send.askReply	An agent is asking to send a reply	エージェントが返信を送ってよいか聞いています	智能体请求发送回复	에이전트가 답장을 보내도 되는지 묻고 있습니다		帯の見出し。エージェントが受け取ったメールへの返信を送りたがっている。		
+mail.send.attachments	Attachments	添付	附件	첨부		メールを送る前の確かめの、添えるファイルの見出し。		
 mail.send.from	From	差出人	发件人	보낸 사람				
 mail.send.go	Send	送る	发送	보내기		押すとメールが外へ送られる（取り消せない）。		
 mail.send.keep	Don't send	送らない	不发送	보내지 않기		押すと送らずに帯を閉じる。		
 mail.send.subject	Subject	件名	主题	제목		メールの件名の見出し。		
-mail.send.attachments	Attachments	添付	附件	첨부		メールを送る前の確かめの、添えるファイルの見出し。		
 mail.send.to	To	宛先	收件人	받는 사람		メールの宛先の見出し。		
 mail.send.via	Sent through the {from} account	{from} の口から送ります	通过 {from} 账户发送	{from} 계정으로 보냅니다				
 mail.send.who	{who} wants to send this from {from}. Read the whole text before you press	{who} が {from} から送ろうとしています。全文を読んでから押してください	{who} 想用 {from} 发送。请读完全文后再按	{who}이(가) {from}에서 보내려고 합니다. 전문을 읽은 뒤 누르세요		{who} はエージェントの名前、{from} は送る口のメールアドレス。押す前に本文の全文を読むよう促す。		
@@ -548,7 +551,7 @@ notices.title	Notices	お知らせ	通知	알림
 pane.contacts	Contacts	連絡帳	通讯录	연락처				
 pane.divider	Divider (drag left or right to resize; double-click to reset)	仕切り（左右にドラッグで幅を変える・ダブルクリックで元の幅）	分隔线（左右拖动调整宽度，双击恢复原宽度）	구분선 (좌우로 끌어 너비 조절, 더블클릭하면 원래 너비)				
 pane.logins	Passwords	パスワード	密码	비밀번호				
-pane.logins.hint	Password book: store IDs and passwords, and hand them to people or agents with [Give] (replaces room secrets)	パスワード帳：ID とパスワードをしまい、［渡す］で人やエージェントへ渡す（ルームの預け物の代わり）	密码本：保存 ID 和密码，用［交给］发给人或代理（取代房间的寄存物）	비밀번호 장부: ID와 비밀번호를 보관하고 [건네기]로 사람이나 에이전트에게 건넵니다 (룸 보관물 대신)		エージェントが画面の入り口を指すときに、この文の語で探す。「パスワード帳」「預け物」に当たる語を残すこと
+pane.logins.hint	Password book: store IDs and passwords, and hand them to people or agents with [Give] (replaces room secrets)	パスワード帳：ID とパスワードをしまい、［渡す］で人やエージェントへ渡す（ルームの預け物の代わり）	密码本：保存 ID 和密码，用［交给］发给人或代理（取代房间的寄存物）	비밀번호 장부: ID와 비밀번호를 보관하고 [건네기]로 사람이나 에이전트에게 건넵니다 (룸 보관물 대신)		エージェントが画面の入り口を指すときに、この文の語で探す。「パスワード帳」「預け物」に当たる語を残すこと		
 pane.mail	Mail	メール	邮件	메일		左の帯の面の名前（受信箱を読む面）。		
 pane.meeting	Room	ルーム	房间	방				
 pane.schedule	Schedule	予定	日程	일정				

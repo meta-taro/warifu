@@ -3,6 +3,7 @@
   //
   // - 届いた：「○○さんから『…』（ID: …）が届きました」［受け取る］［受け取らない］。パスワードは出さない
   // - エージェントが使いたい：「○○（エージェント）が『…』を使いたいと言っています（訳）」［渡す］［渡さない］
+  //   ［このエージェントにはずっと渡す］（0.1.74）：同じエージェントが同じログインを何度も使う作業で、毎回人を呼ばない
   // - 1 つずつ出す（届いたものが先）。どのボタンもエージェントのカーソルでは押せない（`data-agent-hands-off`）
   import type { Locale } from '../i18n/locales';
   import { MESSAGES, format, type MessageKey } from '../i18n/messages';
@@ -14,7 +15,8 @@
     届いたもの: readonly 届いたログイン[];
     頼みたち: readonly ログインの頼み[];
     受け取る: (番号: string, 受ける: boolean) => void;
-    答える: (番号: number, 渡す: boolean) => void;
+    /** `ずっと` は［このエージェントにはずっと渡す］（0.1.74）。渡すと同時に、次からこの組は聞かない */
+    答える: (番号: number, 渡す: boolean, ずっと?: boolean) => void;
   }
   const p: Props = $props();
   const t = (key: MessageKey) => MESSAGES[p.locale][key];
@@ -58,8 +60,12 @@
         <button type="button" class="quiet 左へ" onclick={() => p.答える(頼み.番号, false)}>
           {t('logins.use.keep')}
         </button>
+        <button type="button" class="quiet" onclick={() => p.答える(頼み.番号, true, true)}>
+          {t('logins.use.always')}
+        </button>
         <button type="button" onclick={() => p.答える(頼み.番号, true)}>{t('logins.use.give')}</button>
       </div>
+      <p class="hint">{t('logins.use.alwaysHint')}</p>
       {#if 残り > 0}<p class="hint more">+{残り}</p>{/if}
     </div>
   </div>

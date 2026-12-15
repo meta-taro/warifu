@@ -233,7 +233,16 @@
             {#if l.宛て.length > 0 || l.聞かない.length > 0}
               <span class="tags">
                 {#each l.宛て as 名 (名)}<span class="tag">{format(t('logins.for'), { who: 名 })}</span>{/each}
-                {#each l.聞かない as 名 (名)}<span class="tag">{format(t('logins.noAskTag'), { who: 名 })}</span>{/each}
+                <!-- 聞かずに渡しているエージェントは、行の上で［×］の 1 押しで外せる（0.1.74）。外すと次から毎回聞く -->
+                {#each l.聞かない as 名 (名)}<span class="tag no-ask-tag"
+                    >{format(t('logins.noAskTag'), { who: 名 })}<button
+                      type="button"
+                      class="tag-off"
+                      aria-label={format(t('logins.noAskOff'), { who: 名 })}
+                      title={format(t('logins.noAskOff'), { who: 名 })}
+                      onclick={() => void 聞かないを切り替える(l, 名, false)}><Icon name="close" size={12} /></button
+                    ></span
+                  >{/each}
               </span>
             {/if}
           </div>
@@ -495,6 +504,26 @@
     color: var(--accent);
     background: var(--accent-subtle);
     border-radius: var(--radius-sm);
+  }
+  .no-ask-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding-right: 2px;
+  }
+  .tag-off {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px;
+    color: inherit;
+    background: none;
+    border: none;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+  }
+  .tag-off:hover {
+    background: var(--accent);
+    color: var(--text-on-accent);
   }
   .mask {
     font-family: var(--font-mono);

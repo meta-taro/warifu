@@ -290,6 +290,9 @@ export type MessageKey =
   | 'logins.use.hint'
   | 'logins.use.give'
   | 'logins.use.keep'
+  | 'logins.use.always'
+  | 'logins.use.alwaysHint'
+  | 'logins.noAskOff'
   | 'logins.notice.accepted'
   | 'logins.notice.declined'
   | 'logins.log.title'
@@ -1238,6 +1241,9 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'logins.use.hint': '渡すと、このエージェントにこの 1 回だけ ID とパスワードが渡ります。記録に残ります。',
     'logins.use.give': '渡す',
     'logins.use.keep': '渡さない',
+    'logins.use.always': 'このエージェントにはずっと渡す',
+    'logins.use.alwaysHint': '［ずっと渡す］にすると、次からこのエージェントには押さずに渡ります（記録には残ります）。あとから［パスワード］の画面で外せます。',
+    'logins.noAskOff': '{who} に聞かずに渡すのをやめる（次から毎回聞く）',
     'logins.notice.accepted': '{who}さんが『{name}』を受け取りました',
     'logins.notice.declined': '{who}さんは『{name}』を受け取りませんでした',
     'logins.log.title': '『{name}』の記録',
@@ -2092,6 +2098,9 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'logins.use.hint': 'If you give it, the agent gets the ID and password this one time. It is recorded.',
     'logins.use.give': 'Give',
     'logins.use.keep': 'Don\'t give',
+    'logins.use.always': 'Always give to this agent',
+    'logins.use.alwaysHint': 'With Always give, this agent gets it from now on without you pressing anything (it is still logged). You can turn it off later on the Passwords screen.',
+    'logins.noAskOff': 'Stop giving to {who} without asking (ask every time)',
     'logins.notice.accepted': '{who} accepted "{name}"',
     'logins.notice.declined': '{who} declined "{name}"',
     'logins.log.title': 'History of "{name}"',
@@ -2944,6 +2953,9 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'logins.use.hint': '交给后，这个代理仅这一次获得 ID 和密码，并会留下记录。',
     'logins.use.give': '交给',
     'logins.use.keep': '不交给',
+    'logins.use.always': '以后一直交给这个代理',
+    'logins.use.alwaysHint': '选择“一直交给”后，以后不用按就会交给这个代理（仍会留下记录）。之后可以在［密码］画面里取消。',
+    'logins.noAskOff': '不再不问就交给 {who}（以后每次都问）',
     'logins.notice.accepted': '{who} 接收了“{name}”',
     'logins.notice.declined': '{who} 没有接收“{name}”',
     'logins.log.title': '“{name}”的记录',
@@ -3799,6 +3811,9 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'logins.use.hint': '건네면 이 에이전트가 이번 한 번만 ID와 비밀번호를 받습니다. 기록에 남습니다.',
     'logins.use.give': '건네기',
     'logins.use.keep': '건네지 않기',
+    'logins.use.always': '이 에이전트에게는 항상 건네기',
+    'logins.use.alwaysHint': '［항상 건네기］를 고르면 다음부터 이 에이전트에게는 누르지 않아도 건네집니다(기록은 남습니다). 나중에［비밀번호］화면에서 해제할 수 있습니다.',
+    'logins.noAskOff': '{who}에게 묻지 않고 건네기를 그만두기(다음부터 매번 묻기)',
     'logins.notice.accepted': '{who} 님이 "{name}"을(를) 받았습니다',
     'logins.notice.declined': '{who} 님은 "{name}"을(를) 받지 않았습니다',
     'logins.log.title': '"{name}" 기록',

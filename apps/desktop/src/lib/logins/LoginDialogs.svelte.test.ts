@@ -11,11 +11,15 @@ import LoginsPane from './LoginsPane.svelte';
 afterEach(cleanup);
 
 const 渡した = vi.hoisted(() => vi.fn());
+const 聞かないを変えた = vi.hoisted(() => vi.fn());
 vi.mock('$lib/bridge', async (元) => ({
   ...(await 元<typeof import('$lib/bridge')>()),
   loginGive: async (...引数: unknown[]) => {
     渡した(...引数);
     return { 届いた: true };
+  },
+  loginNoAsk: async (...引数: unknown[]) => {
+    聞かないを変えた(...引数);
   },
 }));
 
@@ -78,6 +82,14 @@ describe('LoginDialogs', () => {
     expect(答える).toHaveBeenCalledWith(3, true);
   });
 
+  it('［このエージェントにはずっと渡す］は 1 押しで、渡すと同時に次から聞かない', async () => {
+    const 答える = vi.fn();
+    render(LoginDialogs, { locale: 'ja', 届いたもの: [], 頼みたち: [頼み], 受け取る: vi.fn(), 答える });
+    await fireEvent.click(screen.getByText('このエージェントにはずっと渡す'));
+    expect(答える).toHaveBeenCalledWith(3, true, true);
+    expect(screen.getByText(/あとから［パスワード］の画面で外せます/)).toBeTruthy();
+  });
+
   it('何も無ければ何も出さない', () => {
     const { container } = render(LoginDialogs, {
       locale: 'ja',
@@ -124,6 +136,17 @@ describe('LoginsPane', () => {
     expect(screen.getByText('写す')).toBeTruthy();
     expect(screen.getByText('渡す')).toBeTruthy();
     expect(container.querySelector('.mask')?.textContent).toBe('••••••••');
+  });
+
+  it('聞かずに渡しているエージェントは行に出て、［×］の 1 押しで外せる', async () => {
+    聞かないを変えた.mockClear();
+    render(LoginsPane, {
+      locale: 'ja',
+      初めの並び: [{ id: 'a', title: '見本ショップ', username: 'u', url: '', 宛て: [], 聞かない: ['見本エージェント'] }],
+    });
+    expect(await screen.findByText('聞かずに渡す：見本エージェント')).toBeTruthy();
+    await fireEvent.click(screen.getByLabelText('見本エージェント に聞かずに渡すのをやめる（次から毎回聞く）'));
+    expect(聞かないを変えた).toHaveBeenCalledWith('a', '見本エージェント', false);
   });
 
   it('渡すは、相手の名前を 1 回押すだけで渡る（選んでから［渡す］を押す 2 段にしない）', async () => {
