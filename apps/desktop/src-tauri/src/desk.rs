@@ -1130,23 +1130,31 @@ async fn 応じる(
             添付,
         } => {
             let 待つ秒 = 秒.unwrap_or(既定の待ち秒).min(warifu_desk::札を待てる秒);
-            let 結果 = crate::mail_send::頼む(
-                app,
-                &送る口,
-                &差出人,
-                宛先,
-                件名,
-                本文,
-                返信先,
-                参照,
-                通の印,
-                &呼び方(名乗り.as_deref()),
-                待つ秒,
-                問い合わせで許した,
-                添付,
-            )
-            .await;
-            let _ = 口.送る(&FromDesk::メール { 結果 }.書く()).await;
+            // **待ちと送りは別の task で**（0.1.72）。ここで待つと、人の［送る］か SMTP が終わるまで
+            // この席のほかの呼び（room_status・chat_send）と届いた発言が止まっていた（札の待ちと同じ穴・0.1.58）。
+            // 答えは席の輪へ戻して送る
+            let 後で = 後で.clone();
+            let app = app.clone();
+            let 頼んだ人 = 呼び方(名乗り.as_deref());
+            tauri::async_runtime::spawn(async move {
+                let 結果 = crate::mail_send::頼む(
+                    &app,
+                    &送る口,
+                    &差出人,
+                    宛先,
+                    件名,
+                    本文,
+                    返信先,
+                    参照,
+                    通の印,
+                    &頼んだ人,
+                    待つ秒,
+                    問い合わせで許した,
+                    添付,
+                )
+                .await;
+                let _ = 後で.send(FromDesk::メール { 結果 });
+            });
             Ok(())
         }
         // **画面の中の専用カーソル**（11-12）。札（screen.act）は MCP 側が見る。誰が動かしたかを記録に残す

@@ -499,10 +499,6 @@ async fn 送り出す(頼: &頼み) -> メールの返り {
         Ok(a) => a,
         Err(e) => return 送れない(e.to_string()),
     };
-    let 流れ = match warifu_imap::connect(&繋ぎ先).await {
-        Ok(s) => s,
-        Err(e) => return 送れない(e.to_string()),
-    };
     let 通 = warifu_imap::smtp::送る通 {
         差出人: 頼.差出人.clone(),
         宛先: 頼.宛先.clone(),
@@ -520,7 +516,25 @@ async fn 送り出す(頼: &頼み) -> メールの返り {
             頼.番号
         )
     });
-    match warifu_imap::smtp::送る(流れ, &頼.口, &パスワード, &通, &日時, &id).await {
+    // **送りに上限を付ける**（0.1.72）。無いと、サーバが返事をしないまま机が待ち続け、
+    // 記録に「送れた／送れなかった」の行が残らなかった（4.7 MB の添付で踏んだ）
+    let 大きさ: u64 = 頼.添付の中身.iter().map(|a| a.中身.len() as u64).sum();
+    let 上限 = warifu_desk::メールを送り終える秒(大きさ);
+    let 送り = async {
+        let 流れ = warifu_imap::connect(&繋ぎ先).await?;
+        warifu_imap::smtp::送る(流れ, &頼.口, &パスワード, &通, &日時, &id).await
+    };
+    let Ok(送れたか) = tokio::time::timeout(std::time::Duration::from_secs(上限), 送り).await
+    else {
+        記録!(
+            "メールを送る: {上限} 秒で終わりませんでした（宛先 {} 件・送れたかは分かりません）",
+            頼.宛先.len()
+        );
+        return 送れない(format!(
+            "{上限} 秒で送り終わりませんでした。送れたかは分かりません。送り直す前に、送信済みにこの通が在るかを確かめてください"
+        ));
+    };
+    match 送れたか {
         Ok(()) => {
             記録!("メールを送る: 送りました（宛先 {} 件）", 頼.宛先.len());
             メールの返り::送った {

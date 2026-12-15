@@ -1503,23 +1503,30 @@ impl Chat {
             添付: 添付.clone(),
         };
         let mut 印 = 通の印;
-        let mut 返事 = self
-            .頼んで待つ(行(印.clone(), 許した), メールの返事, 待つ秒 + 返事を待つ秒)
-            .await?;
+        // **人の［送る］を待つ秒に、机が SMTP で送り終える秒を足して待つ**（0.1.72）。
+        // 前は 5 秒しか足しておらず、送っている途中で待つのをやめて「返事をしません」と返していた（送れていても）
+        let 添付の大きさ: u64 = 添付
+            .iter()
+            .filter_map(|p| std::fs::metadata(p).ok())
+            .map(|m| m.len())
+            .sum();
+        let 待つ秒 = 待つ秒 + warifu_desk::メールを送り終える秒(添付の大きさ) + 返事を待つ秒;
+        let 頼んで待つ = |行| async move {
+            self.頼んで待つ(行, メールの返事, 待つ秒)
+                .await
+                .map_err(送れたか分からない)
+        };
+        let mut 返事 = 頼んで待つ(行(印.clone(), 許した)).await?;
         // **古い画面（0.1.69 まで）は「問い合わせで許した」の欄を読めない**（0.1.70）。外して送り直す。
         // 古い画面は、画面の前に居ないときの承認が入っていれば、そのまま送る（人は問い合わせで許している）
         if 許した && matches!(&返事, FromDesk::Denied { why } if why.contains("行の形")) {
             許した = false;
-            返事 = self
-                .頼んで待つ(行(印.clone(), 許した), メールの返事, 待つ秒 + 返事を待つ秒)
-                .await?;
+            返事 = 頼んで待つ(行(印.clone(), 許した)).await?;
         }
         if 印.is_some() && matches!(&返事, FromDesk::Denied { why } if why.contains("行の形"))
         {
             印 = None;
-            返事 = self
-                .頼んで待つ(行(None, 許した), メールの返事, 待つ秒 + 返事を待つ秒)
-                .await?;
+            返事 = 頼んで待つ(行(None, 許した)).await?;
         }
         match 返事 {
             FromDesk::メール { 結果 } => Ok((結果, 印)),
@@ -2299,6 +2306,23 @@ fn 招くの返事(中身: &FromDesk) -> bool {
 fn 連絡先の返事(中身: &FromDesk) -> bool {
     matches!(中身, FromDesk::連絡先たち { .. } | FromDesk::Denied { .. })
 }
+/// **メールの返事を待ちきれなかったときは、送れたかが分からないと言う**（0.1.72）。
+///
+/// 待ちをやめても、机は送り終えているかもしれない。「返事をしません」だけだと、
+/// 呼んだ側は送れていないと読んで送り直し、同じ通が二度届く
+fn 送れたか分からない(誤り: crate::ToolError) -> crate::ToolError {
+    match 誤り {
+        crate::ToolError::Unavailable(訳) if 訳 == "この機械が返事をしません" => {
+            crate::ToolError::Unavailable(
+                "待つ間に、送れた／送れなかったの返事が来ませんでした。**送れたかは分かりません。**\
+                 送り直す前に sent_list で、この通が送信済みに在るかを確かめてください"
+                    .to_owned(),
+            )
+        }
+        他 => 他,
+    }
+}
+
 fn メールの待ちの返事(中身: &FromDesk) -> bool {
     matches!(
         中身,
@@ -3423,6 +3447,24 @@ pub fn 部屋ごとの宛ても見て並べる(
 
 #[cfg(test)]
 mod tests {
+    /// **メールの待ちを諦めたら、送れたかが分からないと言う**（0.1.72）。ほかの誤りはそのまま
+    #[test]
+    fn メールの待ちを諦めたら_送れたかは分からないと言い_送信済みを見させる() {
+        let 諦めた = super::送れたか分からない(crate::ToolError::Unavailable(
+            "この機械が返事をしません".to_owned(),
+        ));
+        let crate::ToolError::Unavailable(訳) = 諦めた else {
+            panic!("Unavailable のまま");
+        };
+        assert!(訳.contains("送れたかは分かりません"), "{訳}");
+        assert!(訳.contains("sent_list"), "{訳}");
+        let 閉じた = super::送れたか分からない(crate::ToolError::Unavailable(
+            "この機械が閉じています".to_owned(),
+        ));
+        assert!(
+            matches!(閉じた, crate::ToolError::Unavailable(訳) if 訳 == "この機械が閉じています")
+        );
+    }
 
     #[test]
     fn 括弧つきの名前の席は_括弧の前で呼ばれても起きる() {
