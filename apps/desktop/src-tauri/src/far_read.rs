@@ -69,6 +69,16 @@ pub fn 読んだと控える(id: u64, 名: &str) {
     });
 }
 
+/// **返事をくれた席は、その発言を読んだ**（0.1.73）。`reply_to` でこちらの発言を指して返した席。
+///
+/// ［受けました］を返さない席（古い口・知らせの本文だけ読んで返す席）でも、
+/// 呼んだ側の 10 分の知らせを止める。返信先がこの機械の発言でないか、人の発言なら何もしない。
+pub fn 返事で読んだと控える(先の番号: Option<u64>, 席の名: Option<&str>) {
+    if let (Some(id), Some(名)) = (先の番号, 席の名) {
+        読んだと控える(id, 名);
+    }
+}
+
 fn 棚へ(棚: &Mutex<BTreeMap<u64, Vec<String>>>, id: u64, f: impl FnOnce(&mut Vec<String>)) {
     let mut 棚 = 棚.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     f(棚.entry(id).or_default());
@@ -114,6 +124,24 @@ fn 合わせる(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn 返事をくれた席は_受けたが無くても読んだに入る() {
+        // 番号は棚を共にするほかの試験と重ならない所を使う
+        let id = 9_000_001;
+        呼んだと控える(id, vec!["カムスタ".to_owned(), "見積くん".to_owned()]);
+        返事で読んだと控える(Some(id), Some("カムスタ"));
+        返事で読んだと控える(Some(id), None);
+        返事で読んだと控える(None, Some("見積くん"));
+        let (mut 届いた, mut 読んだ_) = (Vec::new(), Vec::new());
+        足す(id, &mut 届いた, &mut 読んだ_);
+        assert_eq!(届いた, vec!["カムスタ".to_owned(), "見積くん".to_owned()]);
+        assert_eq!(
+            読んだ_,
+            vec!["カムスタ".to_owned()],
+            "人の返事・番号の無い返事では入れない"
+        );
+    }
 
     #[test]
     fn 名指ししたほかの_pc_の席だけを拾い_この_pc_の席と呼んでいない席は外す() {
