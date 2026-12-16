@@ -4271,6 +4271,28 @@ async fn 猶予が明けたら名簿を配り直す(app: AppHandle) {
         return;
     };
     for 部屋 in 主催している部屋たち(&bridge).await {
+        // **入って抜けていないのに戻らない相手は、主催から呼び戻す**（0.1.74・`redial::戻らないまま`）。
+        // 12-16、ゲストの機械が別の網から戻れず、約 20 時間、主催の側からは何もできなかった
+        let 戻らない一員: Vec<PublicKey> = {
+            let 一員 = vault
+                .hosted_members_of(&部屋.to_string())
+                .unwrap_or_default();
+            let 棚 = bridge.conferences.lock().await;
+            let いま = 棚.get(&部屋).map(|c| c.members().to_vec()).unwrap_or_default();
+            一員
+                .iter()
+                .filter_map(|s| s.parse::<PublicKey>().ok())
+                .filter(|k| *k != me && !いま.contains(k) && !kick::締め出したか(部屋, k))
+                .collect()
+        };
+        for k in &戻らない一員 {
+            記録!(
+                "名簿: {} が部屋 {} に戻っていないので、主催から呼び戻します",
+                短く(&key_to_string(*k)),
+                短く(&部屋.to_string())
+            );
+            redial::戻らないまま(&key_to_string(*k), 部屋);
+        }
         let 控え = vault
             .hosted_live_of(&部屋.to_string())
             .unwrap_or_default();
@@ -4292,6 +4314,20 @@ async fn 猶予が明けたら名簿を配り直す(app: AppHandle) {
             );
             名簿を配る(&bridge.outbound, me, me, 部屋, 名簿, &面々).await;
         }
+    }
+}
+
+/// **主催がゲストを呼び戻したあと、いまの名簿を全員へ配る**（0.1.74・`redial`）。
+/// 戻った本人も含める（入る知らせを受けた所を通らないので、先に名簿を渡していない）。
+pub(crate) async fn 主催が呼び戻した名簿を配る(bridge: &Bridge, 部屋: MeetingId) {
+    let me = bridge.device.public_key();
+    let 配る = {
+        let 棚 = bridge.conferences.lock().await;
+        棚.get(&部屋)
+            .map(|c| (名簿の写し(c), c.members().to_vec()))
+    };
+    if let Some((名簿, 面々)) = 配る {
+        名簿を配る(&bridge.outbound, me, me, 部屋, 名簿, &面々).await;
     }
 }
 
