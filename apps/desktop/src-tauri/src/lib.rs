@@ -4226,16 +4226,73 @@ pub(crate) async fn 戻ってきた一員を通す(
     true
 }
 
+/// **主催が配る名簿**（主催だけが呼ぶ）。立ち上がりの猶予の間は、落ちる前に配った名簿の相手も入れる
+/// （0.1.74・`come_back::配る名簿の面々`）。戻る途中の相手を、先に戻った客へ「出た」と見せない。
+/// 控え（hosted-members）ではなく配った名簿を使う —— 控えには、線が切れたまま戻らない相手も残っている。
 fn 名簿の写し(c: &Conference) -> warifu_meeting::Roster {
     let me = c.me();
+    let 部屋 = c.id();
+    let 猶予の間 = 起動からの秒() < come_back::立ち上がりの猶予の秒 as f64;
+    let 控え: Vec<PublicKey> = if 猶予の間 {
+        warifu_vault::Vault::default_location()
+            .ok()
+            .and_then(|v| v.hosted_live_of(&部屋.to_string()).ok())
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|s| s.parse::<PublicKey>().ok())
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let 締め出し: Vec<PublicKey> = 控え
+        .iter()
+        .copied()
+        .filter(|k| kick::締め出したか(部屋, k))
+        .collect();
+    let 面々 = come_back::配る名簿の面々(c.members(), &控え, &締め出し, 猶予の間);
     let mut 名簿 = warifu_meeting::Roster::with_capacity(me, c.capacity())
         .unwrap_or_else(|_| warifu_meeting::Roster::new(me));
-    for k in c.members() {
+    for k in &面々 {
         if *k != me {
             let _ = 名簿.add(*k);
         }
     }
     名簿
+}
+
+/// **立ち上がりの猶予が明けたら、名簿を配り直す**（0.1.74）。猶予の間は落ちる前の名簿も入れて配っていたので、
+/// 戻らなかった相手が客の名簿に残っている。その相手がいる部屋だけ、いまの名簿を配る。
+async fn 猶予が明けたら名簿を配り直す(app: AppHandle) {
+    let 残り = (come_back::立ち上がりの猶予の秒 as f64 - 起動からの秒()).max(0.0);
+    tokio::time::sleep(std::time::Duration::from_secs_f64(残り + 1.0)).await;
+    let bridge = app.state::<Bridge>();
+    let me = bridge.device.public_key();
+    let Ok(vault) = warifu_vault::Vault::default_location() else {
+        return;
+    };
+    for 部屋 in 主催している部屋たち(&bridge).await {
+        let 控え = vault
+            .hosted_live_of(&部屋.to_string())
+            .unwrap_or_default();
+        let 配る = {
+            let 棚 = bridge.conferences.lock().await;
+            let Some(c) = 棚.get(&部屋) else { continue };
+            let 戻らない = 控え
+                .iter()
+                .filter_map(|s| s.parse::<PublicKey>().ok())
+                .filter(|k| !c.members().contains(k))
+                .count();
+            (戻らない > 0).then(|| (戻らない, 名簿の写し(c), c.members().to_vec()))
+        };
+        if let Some((戻らない, 名簿, 面々)) = 配る {
+            記録!(
+                "名簿: 立ち上がりの猶予が明けた。戻らなかった {} 人を落として配り直します（部屋 {}）",
+                戻らない,
+                短く(&部屋.to_string())
+            );
+            名簿を配る(&bridge.outbound, me, me, 部屋, 名簿, &面々).await;
+        }
+    }
 }
 
 /// **いまの名簿を、ゲスト全員へ配る**（0.1.39・`roster_sync`）。**主催だけが呼ぶ。**
@@ -4265,6 +4322,18 @@ async fn 名簿を配る(
         roster: 名簿.clone(),
     };
     let 配った = desk::渡せた数(&線たち, &知らせ).await;
+    // **配った名簿を控える**（0.1.74）。立ち上げ直したあとの猶予の間、戻る途中の相手を名簿に残すのに使う
+    let 配った面々: Vec<String> = 名簿
+        .members()
+        .iter()
+        .filter(|k| **k != me)
+        .map(|k| key_to_string(*k))
+        .collect();
+    if let Err(e) = warifu_vault::Vault::default_location()
+        .and_then(|v| v.save_hosted_live(&部屋.to_string(), &配った面々))
+    {
+        記録!("名簿: 配った名簿を控えられませんでした: {e}");
+    }
     記録!(
         "名簿: {} 人へ配りました（部屋 {}・{} 人）",
         配った,
@@ -5722,6 +5791,10 @@ pub fn run() {
                     }
                 });
             }
+            // **立ち上がりの猶予が明けたら、戻らなかった控えを落とした名簿を配り直す**（0.1.74）
+            tauri::async_runtime::spawn(猶予が明けたら名簿を配り直す(
+                app.handle().clone(),
+            ));
             // **画面が立ったらこの機械も開く。**人が別の操作をしなくても、
             // 同じ PC のエージェントが会話につながれる状態にする
             desk::開く(app.handle().clone());

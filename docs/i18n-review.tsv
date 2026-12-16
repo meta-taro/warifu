@@ -360,6 +360,7 @@ logins.notice.declined	{who} declined "{name}"	{who}さんは『{name}』を受�
 logins.offer.accept	Accept	受け取る	接收	받기				
 logins.offer.decline	Decline	受け取らない	不接收	받지 않기				
 logins.offer.forAgent	For {agent} (agent)	{agent}（エージェント）宛て	给 {agent}（代理）	{agent}(에이전트) 앞				
+logins.offer.forAgentBare	For {agent}	{agent}宛て	给 {agent}	{agent} 앞				
 logins.offer.hint	If you accept, it goes into this PC's password book. The password is not shown here.	受け取ると、この PC のパスワード帳に入ります。パスワードはここには出しません。	接收后会放入这台电脑的密码本。这里不显示密码。	받으면 이 PC의 비밀번호 수첩에 들어갑니다. 비밀번호는 여기에 표시하지 않습니다.				
 logins.offer.title	{who} sent you "{name}" (ID: {id})	{who}さんから『{name}』（ID: {id}）が届きました	{who} 发来了“{name}”（ID：{id}）	{who} 님이 "{name}"(ID: {id})을(를) 보냈습니다				
 logins.remove.confirm	Delete "{name}"? It is removed from this PC's password book. This cannot be undone.	『{name}』を消しますか。この PC のパスワード帳から消えます。元に戻せません。	要删除“{name}”吗？它会从这台电脑的密码本中删除，无法恢复。	"{name}"을(를) 삭제할까요? 이 PC의 비밀번호 수첩에서 지워지며 되돌릴 수 없습니다.				
@@ -373,6 +374,7 @@ logins.use.hint	If you give it, the agent gets the ID and password this one time
 logins.use.id	ID: {id}	ID: {id}	ID：{id}	ID: {id}				
 logins.use.keep	Don't give	渡さない	不交给	건네지 않기				
 logins.use.title	{agent} (agent) wants to use "{name}"	{agent}（エージェント）が『{name}』を使いたいと言っています	{agent}（代理）想使用“{name}”	{agent}(에이전트)가 "{name}"을(를) 쓰고 싶어 합니다				
+logins.use.titleBare	{agent} wants to use "{name}"	{agent}が『{name}』を使いたいと言っています	{agent}想使用“{name}”	{agent}가 "{name}"을(를) 쓰고 싶어 합니다				
 logins.use.why	Reason	訳	原因	이유				
 mail.accounts.none	No mail accounts yet. Add one with “Add account” below, or ask the agent to add one with mail_account_add (or run warifu mail add <address>).	控えた口はありません。下の［口を足す］で足すか、エージェントに mail_account_add で控えてもらいます（ターミナルなら warifu mail add <アドレス>）。	还没有登记邮箱。可用下方的“添加邮箱”添加，或让代理用 mail_account_add 登记（终端可运行 warifu mail add <地址>）。	등록한 메일이 없습니다. 아래 「메일 추가」로 추가하거나 에이전트에게 mail_account_add 로 등록을 부탁하세요(터미널은 warifu mail add <주소>).		コマンド名と口の名前は訳さない。		
 mail.accounts.title	Current addresses	いまのアドレス	已登记的邮箱	등록한 메일				

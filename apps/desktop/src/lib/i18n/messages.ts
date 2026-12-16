@@ -281,10 +281,12 @@ export type MessageKey =
   | 'logins.give.queued'
   | 'logins.offer.title'
   | 'logins.offer.forAgent'
+  | 'logins.offer.forAgentBare'
   | 'logins.offer.hint'
   | 'logins.offer.accept'
   | 'logins.offer.decline'
   | 'logins.use.title'
+  | 'logins.use.titleBare'
   | 'logins.use.why'
   | 'logins.use.id'
   | 'logins.use.hint'
@@ -1232,10 +1234,12 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'logins.give.queued': '{who}さんは今つながっていません。つながったら届きます',
     'logins.offer.title': '{who}さんから『{name}』（ID: {id}）が届きました',
     'logins.offer.forAgent': '{agent}（エージェント）宛て',
+    'logins.offer.forAgentBare': '{agent}宛て',
     'logins.offer.hint': '受け取ると、この PC のパスワード帳に入ります。パスワードはここには出しません。',
     'logins.offer.accept': '受け取る',
     'logins.offer.decline': '受け取らない',
     'logins.use.title': '{agent}（エージェント）が『{name}』を使いたいと言っています',
+    'logins.use.titleBare': '{agent}が『{name}』を使いたいと言っています',
     'logins.use.why': '訳',
     'logins.use.id': 'ID: {id}',
     'logins.use.hint': '渡すと、このエージェントにこの 1 回だけ ID とパスワードが渡ります。記録に残ります。',
@@ -2089,10 +2093,12 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'logins.give.queued': '{who} is not connected now. It will arrive when they connect',
     'logins.offer.title': '{who} sent you "{name}" (ID: {id})',
     'logins.offer.forAgent': 'For {agent} (agent)',
+    'logins.offer.forAgentBare': 'For {agent}',
     'logins.offer.hint': 'If you accept, it goes into this PC\'s password book. The password is not shown here.',
     'logins.offer.accept': 'Accept',
     'logins.offer.decline': 'Decline',
     'logins.use.title': '{agent} (agent) wants to use "{name}"',
+    'logins.use.titleBare': '{agent} wants to use "{name}"',
     'logins.use.why': 'Reason',
     'logins.use.id': 'ID: {id}',
     'logins.use.hint': 'If you give it, the agent gets the ID and password this one time. It is recorded.',
@@ -2944,10 +2950,12 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'logins.give.queued': '{who} 当前未连接。连接后会送达',
     'logins.offer.title': '{who} 发来了“{name}”（ID：{id}）',
     'logins.offer.forAgent': '给 {agent}（代理）',
+    'logins.offer.forAgentBare': '给 {agent}',
     'logins.offer.hint': '接收后会放入这台电脑的密码本。这里不显示密码。',
     'logins.offer.accept': '接收',
     'logins.offer.decline': '不接收',
     'logins.use.title': '{agent}（代理）想使用“{name}”',
+    'logins.use.titleBare': '{agent}想使用“{name}”',
     'logins.use.why': '原因',
     'logins.use.id': 'ID：{id}',
     'logins.use.hint': '交给后，这个代理仅这一次获得 ID 和密码，并会留下记录。',
@@ -3802,10 +3810,12 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'logins.give.queued': '{who} 님은 지금 연결되어 있지 않습니다. 연결되면 전달됩니다',
     'logins.offer.title': '{who} 님이 "{name}"(ID: {id})을(를) 보냈습니다',
     'logins.offer.forAgent': '{agent}(에이전트) 앞',
+    'logins.offer.forAgentBare': '{agent} 앞',
     'logins.offer.hint': '받으면 이 PC의 비밀번호 수첩에 들어갑니다. 비밀번호는 여기에 표시하지 않습니다.',
     'logins.offer.accept': '받기',
     'logins.offer.decline': '받지 않기',
     'logins.use.title': '{agent}(에이전트)가 "{name}"을(를) 쓰고 싶어 합니다',
+    'logins.use.titleBare': '{agent}가 "{name}"을(를) 쓰고 싶어 합니다',
     'logins.use.why': '이유',
     'logins.use.id': 'ID: {id}',
     'logins.use.hint': '건네면 이 에이전트가 이번 한 번만 ID와 비밀번호를 받습니다. 기록에 남습니다.',

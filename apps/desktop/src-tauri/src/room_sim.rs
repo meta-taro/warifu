@@ -38,6 +38,8 @@ fn 鍵(n: u8) -> PublicKey {
 struct 機械 {
     鍵: PublicKey,
     起きている: bool,
+    /// 起動してから [`crate::come_back::立ち上がりの猶予の秒`] の間か（主催は控えも名簿に入れて配る）
+    猶予の間: bool,
     // ── 起動で消える ──
     棚: BTreeMap<MeetingId, Conference>,
     主催たち: HashMap<MeetingId, PublicKey>,
@@ -55,6 +57,8 @@ struct 機械 {
     戸口: HashSet<PublicKey>,
     /// `hosted-members.tsv`（0.1.67）。主催した部屋に入って抜けていない相手（`主催した部屋の名簿を控える`）
     控えた名簿: HashMap<MeetingId, HashSet<PublicKey>>,
+    /// `hosted-live.tsv`（0.1.74）。主催が最後に配った名簿（`名簿を配る`）
+    配った名簿: HashMap<MeetingId, Vec<PublicKey>>,
     /// `room-groups.tsv`（0.1.67）。居る部屋の組（`@男子`）。主催も客も控える
     組: HashMap<MeetingId, BTreeMap<String, Vec<String>>>,
     /// `room-purposes.tsv`（0.1.69）。居る部屋の使い道。主催も客も控える
@@ -69,6 +73,7 @@ impl 機械 {
         Self {
             鍵: 鍵(n),
             起きている: false,
+            猶予の間: false,
             棚: BTreeMap::new(),
             主催たち: HashMap::new(),
             見ている: None,
@@ -78,6 +83,7 @@ impl 機械 {
             帰り道: Vec::new(),
             戸口: HashSet::new(),
             控えた名簿: HashMap::new(),
+            配った名簿: HashMap::new(),
             組: HashMap::new(),
             使い道: HashMap::new(),
             締め出し: HashMap::new(),
@@ -156,6 +162,9 @@ struct 網 {
     線: HashSet<(usize, usize)>,
     /// 主催が「居ない」と告げた回数（告げられた客は入り直しに回り、そろうまで待たされる）
     告げた: usize,
+    /// 客が、主催の配った名簿に合わせて「退室」と見た相手（客の番号・出た相手）。
+    /// 主催の立ち上がり直しで、戻る途中の人を出たと見せていた（12-16）
+    退室と見えた: Vec<(usize, PublicKey)>,
 }
 
 fn 組(a: usize, b: usize) -> (usize, usize) {
@@ -168,6 +177,7 @@ impl 網 {
             機械たち: (1..=台数).map(機械::new).collect(),
             線: HashSet::new(),
             告げた: 0,
+            退室と見えた: Vec::new(),
         }
     }
 
@@ -183,6 +193,7 @@ impl 網 {
     fn 起動(&mut self, i: usize) {
         let m = &mut self.機械たち[i];
         m.起きている = true;
+        m.猶予の間 = true;
         let c = match m.自分の部屋 {
             Some(id) => Conference::host_with_id(m.鍵, 定員, id).unwrap(),
             None => Conference::host(m.鍵, 定員).unwrap(),
@@ -550,7 +561,25 @@ impl 網 {
     /// 線がつながっている相手にだけ届く。`除く` は入った本人（入るときに名簿を渡している）。
     fn 名簿を配る(&mut self, 主催: usize, 部屋: MeetingId, 除く: Option<PublicKey>) {
         let 主催の鍵 = self.機械たち[主催].鍵;
-        let 名簿: Vec<PublicKey> = self.機械たち[主催].棚[&部屋].members().to_vec();
+        let 名簿: Vec<PublicKey> = {
+            let h = &self.機械たち[主催];
+            let 前に配った: Vec<PublicKey> = h.配った名簿.get(&部屋).cloned().unwrap_or_default();
+            let 締め出し: Vec<PublicKey> = h
+                .締め出し
+                .get(&部屋)
+                .map(|k| k.iter().copied().collect())
+                .unwrap_or_default();
+            crate::come_back::配る名簿の面々(
+                h.棚[&部屋].members(),
+                &前に配った,
+                &締め出し,
+                h.猶予の間,
+            )
+        };
+        self.機械たち[主催].配った名簿.insert(
+            部屋,
+            名簿.iter().copied().filter(|k| *k != 主催の鍵).collect(),
+        );
         for k in &名簿 {
             if *k == 主催の鍵 || Some(*k) == 除く {
                 continue;
@@ -576,7 +605,30 @@ impl 網 {
                 gm.戸口.insert(相手);
             }
             for 相手 in 外す {
-                let _ = c.on_notice(相手, &Notice::Leave { meeting: 部屋 });
+                let 出た = c
+                    .on_notice(相手, &Notice::Leave { meeting: 部屋 })
+                    .unwrap_or_default();
+                if 出た.iter().any(|e| matches!(e, warifu_app::Event::Left(_))) {
+                    self.退室と見えた.push((g, 相手));
+                }
+            }
+        }
+    }
+
+    /// **立ち上がりの猶予が明ける**（lib.rs の `猶予が明けたら名簿を配り直す`）。
+    /// 控えに居て戻らなかった相手がいる部屋だけ、いまの名簿を配り直す（ここで初めて出たと見える）
+    fn 猶予が明ける(&mut self, i: usize) {
+        self.機械たち[i].猶予の間 = false;
+        let 部屋たち: Vec<MeetingId> = self.機械たち[i].主催している部屋();
+        for 部屋 in 部屋たち {
+            let m = &self.機械たち[i];
+            let 戻らない = m.配った名簿.get(&部屋).is_some_and(|前| {
+                前
+                    .iter()
+                    .any(|k| !m.棚.get(&部屋).is_some_and(|c| c.members().contains(k)))
+            });
+            if 戻らない {
+                self.名簿を配る(i, 部屋, None);
             }
         }
     }
@@ -917,6 +969,41 @@ fn 主催が上がり直しても_戻ってきた客は最初の知らせで名�
         "最初の知らせで 2 人とも戻る"
     );
     assert_eq!(網.食い違い(), Vec::<String>::new());
+}
+
+#[test]
+fn 主催が上がり直しても_戻る途中の客を_先に戻った客へ退室と見せない() {
+    // 12-16。主催が上がり直したあと、先に戻った客へ「いま戻っている人だけ」の名簿を配り、
+    // 客の画面に、まだ戻る途中の 3 台が「ルームを出ました」と出た（数十秒後に入室と出直した）
+    let mut 網 = 主催と客(3);
+    let 部屋 = 網.機械たち[0].自分の部屋.unwrap();
+    // 控えには、線が切れたまま戻らない相手も残っている（mac mini の主催で 7 人のうち 1 人）。その相手は名簿に入れない
+    let 幽霊 = 鍵(99);
+    網.機械たち[0].控えた名簿.get_mut(&部屋).unwrap().insert(幽霊);
+    網.落とす(0, false);
+    網.起動(0);
+    for g in 1..=2 {
+        網.線をつなぎ直す(g, 0);
+        網.下ごしらえ(g, 部屋);
+    }
+    assert_eq!(
+        網.退室と見えた,
+        Vec::new(),
+        "戻る途中の客 3 を、客 1 に出たと見せない"
+    );
+    assert!(
+        !網.機械たち[1].居ると思っている(部屋, 幽霊),
+        "控えにだけ居る相手を、客に入室と見せない"
+    );
+    // 客 3 が戻らないまま猶予が明けたら、そこで初めて出たと見える
+    網.猶予が明ける(0);
+    let 客3 = 網.機械たち[3].鍵;
+    assert!(
+        網.退室と見えた.contains(&(1, 客3)),
+        "{:?}",
+        網.退室と見えた.len()
+    );
+    assert!(!網.機械たち[1].居ると思っている(部屋, 客3));
 }
 
 #[test]

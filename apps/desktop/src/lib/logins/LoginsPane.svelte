@@ -732,10 +732,15 @@
     font-size: var(--text-sm-size);
     color: var(--text-primary);
   }
+  /* 時刻は左の列に置き、文は右の列で折り返す（長い名前で、時刻だけが 1 行に取り残されないように・0.1.74） */
   .log-rows li {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--space-2);
+  }
+  .log-rows li > :not(.when) {
+    grid-column: 2;
+    overflow-wrap: anywhere;
   }
   .when {
     font-variant-numeric: tabular-nums;

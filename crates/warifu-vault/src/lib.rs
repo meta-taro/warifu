@@ -197,6 +197,7 @@ const MY_ROOM_HEADER: &str = "warifu-room-v1";
 const HOSTED_ROOMS_HEADER: &str = "warifu-hosted-rooms-v1";
 /// **主催した部屋の名簿**の見出し（0.1.67）。中身は 2 欄（ルーム id・入っている相手の鍵）。
 const HOSTED_MEMBERS_HEADER: &str = "warifu-hosted-members-v1";
+const HOSTED_LIVE_HEADER: &str = "warifu-hosted-live-v1";
 /// **部屋の組**の見出し（0.1.67）。中身は 3 欄以上（ルーム id・組の名前・入れた呼び名を 1 欄ずつ）。
 const ROOM_GROUPS_HEADER: &str = "warifu-room-groups-v1";
 /// **帰り道**の見出し。**中身は 2 欄**（ルーム id・入るのに使ったルームキー）。
@@ -812,6 +813,80 @@ impl Vault {
             .filter(|(id, _)| id == 部屋.trim())
             .map(|(_, k)| k)
             .collect())
+    }
+
+    /// **主催が最後に配った名簿**のファイル（0.1.74）。
+    #[must_use]
+    pub fn hosted_live_path(&self) -> PathBuf {
+        self.dir.join("hosted-live.tsv")
+    }
+
+    /// **主催が最後に配った名簿**（その部屋の、配った時点で居た相手）。無ければ空。
+    ///
+    /// 控え（[`Self::hosted_members_of`]）は「入って抜けていない相手」で、線が切れたまま戻らない相手も残る。
+    /// 立ち上げ直した主催が、戻る途中の相手を名簿に入れて配るとき（猶予の間）は、こちらを使う。
+    /// 控えを使うと、もう居ない相手が客の画面に入室と出て、2 分後に退室と出た。
+    ///
+    /// # Errors
+    /// 見出しが違うとき [`Error::Malformed`]、読めないとき [`Error::Io`]。
+    pub fn hosted_live_of(&self, 部屋: &str) -> Result<Vec<String>, Error> {
+        let path = self.hosted_live_path();
+        if !path.exists() {
+            return Ok(Vec::new());
+        }
+        let text = fs::read_to_string(&path).map_err(Error::io(&path, "配った名簿を読む"))?;
+        let mut lines = text.lines();
+        if lines.next().unwrap_or_default().trim() != HOSTED_LIVE_HEADER {
+            return Err(Error::malformed(
+                &path,
+                format!("見出しが違います（{HOSTED_LIVE_HEADER} を待っていました）"),
+            ));
+        }
+        Ok(lines
+            .filter_map(|行| 行.split_once('\t'))
+            .filter(|(id, _)| id.trim() == 部屋.trim())
+            .map(|(_, k)| k.trim().to_owned())
+            .filter(|k| !k.is_empty())
+            .collect())
+    }
+
+    /// その部屋の配った名簿を、**いまの面々で置き換える**。空なら、その部屋の行を消す。
+    ///
+    /// # Errors
+    /// 読めない・書けない・消せないとき。
+    pub fn save_hosted_live(&self, 部屋: &str, 面々: &[String]) -> Result<(), Error> {
+        let path = self.hosted_live_path();
+        let 部屋 = 部屋.trim();
+        let mut 行たち: Vec<(String, String)> = Vec::new();
+        if path.exists() {
+            let text = fs::read_to_string(&path).map_err(Error::io(&path, "配った名簿を読む"))?;
+            for 行 in text.lines().skip(1) {
+                if let Some((id, k)) = 行.split_once('\t')
+                    && id.trim() != 部屋
+                    && !k.trim().is_empty()
+                {
+                    行たち.push((id.trim().to_owned(), k.trim().to_owned()));
+                }
+            }
+        }
+        for 鍵 in 面々 {
+            let 鍵: String = 鍵.chars().filter(|c| !c.is_whitespace()).collect();
+            if !鍵.is_empty() && !行たち.iter().any(|(id, k)| id == 部屋 && *k == 鍵) {
+                行たち.push((部屋.to_owned(), 鍵));
+            }
+        }
+        if 行たち.is_empty() {
+            return match fs::remove_file(&path) {
+                Ok(()) => Ok(()),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                Err(e) => Err(Error::io(&path, "配った名簿を消す")(e)),
+            };
+        }
+        let mut out = format!("{HOSTED_LIVE_HEADER}\n");
+        for (id, 鍵) in &行たち {
+            out.push_str(&format!("{id}\t{鍵}\n"));
+        }
+        self.write_private(&path, &out, "配った名簿を書く")
     }
 
     /// 部屋の組のファイル（0.1.67）。
@@ -2854,6 +2929,24 @@ mod 札の期限の試験 {
         assert!(
             !v.room_groups_path().exists(),
             "最後の組が消えたらファイルごと消す"
+        );
+    }
+
+    #[test]
+    fn 配った名簿は_部屋ごとに置き換え_空なら消える() {
+        let v = 仮の置き場();
+        assert!(v.hosted_live_of("A").expect("無くても読める").is_empty());
+        v.save_hosted_live("A", &["k1".to_owned(), "k2".to_owned()])
+            .expect("書ける");
+        v.save_hosted_live("B", &["k3".to_owned()]).expect("書ける");
+        v.save_hosted_live("A", &["k2".to_owned()]).expect("書ける");
+        assert_eq!(v.hosted_live_of("A").expect("読める"), vec!["k2"]);
+        assert_eq!(v.hosted_live_of("B").expect("読める"), vec!["k3"]);
+        v.save_hosted_live("A", &[]).expect("書ける");
+        v.save_hosted_live("B", &[]).expect("書ける");
+        assert!(
+            !v.hosted_live_path().exists(),
+            "最後の部屋が消えたらファイルごと消す"
         );
     }
 

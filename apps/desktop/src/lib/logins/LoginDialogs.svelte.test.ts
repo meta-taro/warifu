@@ -68,18 +68,27 @@ describe('LoginDialogs', () => {
       受け取る: vi.fn(),
       答える: vi.fn(),
     });
-    expect(screen.getByText('見本エージェント（エージェント）宛て')).toBeTruthy();
+    expect(screen.getByText('見本エージェント宛て')).toBeTruthy();
   });
 
   it('エージェントが使いたいときは、訳を出して［渡す］［渡さない］', async () => {
     const 答える = vi.fn();
     render(LoginDialogs, { locale: 'ja', 届いたもの: [], 頼みたち: [頼み], 受け取る: vi.fn(), 答える });
-    expect(screen.getByText('見本エージェント（エージェント）が『見本ショップ』を使いたいと言っています')).toBeTruthy();
+    expect(screen.getByText('見本エージェントが『見本ショップ』を使いたいと言っています')).toBeTruthy();
     expect(screen.getByText('注文の画面を確かめるため')).toBeTruthy();
     await fireEvent.click(screen.getByText('渡さない'));
     expect(答える).toHaveBeenCalledWith(3, false);
     await fireEvent.click(screen.getByText('渡す'));
     expect(答える).toHaveBeenCalledWith(3, true);
+  });
+
+  it('名乗りが「エージェント」で終わらなければ、（エージェント）を添える。終わっていれば重ねない', () => {
+    const { unmount } = render(LoginDialogs, { locale: 'ja', 届いたもの: [], 頼みたち: [{ ...頼み, エージェント: '見本の席' }], 受け取る: vi.fn(), 答える: vi.fn() });
+    expect(screen.getByText('見本の席（エージェント）が『見本ショップ』を使いたいと言っています')).toBeTruthy();
+    unmount();
+    render(LoginDialogs, { locale: 'ja', 届いたもの: [], 頼みたち: [{ ...頼み, エージェント: '試験の席 0174 のエージェント' }], 受け取る: vi.fn(), 答える: vi.fn() });
+    expect(screen.getByText('試験の席 0174 のエージェントが『見本ショップ』を使いたいと言っています')).toBeTruthy();
+    expect(screen.queryByText(/エージェント（エージェント）/)).toBeNull();
   });
 
   it('［このエージェントにはずっと渡す］は 1 押しで、渡すと同時に次から聞かない', async () => {
