@@ -2075,20 +2075,11 @@ async fn 部屋で呼べる名(app: &AppHandle, 部屋: MeetingId) -> Vec<String
     let 居る = |頭: &str| {
         !頭.is_empty() && (この機械.starts_with(頭) || 面々.iter().any(|k| k.starts_with(頭)))
     };
-    let mut 名たち: Vec<String> = 直近の発言
-        .lock()
-        .map(|発言| {
-            発言
-                .iter()
-                .filter_map(|(_, 一つ)| match 一つ {
-                    FromDesk::Heard { from, .. } => crate::mention_room::席の名札を分ける(from)
-                        .filter(|(頭, _)| 居る(頭))
-                        .map(|(_, 札)| 札.to_owned()),
-                    _ => None,
-                })
-                .collect()
-        })
-        .unwrap_or_default();
+    let mut 名たち: Vec<String> = crate::seen_seats::並び()
+        .into_iter()
+        .filter(|(頭, _)| 居る(頭))
+        .map(|(_, 札)| 札)
+        .collect();
     名たち.extend(
         つながっている顔ぶれ()
             .iter()
@@ -2122,15 +2113,9 @@ async fn 呼んだ相手が居ないか(
         Some(m) => m,
         None => crate::いま見ているルーム(&bridge.いまのルーム).await?,
     };
-    let 名と頭: Vec<(String, String)> = 直近の発言
-        .lock()
-        .ok()?
-        .iter()
-        .filter_map(|(_, 一つ)| match 一つ {
-            FromDesk::Heard { from, .. } => crate::mention_room::席の名札を分ける(from)
-                .map(|(頭, 札)| (札.to_owned(), 頭.to_owned())),
-            _ => None,
-        })
+    let 名と頭: Vec<(String, String)> = crate::seen_seats::並び()
+        .into_iter()
+        .map(|(頭, 札)| (札, 頭))
         .collect();
     if 名と頭.is_empty() {
         return None;
@@ -3072,20 +3057,7 @@ async fn 部屋の顔ぶれ(
             顔ぶれ.push((Some(k.clone()), 名.clone()));
         }
     }
-    let 席たち: Vec<(String, String)> = 直近の発言
-        .lock()
-        .map(|棚| {
-            棚.iter()
-                .filter_map(|(_, 一つ)| match 一つ {
-                    FromDesk::Heard { from, .. } => {
-                        crate::mention_room::席の名札を分ける(from)
-                            .map(|(頭, 札)| (頭.to_owned(), 札.to_owned()))
-                    }
-                    _ => None,
-                })
-                .collect()
-        })
-        .unwrap_or_default();
+    let 席たち = crate::seen_seats::並び();
     for (頭, 札) in 席たち {
         if !頭.is_empty() && 面々.iter().any(|k| k.starts_with(&頭)) {
             顔ぶれ.push((None, 札));
@@ -3849,9 +3821,11 @@ pub fn 部屋を引く(候補: &[String], 指定: &str) -> Result<String, String
 ///
 /// 古いものから捨てる。**溜め込む所にしない。**控えたら手元にも残す（0.1.45・[`直近を残す`]）。
 fn 控える(行: &FromDesk) {
-    let FromDesk::Heard { id, .. } = 行 else {
+    let FromDesk::Heard { id, from, .. } = 行 else {
         return;
     };
+    // **話した席の名札は、直近の発言とは別に控える**（0.1.74）。200 行から落ちても `@` で呼べるように
+    crate::seen_seats::聞いた(from);
     {
         let mut 棚 = 直近の発言.lock().expect("毒されていない");
         棚.push((*id, 行.clone()));
@@ -3914,6 +3888,14 @@ fn 直近の控えを開く(app: &AppHandle) {
     };
     let bridge = app.state::<Bridge>();
     直近を戻す(&置き場, &bridge.device);
+    {
+        let 直近 = 直近の発言.lock().expect("毒されていない").clone();
+        let 差出人たち = 直近.iter().filter_map(|(_, 一つ)| match 一つ {
+            FromDesk::Heard { from, .. } => Some(from.as_str()),
+            _ => None,
+        });
+        crate::seen_seats::開く(&置き場, &bridge.device, 差出人たち);
+    }
     // **返信の番号の控えも戻す**（11-12）。戻さないと、前の起動の番号を reply_to に使えない
     crate::reply::控えを開く(&置き場, &bridge.device);
     // **切れた口・つながっていた口の読みも戻す**（0.1.62）。戻さないと、本体ごと立ち上げ直したとき読みが消える
@@ -5086,6 +5068,36 @@ mod tests {
         assert_eq!(
             渡す,
             vec![発言(1428, "まだ読んでいない"), 発言(1429, "これも")]
+        );
+    }
+
+    #[test]
+    fn 直近の発言から落ちた席の名札も_呼べる名として残る() {
+        // 発言の多い部屋で、しばらく話していない席に `@` を打つと「見当たりません」と出た（12-16）
+        let _順 = 発言も一つずつ();
+        控える(&FromDesk::Heard {
+            id: 9_000_000,
+            from: "6L7QUIAG5PWH…（試しの相談役：整理係（試しの PC））".to_owned(),
+            body: "前に一度だけ話した".to_owned(),
+            at: "15:00".to_owned(),
+            room: None,
+            任された: false,
+        });
+        for i in 0..(覚える発言 as u64 + 1) {
+            控える(&発言(9_000_001 + i, "ほかの席の発言"));
+        }
+        let 直近に居る = 直近の発言
+            .lock()
+            .expect("毒されていない")
+            .iter()
+            .any(|(id, _)| *id == 9_000_000);
+        assert!(!直近に居る, "直近の発言からは落ちている");
+        assert!(
+            crate::seen_seats::並び().contains(&(
+                "6L7QUIAG5PWH".to_owned(),
+                "試しの相談役：整理係（試しの PC）".to_owned()
+            )),
+            "名札は控えに残る"
         );
     }
 

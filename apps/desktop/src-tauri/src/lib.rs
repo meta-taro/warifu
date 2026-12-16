@@ -132,6 +132,7 @@ mod recent_keep;
 mod redial;
 mod reply;
 mod claimed;
+mod seen_seats;
 mod sent_at;
 mod room_group;
 mod login_book;
