@@ -1482,7 +1482,9 @@ async fn 応じる(
                 .expect("毒されていない")
                 .get(&自分)
                 .cloned();
-            let 返事 = match crate::login_use::一覧(名札.as_deref()) {
+            let 返事 = match crate::login_use::帳の待ちを外へ(|| {
+                crate::login_use::一覧(名札.as_deref())
+            }) {
                 Ok(行) => FromDesk::ログインたち { 行 },
                 Err(why) => FromDesk::Denied { why },
             };

@@ -158,6 +158,21 @@ fn この_pc_の印() -> Vec<warifu_vault::LoginAgentMark> {
         .unwrap_or_default()
 }
 
+/// **帳（OS のキーチェーン）を読む間、働き手を手放す**（0.1.74）。
+///
+/// キーチェーンの読みは同期で、OS が「許可しますか」の窓を出すと、人が押すまで返らない。
+/// 机の線の中でそのまま待つと、その働き手が抱えていたほかの仕事（席の受け付け・ほかの頼み）まで止まり、
+/// 試験の机で、どの頼みも「この機械が返事をしません」になった（12-16・建て直した debug の机）。
+/// 働き手が複数ある実行環境では `block_in_place` で包み、ほかの仕事を別の働き手へ移す。
+pub(crate) fn 帳の待ちを外へ<T>(読む: impl FnOnce() -> T) -> T {
+    match tokio::runtime::Handle::try_current() {
+        Ok(h) if h.runtime_flavor() == tokio::runtime::RuntimeFlavor::MultiThread => {
+            tokio::task::block_in_place(読む)
+        }
+        _ => 読む(),
+    }
+}
+
 fn 渡す答え(id: &str, 押した人: &str) -> ログインの返り {
     let b = 帳::new(置き場());
     match (b.引く(id), b.パスワード(id)) {
@@ -197,7 +212,7 @@ pub async fn 頼む(
         }
         return 答えを待つ(番号, &名札, 秒).await;
     }
-    let l = match 帳::new(置き場()).名か_idで引く(指す) {
+    let l = match 帳の待ちを外へ(|| 帳::new(置き場()).名か_idで引く(指す)) {
         Ok(l) => l,
         Err(warifu_logins::帳の訳::見当たらない) => {
             return ログインの返り::見当たらない;
@@ -208,7 +223,7 @@ pub async fn 頼む(
         記録する(&l.id, "聞かずに渡した", &名札, "");
         記録!("パスワード帳: {名札} へ聞かずに渡しました");
         crate::login_book::変わった(app);
-        return 渡す答え(&l.id, "");
+        return 帳の待ちを外へ(|| 渡す答え(&l.id, ""));
     }
     let 番号 = 次の番号.fetch_add(1, Ordering::Relaxed);
     開く().積む(頼み {
@@ -291,6 +306,36 @@ pub fn login_use_answer(app: AppHandle, 番号: u64, 渡す: bool) -> Answer<()>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// **帳を読んで待つ間も、ほかの仕事が進む**（0.1.74）。働き手 1 本で、読む側が別の仕事の合図を待つ。
+    /// 包まないと、合図を出す仕事が同じ働き手の上で回れず、ここで止まる
+    #[test]
+    fn 帳を読んで待つ間も_同じ働き手のほかの仕事が進む() {
+        let (済んだ_tx, 済んだ_rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let rt = tokio::runtime::Builder::new_multi_thread()
+                .worker_threads(1)
+                .enable_all()
+                .build()
+                .unwrap();
+            rt.block_on(async {
+                let (合図_tx, 合図_rx) = std::sync::mpsc::channel::<()>();
+                let 読む = tokio::spawn(async move {
+                    帳の待ちを外へ(|| 合図_rx.recv_timeout(std::time::Duration::from_secs(10)).is_ok())
+                });
+                tokio::task::yield_now().await;
+                let 出す = tokio::spawn(async move {
+                    let _ = 合図_tx.send(());
+                });
+                let _ = 出す.await;
+                let _ = 済んだ_tx.send(読む.await.unwrap());
+            });
+        });
+        let 合図が届いた = 済んだ_rx
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .expect("帳の待ちで、ほかの仕事が止まった");
+        assert!(合図が届いた);
+    }
 
     fn 頼(番号: u64, 席: &str, id: &str) -> 頼み {
         頼み {
