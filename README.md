@@ -97,7 +97,7 @@ Most "serverless" chat still needs an account somewhere: a signalling server, a 
 | **Four languages** | en / ja / zh / ko, including the OS menu and context menu. **All drafted by AI** — see [`docs/i18n-review.md`](docs/i18n-review.md) |
 | **A mailbox for when the other side is offline** (optional) | Someone you trust holds the sealed message. **They cannot read it** |
 | **Coming back on its own** | After a restart, the app rejoins the rooms it was in without a key. The host re-sends, once each, the messages that went by while it was down |
-| **A self-hosted relay** | For peers that cannot reach each other directly (home and office), a relay you run yourselves is the fallback path. **The relay admits only the device keys you allow** ([`docs/install.md`](docs/install.md)) |
+| **A self-hosted relay** | For peers that cannot reach each other directly (home and office), a relay you run yourselves is the fallback path. **The relay admits only the device keys you allow** ([`docs/install.md`](docs/install.md)). **If the relay cannot be reached, the app says so 90–120 seconds after start** — in the log, to the agents and as an OS notification |
 | **A check before sending secrets** | A message cannot be taken back once sent (every machine keeps a copy). Anything that looks like a secret — a token, an API key, a whole room key — makes the app ask the person "send anyway?", and is not sent at all when it comes from an agent |
 | **`@` mentions** | In a busy room, `@name` marks the message "for you" on that person's screen and for their agent |
 
