@@ -200,6 +200,35 @@ fn 書き置く(行: &str) {
     }
 }
 
+/// 網の知らせを出す先（画面のアプリ）。網は画面より先に建つことがあるので、建ったときに置く。
+static 網の知らせ先: std::sync::OnceLock<AppHandle> = std::sync::OnceLock::new();
+
+/// **中継に届いているかを見張る**（0.1.74）。届いていなければ 1 度だけ言い、届いたらまた 1 度だけ言う。
+async fn 中継に届いているかを見張る(app: AppHandle, つながっている: Arc<std::sync::atomic::AtomicBool>) {
+    let mut 言った = false;
+    loop {
+        tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+        let いま = つながっている.load(std::sync::atomic::Ordering::SeqCst);
+        let 届いていない =
+            warifu_net::中継に届いていないか(true, いま, 起動からの秒() as u64);
+        if 届いていない && !言った {
+            言った = true;
+            let 文 = format!(
+                "中継に届いていません（起動から {} 秒、一度もつながっていません）。別の網に居る相手とは、この機械はつながれません。中継のサーバが動いているかを、中継を立てた人に確かめてください",
+                起動からの秒() as u64
+            );
+            記録!("中継: {文}");
+            crate::desk::配る(&app.state::<Bridge>(), crate::desk::聞いた("割符", &文));
+            notify::中継に届いていないと知らせる(&app);
+        } else if いま && 言った {
+            言った = false;
+            let 文 = "中継に届きました。別の網に居る相手とも、またつながれます";
+            記録!("中継: {文}");
+            crate::desk::配る(&app.state::<Bridge>(), crate::desk::聞いた("割符", 文));
+        }
+    }
+}
+
 /// 起動してから何秒経ったか。
 ///
 /// **時刻ではなく経過秒にする。**知りたいのは「何時か」ではなく
@@ -746,15 +775,26 @@ impl Bridge {
             // 許可リストから漏れた機械が中継を使えていないことに誰も気づけなかった（ZenBook で実測）
             if 使う中継 {
                 let 見張る = Arc::clone(&写し);
+                let つながっている = Arc::new(std::sync::atomic::AtomicBool::new(false));
+                let 写しの印 = Arc::clone(&つながっている);
                 tauri::async_runtime::spawn(async move {
                     見張る
                         .中継の様子を見張る(|様子| {
+                            写しの印.store(
+                                matches!(様子, warifu_net::中継の様子::つながった),
+                                std::sync::atomic::Ordering::SeqCst,
+                            );
                             if let Some(文) = 様子.記録の文() {
                                 記録!("中継: {文}");
                             }
                         })
                         .await;
                 });
+                // **待ってもつながらなければ、人とエージェントに言う**（0.1.74）。
+                // 中継の入口が落ちていると様子が「まだ」のまま変わらず、9 日間だれも気づけなかった（12-16）
+                if let Some(app) = 網の知らせ先.get().cloned() {
+                    tauri::async_runtime::spawn(中継に届いているかを見張る(app, つながっている));
+                }
             }
             match 写し.網の調べ(std::time::Duration::from_secs(5)).await {
                 Some(調べ) => 記録!("網の調べ: {調べ}"),
@@ -5808,6 +5848,7 @@ pub fn run() {
                 }
             }
             app.manage(Bridge::new());
+            let _ = 網の知らせ先.set(app.handle().clone());
             // **映像の道の TURN を建てる**（**D125**）。建てられなくても起動は続ける
             {
                 let 鍵 = app.state::<Bridge>().device.public_key().to_bytes();
@@ -5991,6 +6032,8 @@ pub fn run() {
             login_give::login_offers,
             login_give::login_offer_answer,
             login_use::login_use_asks,
+            redial::absent_members,
+            redial::recall_absent,
             login_use::login_use_answer,
             mail_send::mail_terminal_sends,
             mail_send::set_mail_terminal_send,

@@ -22,6 +22,10 @@
     席の名札?: (席: string) => string;
     /** 話し手の場所の帳。**相手の機械の席の顔を、名札から引く**（11-24） */
     場所の帳?: 帳の形;
+    /** **戻っていない人**（0.1.74）。線が切れたまま戻らない一員と、切れてからの秒 */
+    戻っていない?: readonly { key: string; 秒: number }[];
+    /** ［呼び戻す］を押した（0.1.74） */
+    呼び戻す?: () => void;
   }
 
   const {
@@ -32,6 +36,8 @@
     顔の画 = {},
     席の名札 = (席: string) => 席,
     場所の帳 = {},
+    戻っていない = [],
+    呼び戻す,
   }: Props = $props();
 
   const t = (key: MessageKey) => MESSAGES[locale][key];
@@ -41,6 +47,11 @@
     エージェントの名を言い換える(札, (n) => format(t('chat.agentOf'), { name: n }));
   /** 行に出す名前。自分は名乗りか、連絡帳と同じ呼び方（鍵の頭を出さない）。 */
   const 出す名 = (p: 参加者) => (p.自分 ? (自分の名 ?? t('contacts.me.row')) : 名(p.key));
+  /** 切れてからの長さ（1 時間までは分、それより長ければ時間） */
+  const 長さ = (秒: number) =>
+    秒 < 3600
+      ? format(t('room.absent.minutes'), { n: String(Math.max(1, Math.floor(秒 / 60))) })
+      : format(t('room.absent.hours'), { n: String(Math.floor(秒 / 3600)) });
   const 相手にエージェントが居ないか = $derived(
     並び.some((p) => !p.自分 && p.エージェントたち.length === 0),
   );
@@ -86,11 +97,47 @@
     {/if}
   </section>
 {/if}
+{#if 戻っていない.length > 0}
+  <!-- **戻っていない人**（0.1.74）。12-16、ゲストの機械が 20 時間戻らず、主催の画面からは見えも呼べもしなかった -->
+  <section class="absent" aria-label={format(t('room.absent.title'), { n: String(戻っていない.length) })}>
+    <div class="absent-head">
+      <h3>{format(t('room.absent.title'), { n: String(戻っていない.length) })}</h3>
+      {#if 呼び戻す}<button type="button" class="btn quiet" onclick={() => 呼び戻す?.()}>{t('room.absent.recall')}</button>{/if}
+    </div>
+    <ul>
+      {#each 戻っていない as p (p.key)}
+        <li>
+          <div class="who">
+            <Avatar 種={p.key} 大きさ={24} 画像={顔の画[p.key] ?? null} 名={名(p.key)} {主の名} />
+            <span class="name" title={名(p.key)}>{名(p.key)}</span>
+            <span class="chip">{長さ(p.秒)}</span>
+          </div>
+        </li>
+      {/each}
+    </ul>
+    <p class="hint">{t('room.absent.hint')}</p>
+  </section>
+{/if}
 
 <style>
   .seat-face {
     display: inline-flex;
     flex: none;
+  }
+  .absent {
+    margin-top: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: 1px dashed var(--border);
+    opacity: 0.85;
+  }
+  .absent-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+  .absent-head h3 {
+    margin: 0;
   }
   .people {
     margin-top: var(--space-4);

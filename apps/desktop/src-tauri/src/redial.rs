@@ -171,6 +171,18 @@ impl 張り直し帳 {
         }
     }
 
+    /// **その部屋で切れたままの相手**（鍵と切れた時刻・0.1.74）。画面の「戻っていない人」が並べる。
+    pub fn 部屋で切れたまま(&self, 部屋: MeetingId) -> Vec<(String, Instant)> {
+        let mut 並び: Vec<_> = self
+            .棚
+            .iter()
+            .filter(|(_, c)| c.部屋たち.contains(&部屋))
+            .map(|(鍵, c)| (鍵.clone(), c.切れた時刻))
+            .collect();
+        並び.sort_by(|a, b| a.0.cmp(&b.0));
+        並び
+    }
+
     /// **いますぐ叩く**（エージェントの `room_reconnect`）。間の控えを捨てる。
     pub fn 今すぐにする(&mut self, いま: Instant) -> usize {
         for c in self.棚.values_mut() {
@@ -250,6 +262,61 @@ pub fn 切れたまま() -> Vec<(String, u64)> {
 /// 主催の部屋で、戻らないまま待った相手を足す（0.1.74・立ち上げ直したあとの猶予が明けたとき）。
 pub fn 戻らないまま(鍵: &str, 部屋: MeetingId) {
     帳を使う(|帳| 帳.戻らないまま(鍵, 部屋, Instant::now()));
+}
+
+/// その部屋で切れたままの相手と、切れてからの秒（0.1.74・画面の「戻っていない人」）。
+pub fn 部屋で切れたまま(部屋: MeetingId) -> Vec<(String, u64)> {
+    let いま = Instant::now();
+    帳を使う(|帳| {
+        帳.部屋で切れたまま(部屋)
+            .into_iter()
+            .map(|(鍵, t)| (鍵, いま.saturating_duration_since(t).as_secs()))
+            .collect()
+    })
+}
+
+/// **画面の［呼び戻す］**（0.1.74）。主催でも待たずに、いますぐ叩く（主催が呼び戻す頃まで待つのを飛ばす）。
+pub fn 人が呼び戻す() -> usize {
+    帳を使う(|帳| {
+        let いま = Instant::now();
+        let 前 = いま
+            .checked_sub(Duration::from_secs(主催が呼び戻す秒))
+            .unwrap_or(いま);
+        for c in 帳.棚.values_mut() {
+            c.次 = いま;
+            if c.切れた時刻 > 前 {
+                c.切れた時刻 = 前;
+            }
+        }
+        帳.棚.len()
+    })
+}
+
+/// 戻っていない人の 1 行（画面へ渡す形）。
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct 戻っていない人 {
+    pub key: String,
+    pub 秒: u64,
+}
+
+/// **その部屋で戻っていない人**（0.1.74・画面のルームの欄）。
+#[tauri::command]
+pub fn absent_members(meeting: String) -> Vec<戻っていない人> {
+    let Ok(部屋) = meeting.parse::<MeetingId>() else {
+        return Vec::new();
+    };
+    部屋で切れたまま(部屋)
+        .into_iter()
+        .map(|(key, 秒)| 戻っていない人 { key, 秒 })
+        .collect()
+}
+
+/// **画面の［呼び戻す］**（0.1.74）。叩くのは見張り（15 秒以内）。
+#[tauri::command]
+pub fn recall_absent() -> usize {
+    let 数 = 人が呼び戻す();
+    記録!("張り直し: 人が［呼び戻す］を押しました（{数} 人）");
+    数
 }
 
 /// いますぐ張り直す。張り直しを待っている相手の数を返す（叩くのは見張り）。
@@ -475,6 +542,17 @@ mod 試験 {
         assert!(呼び直すか(true, None, &甲, &乙, 待った));
         // 部屋をもう持っていない
         assert!(!呼び直すか(false, Some(&主), &甲, &乙, 待った));
+    }
+
+    #[test]
+    fn 部屋で切れたままは_その部屋の相手だけを並べる() {
+        let mut 帳 = 張り直し帳::default();
+        let t0 = Instant::now();
+        帳.切れた("B", &[部屋(1)], t0, true);
+        帳.切れた("C", &[部屋(2)], t0, true);
+        let 並び = 帳.部屋で切れたまま(部屋(1));
+        assert_eq!(並び.len(), 1);
+        assert_eq!(並び[0].0, "B");
     }
 
     #[test]

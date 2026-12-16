@@ -210,6 +210,9 @@
     loginUseAsks,
     loginUseAnswer,
     loginNoAsk,
+    absentMembers,
+    recallAbsent,
+    type 戻っていない人,
     type 届いたログイン,
     type ログインの頼み,
     kickMember,
@@ -915,6 +918,23 @@
   let 会話を戻した = $state(false);
   /** いま居るルームの id（Rust 側が持っている）。 */
   let いまのルーム = $state<string | null>(null);
+  /** **このルームで戻っていない人**（0.1.74）。30 秒ごとに読み直す */
+  let 戻っていない人たち = $state<戻っていない人[]>([]);
+  async function 戻っていない人を読む() {
+    const 部屋 = いまのルーム;
+    戻っていない人たち = 部屋 ? ((await absentMembers(部屋).catch(() => null)) ?? []) : [];
+  }
+  async function 戻っていない人を呼び戻す() {
+    await recallAbsent().catch(() => null);
+    // 叩くのは見張り（15 秒以内）。少し待ってから読み直す
+    setTimeout(() => void 戻っていない人を読む(), 20_000);
+  }
+  $effect(() => {
+    void いまのルーム;
+    void 戻っていない人を読む();
+    const 札 = setInterval(() => void 戻っていない人を読む(), 30_000);
+    return () => clearInterval(札);
+  });
   /** いま居るルームたち。**持てても見えなければ切り替えようがない。** */
   let ルームたち: RoomRow[] = $state([]);
   /**
@@ -4931,6 +4951,8 @@
             顔の画={顔の画たち}
             席の名札={(名) => エージェントの名札(名, エージェントの名前たち[名])}
             場所の帳={話し手の場所.帳}
+            戻っていない={戻っていない人たち}
+            呼び戻す={() => void 戻っていない人を呼び戻す()}
           />
           <!--
             **部屋の預け物**（0.1.68）。対象者の人だけが見る。値は［見る］を押したときだけ。

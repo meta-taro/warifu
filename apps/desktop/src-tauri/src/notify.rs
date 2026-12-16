@@ -207,6 +207,17 @@ pub fn 入ったと知らせる(app: &AppHandle, 誰: &str) {
     知らせを出す(app, &format!("{誰} がルームに入りました"));
 }
 
+/// **中継に届いていない**と知らせる（0.1.74）。**いつも鳴らす**（1 起動に 1 度だけ呼ばれる）。
+pub fn 中継に届いていないと知らせる(app: &AppHandle) {
+    if let Some(窓) = app.get_webview_window("main") {
+        let _ = 窓.request_user_attention(Some(tauri::UserAttentionType::Informational));
+    }
+    知らせを出す(
+        app,
+        "中継に届いていません。別の網に居る相手とは、つながれません",
+    );
+}
+
 /// **長く戻らない人がいる**と知らせる（0.1.28）。窓が前に居るときは鳴らさない。
 pub fn 不在を知らせる(app: &AppHandle, 誰: &str, 分: u64) {
     if 前に居る(app) || !間が空いた() {

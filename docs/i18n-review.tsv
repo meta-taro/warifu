@@ -643,6 +643,11 @@ reunion.title	Next time you meet	次に会うとき	下次见面时	다음에 �
 reunion.wait	You cannot call them (their whereabouts are unknown). If they call you, it goes through.	こちらからは呼べません（居場所を知りません）。相手から呼んでもらえば通ります。	你无法呼叫对方（不知道对方在哪）。如果对方来呼叫你，就能通。	이쪽에서는 부를 수 없습니다(상대의 위치를 모릅니다). 상대가 부르면 연결됩니다.				
 revoke.confirm	Revoke {device}	{device} を失効させる	吊销 {device}	{device} 해지	★	実行を促す文言。ここで「試す」「確認する」に寄せると、押した先が最終であることが伝わらない。		
 revoke.irreversible	This revocation cannot be undone.	この失効は取り消せません。	此吊销无法撤销。	이 해지는 되돌릴 수 없습니다.	★	「取り消せない」は事実であって、丁寧な警告ではない。「後で戻せます」「元に戻すこともできます」と読める訳にしないこと。戻せると誤解させると、人は軽く押す（D12）。		
+room.absent.hint	Their connection dropped and they have not come back. They did not leave. Call back reaches out from this machine (a relay is needed if they are on another network).	線が切れたまま戻っていません。抜けてはいません。［呼び戻す］で、この機械から呼びに行きます（別の網にいるときは、中継が要ります）。	连接断了，还没回来。并没有退出。点［叫回来］会从这台机器去叫（对方在别的网络时需要中继）。	연결이 끊긴 채 돌아오지 않았습니다. 나간 것은 아닙니다. [다시 부르기]로 이 기기에서 부르러 갑니다(다른 네트워크에 있으면 중계가 필요합니다).				
+room.absent.hours	{n} h	{n} 時間	{n} 小时	{n}시간				
+room.absent.minutes	{n} min	{n} 分	{n} 分钟	{n}분				
+room.absent.recall	Call back	呼び戻す	叫回来	다시 부르기				
+room.absent.title	Not back ({n})	戻っていない（{n}）	还没回来（{n}）	돌아오지 않음 ({n})				
 room.alone	Just you so far. Hand out a room key and someone can come in.	まだ自分だけです。ルームキーを渡すと入ってもらえます。	目前只有你。把密钥交出去，对方就能进来。	아직 자신뿐입니다. 열쇠를 건네면 들어올 수 있습니다.				
 room.back	Back to the last room	前のルームに戻る	回到上一个房间	이전 룸으로 돌아가기				
 room.back.hint	Rejoins the room you were in. You do not need a new key — even after the key's 24 hours are up, you can return if they still let you in.	前に入ったルームへ入り直します。ルームキーをもう一度もらう必要はありません。ルームキーの期限（24 時間）が切れていても、相手が通してくれるなら戻れます。	重新进入上一个房间。不需要再要一把新的 room key —— 就算 room key 的 24 小时已经过了，只要对方还愿意放行，也能回去。	이전 룸에 다시 들어갑니다. 키를 다시 받을 필요는 없습니다. 룸 키의 24 시간이 지나도, 상대가 들여보내 준다면 돌아갈 수 있습니다.				

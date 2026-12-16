@@ -1022,6 +1022,11 @@ export const loginRemove = (id: string) => invoke<void>('login_remove', { id });
 export const loginPassword = (id: string) => invoke<string>('login_password', { id });
 export const loginLog = (id: string) => invoke<ログインの記録[]>('login_log', { id });
 export const loginAgents = () => invoke<string[]>('login_agents');
+/** **このルームで戻っていない人**（0.1.74）。切れてからの秒つき。 */
+export type 戻っていない人 = { key: string; 秒: number };
+export const absentMembers = (meeting: string) => invoke<戻っていない人[]>('absent_members', { meeting });
+/** **［呼び戻す］**（0.1.74）。主催でも待たずに、いますぐ叩く。叩くのは見張り（15 秒以内）。 */
+export const recallAbsent = () => invoke<number>('recall_absent');
 export const loginNoAsk = (id: string, agent: string, on: boolean) => invoke<void>('login_no_ask', { id, agent, on });
 export const loginGiveCandidates = () => invoke<渡す相手[]>('login_give_candidates');
 export const loginGive = (id: string, 相手: 渡す相手) => invoke<{ 届いた: boolean }>('login_give', { id, 相手 });

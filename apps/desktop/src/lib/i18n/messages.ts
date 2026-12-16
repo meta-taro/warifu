@@ -584,6 +584,11 @@ export type MessageKey =
   | 'room.own'
   | 'room.mine'
   | 'room.people'
+  | 'room.absent.title'
+  | 'room.absent.minutes'
+  | 'room.absent.hours'
+  | 'room.absent.recall'
+  | 'room.absent.hint'
   | 'room.people.host'
   | 'room.people.hint'
   | 'room.back'
@@ -1539,6 +1544,11 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'room.of': '{name} のルーム',
     'room.mine': 'あなたが建てた',
     'room.people': 'このルームに入っている（{n}）',
+    'room.absent.title': '戻っていない（{n}）',
+    'room.absent.minutes': '{n} 分',
+    'room.absent.hours': '{n} 時間',
+    'room.absent.recall': '呼び戻す',
+    'room.absent.hint': '線が切れたまま戻っていません。抜けてはいません。［呼び戻す］で、この機械から呼びに行きます（別の網にいるときは、中継が要ります）。',
     'room.people.host': '主催',
     'room.people.hint': '相手の機械のエージェントは、このルームで話した分だけ出ます。',
     'room.back': '前のルームに戻る',
@@ -2398,6 +2408,11 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'room.of': "{name}'s room",
     'room.mine': 'you set this up',
     'room.people': 'In this room ({n})',
+    'room.absent.title': 'Not back ({n})',
+    'room.absent.minutes': '{n} min',
+    'room.absent.hours': '{n} h',
+    'room.absent.recall': 'Call back',
+    'room.absent.hint': 'Their connection dropped and they have not come back. They did not leave. Call back reaches out from this machine (a relay is needed if they are on another network).',
     'room.people.host': 'host',
     'room.people.hint': 'Agents on other machines appear once they speak in this room.',
     'room.back': 'Back to the last room',
@@ -3254,6 +3269,11 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'room.of': '{name} 的房间',
     'room.mine': '你建的',
     'room.people': '在这个房间里（{n}）',
+    'room.absent.title': '还没回来（{n}）',
+    'room.absent.minutes': '{n} 分钟',
+    'room.absent.hours': '{n} 小时',
+    'room.absent.recall': '叫回来',
+    'room.absent.hint': '连接断了，还没回来。并没有退出。点［叫回来］会从这台机器去叫（对方在别的网络时需要中继）。',
     'room.people.host': '主持',
     'room.people.hint': '其他电脑上的智能体，在这个房间说过话后才会显示。',
     'room.back': '回到上一个房间',
@@ -4114,6 +4134,11 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'room.of': '{name}의 룸',
     'room.mine': '내가 만든 룸',
     'room.people': '이 룸에 있음 ({n})',
+    'room.absent.title': '돌아오지 않음 ({n})',
+    'room.absent.minutes': '{n}분',
+    'room.absent.hours': '{n}시간',
+    'room.absent.recall': '다시 부르기',
+    'room.absent.hint': '연결이 끊긴 채 돌아오지 않았습니다. 나간 것은 아닙니다. [다시 부르기]로 이 기기에서 부르러 갑니다(다른 네트워크에 있으면 중계가 필요합니다).',
     'room.people.host': '주최',
     'room.people.hint': '다른 기기의 에이전트는 이 룸에서 말한 뒤에 나옵니다.',
     'room.back': '이전 룸으로 돌아가기',

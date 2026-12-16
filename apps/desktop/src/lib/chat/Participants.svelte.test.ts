@@ -2,8 +2,8 @@
 //
 // **ルームに居る人の部品の試験**（計画 1-D・0.1.41）。
 // 自分の札・主催の札が正しい行に付き、その機械のエージェントが名札で並ぶこと。
-import { cleanup, render, screen } from '@testing-library/svelte';
-import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import Participants from './Participants.svelte';
 
@@ -12,6 +12,33 @@ const 鍵 = (n: number) => `${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[n % 26].repeat(52)}`;
 afterEach(cleanup);
 
 describe('Participants', () => {
+  it('戻っていない人は、別の欄に名前と切れてからの長さで並び、［呼び戻す］を押せる（0.1.74）', async () => {
+    const 呼び戻す = vi.fn();
+    render(Participants, {
+      locale: 'ja',
+      並び: [{ key: 鍵(1), 自分: true, 主催: true, エージェントたち: [] }],
+      名: (key: string) => (key === 鍵(3) ? '割符（ZenBook）' : '使われない'),
+      自分の名: '自分の機械',
+      戻っていない: [{ key: 鍵(3), 秒: 20 * 3600 + 5 }],
+      呼び戻す,
+    });
+    expect(screen.getByText('戻っていない（1）')).toBeTruthy();
+    expect(screen.getByText('割符（ZenBook）')).toBeTruthy();
+    expect(screen.getByText('20 時間')).toBeTruthy();
+    await fireEvent.click(screen.getByText('呼び戻す'));
+    expect(呼び戻す).toHaveBeenCalledOnce();
+  });
+
+  it('戻っていない人が居なければ、その欄は出さない', () => {
+    render(Participants, {
+      locale: 'ja',
+      並び: [{ key: 鍵(1), 自分: true, 主催: true, エージェントたち: [] }],
+      名: () => 'x',
+      自分の名: '自分の機械',
+    });
+    expect(screen.queryByText(/戻っていない/)).toBeNull();
+  });
+
   it('自分の行に「あなた」、主催の行に「主催」が付き、エージェントは名札で並ぶ', () => {
     render(Participants, {
       locale: 'ja',
