@@ -62,27 +62,72 @@ pub fn 中身の種類(中身: &[u8]) -> Option<&'static str> {
     }
 }
 
-/// ファイル名を見出しに入れる形にする（RFC 2231・UTF-8 を % で包む）。
+/// 包んだ語の長さの上限（0.1.74）。見出しの 1 行は 998 字まで（RFC 5322）なので、行の頭と引用符の分を残す。
+const 語の長さの上限: usize = 900;
+
 /// ファイル名を、引用符の中の encoded-word にする（0.1.71）。古い Outlook は RFC 2231 の形を読まないので、
 /// Gmail が自分で送るときと同じ形も並べる。**1 語のまま切らない** —— 引用符の中で切った語のあいだの空白を、
 /// 名前の一部として残す読み手がある（試験で、名前の途中に空白が入った）。
+/// 1 語が長すぎるときは、拡張子を残して名前の頭だけにする（0.1.74）。全文は `filename*` の続きの形で渡る。
 fn 名前を言葉で包む(名前: &str) -> String {
-    if 名前.is_ascii() && !名前.contains(['"', '\\']) {
+    if 名前.is_ascii() && !名前.contains(['"', '\\']) && 名前.len() <= 語の長さの上限 {
         return format!("\"{名前}\"");
     }
-    format!("\"=?UTF-8?B?{}?=\"", B64.encode(名前.as_bytes()))
+    let 包む = |s: &str| format!("\"=?UTF-8?B?{}?=\"", B64.encode(s.as_bytes()));
+    let 全部 = 包む(名前);
+    if 全部.len() <= 語の長さの上限 {
+        return 全部;
+    }
+    let (頭, 尾) = match 名前.rfind('.') {
+        Some(i) if 名前.len() - i <= 10 => 名前.split_at(i),
+        _ => (名前, ""),
+    };
+    // base64 は 3 バイトで 4 字。引用符と =?UTF-8?B? ?= の 14 字を引いた残りに収める
+    let 入るバイト = (語の長さの上限 - 14) / 4 * 3 - 尾.len() - "…".len();
+    let mut 切る所 = 入るバイト.min(頭.len());
+    while !頭.is_char_boundary(切る所) {
+        切る所 -= 1;
+    }
+    包む(&format!("{}…{尾}", &頭[..切る所]))
 }
 
-fn 名前を包む(名前: &str) -> String {
-    let mut 包んだ = String::new();
-    for b in 名前.bytes() {
-        if b.is_ascii_alphanumeric() || b"-._".contains(&b) {
-            包んだ.push(char::from(b));
-        } else {
-            包んだ.push_str(&format!("%{b:02X}"));
+/// ファイル名を RFC 2231 の形にする（UTF-8 を % で包む）。1 行に収まらなければ続きの形（`*0*`・`*1*`…）に分け、
+/// 1 行に 1 つずつ置く（0.1.74）。返すのは `欄の名` を頭に付けた見出しの中身（行の頭のタブ込み）。
+fn 名前を包む(欄の名: &str, 名前: &str) -> String {
+    let mut 切れ: Vec<String> = vec![String::new()];
+    for ch in 名前.chars() {
+        let mut 字 = String::new();
+        let mut buf = [0u8; 4];
+        for b in ch.encode_utf8(&mut buf).bytes() {
+            if b.is_ascii_alphanumeric() || b"-._".contains(&b) {
+                字.push(char::from(b));
+            } else {
+                字.push_str(&format!("%{b:02X}"));
+            }
+        }
+        // 1 字（% の 3 字ずつ）を途中で割らない。1 切れは 1 行に収まる長さまで
+        if 切れ
+            .last()
+            .is_some_and(|c| c.len() + 字.len() > 語の長さの上限)
+        {
+            切れ.push(String::new());
+        }
+        if let Some(c) = 切れ.last_mut() {
+            c.push_str(&字);
         }
     }
-    format!("UTF-8''{包んだ}")
+    if 切れ.len() == 1 {
+        return format!("\t{欄の名}*=UTF-8''{}", 切れ[0]);
+    }
+    切れ
+        .iter()
+        .enumerate()
+        .map(|(i, c)| {
+            let 頭 = if i == 0 { "UTF-8''" } else { "" };
+            format!("\t{欄の名}*{i}*={頭}{c}")
+        })
+        .collect::<Vec<_>>()
+        .join(";\r\n")
 }
 
 /// 見出しに入れてよい字か（改行・制御字を入れさせない）。
@@ -144,12 +189,26 @@ pub fn 検める(通: &送る通) -> Result<(), String> {
     Ok(())
 }
 
-/// 件名を MIME の encoded-word にする（ASCII だけならそのまま）。
+/// 件名を MIME の encoded-word にする（ASCII だけならそのまま）。長ければ 45 バイトごとの語に分け、
+/// 語ごとに行を折る（0.1.74・RFC 2047。語と語のあいだの空白は読み手が捨てる）。字の途中では割らない。
 fn 件名を包む(件名: &str) -> String {
     if 件名.is_ascii() {
         return 件名.to_owned();
     }
-    format!("=?UTF-8?B?{}?=", B64.encode(件名.as_bytes()))
+    let mut 語たち: Vec<String> = Vec::new();
+    let mut いま = String::new();
+    for ch in 件名.chars() {
+        if いま.len() + ch.len_utf8() > 45 {
+            語たち.push(std::mem::take(&mut いま));
+        }
+        いま.push(ch);
+    }
+    語たち.push(いま);
+    語たち
+        .iter()
+        .map(|w| format!("=?UTF-8?B?{}?=", B64.encode(w.as_bytes())))
+        .collect::<Vec<_>>()
+        .join("\r\n ")
 }
 
 /// 本文の base64 を 76 字ごとに折る（RFC 2045）。
@@ -198,10 +257,17 @@ pub fn 組む(通: &送る通, 日時: &str, id: &str) -> String {
         "--{区切り}\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n{本文の字}\r\n"
     );
     for a in &通.添付 {
-        let 名 = 名前を包む(&a.名前);
+        let 名 = 名前を包む("filename", &a.名前);
         let 言葉 = 名前を言葉で包む(&a.名前);
+        // 続きの形に分けたときは、古い形の filename を並べない。並べると、古い形を続きの 0 番として
+        // つないで読む読み手がある（試験で、名前が二重になった）。古いメーラーには Content-Type の name が残る
+        let 古い形 = if 名.contains("*0*=") {
+            String::new()
+        } else {
+            format!("\tfilename={言葉};\r\n")
+        };
         中.push_str(&format!(
-            "--{区切り}\r\nContent-Type: {};\r\n\tname={言葉}\r\nContent-Disposition: attachment;\r\n\tfilename={言葉};\r\n\tfilename*={名}\r\nContent-Transfer-Encoding: base64\r\n\r\n{}\r\n",
+            "--{区切り}\r\nContent-Type: {};\r\n\tname={言葉}\r\nContent-Disposition: attachment;\r\n{古い形}{名}\r\nContent-Transfer-Encoding: base64\r\n\r\n{}\r\n",
             a.種類,
             折る(&B64.encode(&a.中身))
         ));
@@ -426,6 +492,46 @@ mod tests {
         assert_eq!(戻った, 期待);
         // 古いメーラー向けの形（encoded-word）も並んでいる
         assert!(組んだ.contains("name=\"=?UTF-8?B?"), "{}", &組んだ[..800]);
+    }
+
+    /// **長い日本語の名前と件名でも、1 行が 998 字を超えず、受け取った側で全文に戻る**（0.1.74）。
+    /// mac の名前の上限（255 字）に近い長さ。包んだ字は 1 語のままだと 1,000 字を超える
+    #[test]
+    fn 長い日本語の名前と件名でも_行が_998_字を超えず_全文に戻る() {
+        use mail_parser::{MessageParser, MimeHeaders as _};
+        let 名前 = format!(
+            "{}.pdf",
+            "代理店さま向けライセンスご案内（二〇二六年十二月版）".repeat(9)
+        );
+        assert!(名前.chars().count() > 200);
+        let 件名 = "お見積りとご案内の件について、".repeat(20);
+        let mut 付き = 通();
+        付き.件名 = 件名.clone();
+        付き.添付 = vec![添付 {
+            名前: 名前.clone(),
+            種類: "application/pdf",
+            中身: b"%PDF-1.7 abc".to_vec(),
+        }];
+        assert!(検める(&付き).is_ok());
+        let 組んだ = 組む(&付き, "Thu, 12 Nov 2026 14:00:00 +0900", "<8@warifu>");
+        let 長い行: Vec<usize> = 組んだ
+            .split("\r\n")
+            .map(str::len)
+            .filter(|n| *n > 998)
+            .collect();
+        assert!(長い行.is_empty(), "998 字を超える行: {長い行:?}");
+        // 名前は続きの形で分け、古い形の filename は並べない（name は頭だけ残す）
+        assert!(組んだ.contains("filename*0*=UTF-8''"));
+        assert!(組んだ.contains("filename*1*="));
+        assert!(!組んだ.contains("\tfilename=\""));
+        assert!(組んだ.contains("\tname=\"=?UTF-8?B?"));
+        let 読んだ = MessageParser::default().parse(組んだ.as_bytes()).unwrap();
+        assert_eq!(読んだ.subject(), Some(件名.as_str()));
+        let 戻った: Vec<_> = 読んだ
+            .attachments()
+            .map(|a| a.attachment_name().unwrap_or_default().to_owned())
+            .collect();
+        assert_eq!(戻った, vec![名前]);
     }
 
     #[test]
