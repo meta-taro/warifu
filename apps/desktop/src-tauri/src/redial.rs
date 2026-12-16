@@ -329,9 +329,14 @@ pub async fn 見張る(app: AppHandle) {
     loop {
         tokio::time::sleep(Duration::from_secs(見直す秒)).await;
         let 叩く = 帳を使う(|帳| 帳.叩く頃(Instant::now()));
+        // **まとめて呼ぶ**（0.1.74）。1 人ずつ待つと、居ない相手の「届きません」の待ちが後ろの相手に乗った
+        // （［呼び戻す］で 3 人を呼ぶと、戻れる客が呼ばれるまで 20 秒近くかかった）
+        let mut 呼び = tokio::task::JoinSet::new();
         for (鍵, 部屋たち) in 叩く {
-            一人呼ぶ(&app, &鍵, &部屋たち).await;
+            let app = app.clone();
+            呼び.spawn(async move { 一人呼ぶ(&app, &鍵, &部屋たち).await });
         }
+        while 呼び.join_next().await.is_some() {}
     }
 }
 
