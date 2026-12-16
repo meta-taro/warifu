@@ -2698,6 +2698,15 @@ async fn listen(app: AppHandle, bridge: State<'_, Bridge>) -> Answer<()> {
                 }
             }
 
+            // **部屋の証しで呼ばれたのに、その部屋を持っていなければ、呼んだ相手へ入り直す**（0.1.74）
+            let 持っている部屋: Vec<MeetingId> = conferences.lock().await.keys().copied().collect();
+            if let Some(部屋) = come_back::呼ばれた部屋へ入り直すか(
+                中身 == 叩きの中身::部屋の証しが合った,
+                望み,
+                |m| 持っている部屋.contains(&m),
+            ) {
+                tokio::spawn(呼ばれた部屋へ入り直す(app.clone(), peer, 部屋));
+            }
             汲む(
                 app.clone(),
                 Arc::clone(&conferences),
@@ -2713,6 +2722,43 @@ async fn listen(app: AppHandle, bridge: State<'_, Bridge>) -> Answer<()> {
         }
     });
     Ok(())
+}
+
+/// **入り直すまで待つ秒**（0.1.74）。自分の帰り道から戻る途中なら、そちらを先に済ませる。
+const 呼ばれてから入り直すまでの秒: u64 = 3;
+
+/// **部屋の証しで呼ばれたが、その部屋を持っていない**（0.1.74）。呼んだ相手へ、戻りたい部屋を添えて叩く。
+///
+/// 立ち上げ直した客に帰り道が残っていないと、客は自分からは戻らない。そこへ主催が呼び戻しに来ると、
+/// 線は張られるのに客の側に部屋が無く、届いたものを「知らないルームあて」として捨てていた。
+/// 主催の名簿には戻ったと見え、客の席は送ると「その部屋に居ません」で断られた。
+/// 呼んだ相手が主催ならその部屋へ招かれ、主催でなければ「もう無い」と返るだけ（部屋は建たない）。
+async fn 呼ばれた部屋へ入り直す(app: AppHandle, 相手: PublicKey, 部屋: MeetingId) {
+    tokio::time::sleep(std::time::Duration::from_secs(呼ばれてから入り直すまでの秒)).await;
+    let bridge = app.state::<Bridge>();
+    if bridge.conferences.lock().await.contains_key(&部屋) {
+        return;
+    }
+    let 住所 = match contacts::住所を引く(相手) {
+        Ok(a) => a,
+        Err(e) => {
+            記録!(
+                "戻る: 部屋 {} の証しで呼ばれたが、その部屋が無く、{} の住所も分かりません: {}",
+                短く(&部屋.to_string()),
+                短く(&key_to_string(相手)),
+                e.message
+            );
+            return;
+        }
+    };
+    記録!(
+        "戻る: 部屋 {} の証しで呼ばれたが、その部屋が無いので、{} へ入り直します",
+        短く(&部屋.to_string()),
+        短く(&key_to_string(相手))
+    );
+    if let Err(e) = call::住所へ呼ぶ(&app, &bridge, 相手, &住所, Some(部屋)).await {
+        記録!("戻る: 入り直せませんでした: {}", e.message);
+    }
 }
 
 /// **鍵なしで来た相手を招く部屋を用意する**（0.1.35）。主催している部屋が無ければ建てる。
