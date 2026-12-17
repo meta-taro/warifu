@@ -89,6 +89,7 @@
   import { どう送るか, 留守中の行 } from '$lib/chat/postbox';
   import { 受けたことにする, 受けたを足す, 返事で受けたことにする } from '$lib/chat/ack';
   import { 反応を当てる } from '$lib/chat/react';
+  import { 札の形, 札を当てる, 当たる行があるか, type 届いた札 } from '$lib/chat/link-card';
   import { 宛先の見出し } from '$lib/chat/destination';
   import { 残す形, 戻す, 送った時刻の欄 } from '$lib/chat/history';
   import { 映像を始めてよいか } from '$lib/meeting/stage-one';
@@ -173,6 +174,8 @@
     chatAck,
     EVENT_REACT,
     chatReact,
+    EVENT_LINK_CARD,
+    linkCards,
     EVENT_DESK,
     EVENT_IMAGE,
     EVENT_DESK_SEATS,
@@ -2358,6 +2361,18 @@
         ),
       );
       unsubs.push(
+        // **リンクの札**（0.1.75）。その部屋の、印が合い本文にその URL がある行に当てる。
+        // 行より先に着くこともあるので、当たらなければ少しあとにもう一度だけ当てる
+        await onEvent<届いた札>(EVENT_LINK_CARD, (届) => {
+          リンクの札を当てる(届);
+          if (!当たる行があるか(ルームの会話たち, 届.room, 届.mark, 届.url)) {
+            setTimeout(() => リンクの札を当てる(届), 3000);
+          }
+        }),
+      );
+      // 画面を開き直したときは、本体が控えている札を当て直す
+      void linkCards().then((札たち) => (札たち ?? []).forEach(リンクの札を当てる));
+      unsubs.push(
         // **相手から画像が届いた。**文字と同じ所へ積む（閉じれば消える）
         await onEvent<[string, string, number[], string?, (string | null)?]>(EVENT_IMAGE, ([key, 型, 中身, ルーム, 印]) => {
           log(`受信: 画像（${中身.length} バイト）from ${短く(key)}`);
@@ -3073,6 +3088,14 @@
     } catch (e) {
       notice = 読める(e);
     }
+  }
+
+  /** **リンクの札を行に当てる**（0.1.75）。この機械の会話（同じ PC の席の行）にも当てる */
+  function リンクの札を当てる(届: 届いた札) {
+    const 札 = 札の形(届);
+    let 次 = 札を当てる(ルームの会話たち, 届.room, 届.mark, 札);
+    次 = 札を当てる(次, この機械のルーム(), 届.mark, 札);
+    ルームの会話たち = 次;
   }
 
   /** **発言に反応を付ける・外す**（0.1.63）。画面へは本体から変わり目が届く。付けられなかったら、そう言う */

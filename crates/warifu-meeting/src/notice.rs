@@ -92,6 +92,18 @@ const SENT_AT: &str = "meeting.sentat";
 const FACE: &str = "meeting.face";
 /// **部屋の預け物の便**（0.1.68）。開けられない封を、決めた相手の機械へ運ぶ。
 const VAULT: &str = "meeting.vault";
+/// **リンクの札**（0.1.75）。発言に書いた URL の先の題・説明・サイト名・小さな絵。
+const LINK_CARD: &str = "meeting.linkcard";
+/// リンクの札の URL の長さ（バイト）。
+pub const LINK_CARD_URL_MAX: usize = 2048;
+/// リンクの札の題の長さ（バイト）。
+pub const LINK_CARD_TITLE_MAX: usize = 300;
+/// リンクの札の説明の長さ（バイト）。
+pub const LINK_CARD_DESC_MAX: usize = 1000;
+/// リンクの札のサイト名の長さ（バイト）。1 バイトの長さで運ぶ。
+pub const LINK_CARD_SITE_MAX: usize = 255;
+/// リンクの札の絵の大きさ（バイト）。顔と同じ 64 KiB。**送る側でも受ける側でも数える。**
+pub const LINK_CARD_IMAGE_MAX: usize = 64 * 1024;
 /// 預け物の便の荷の上限（バイト）。宛先 32 人分の封が収まる大きさ（画像と同じ）。
 pub const VAULT_MAX: usize = 512 * 1024;
 /// 顔の大きさの上限（バイト）。**送る側でも受ける側でも数える**（D15）。
@@ -596,6 +608,31 @@ pub enum Notice {
         /// 荷。空は運ばない。[`VAULT_MAX`] まで。
         荷: Vec<u8>,
     },
+    /// **リンクの札**（0.1.75）。`行` の発言に書いた URL の先の、題・説明・サイト名・小さな絵。
+    ///
+    /// **作るのは送った機械**（URL の先を読むのは、書いた人の機械だけ）。受けた機械は URL の先へ行かない ——
+    /// 行けば、ルームの全員の住所が先のサイトに知られ、社内の網の中を読ませる道にもなる。
+    /// 発言の形は変えないので、古い版は知らない知らせとして読み飛ばし、URL の文字だけが出る。
+    ///
+    /// **絵は読まない**（[`Notice::Image`] と同じ）。形の頭だけ検め、受けた画面が置く前に確かめる。
+    リンクの札 {
+        /// どの会議か。
+        meeting: MeetingId,
+        /// 誰が送ったか（主催ごしの確かめに使う）。
+        from: PublicKey,
+        /// どの行か（[`Notice::文字の印`]）。
+        行: [u8; 32],
+        /// 先の URL（`http` / `https`）。[`LINK_CARD_URL_MAX`] まで。
+        url: String,
+        /// 題。空は送らない。[`LINK_CARD_TITLE_MAX`] まで。
+        題: String,
+        /// 説明。空でよい。[`LINK_CARD_DESC_MAX`] まで。
+        説明: String,
+        /// サイト名。空でよい。[`LINK_CARD_SITE_MAX`] まで。
+        サイト: String,
+        /// 小さな絵（JPEG・PNG・WebP・GIF）。空でよい。[`LINK_CARD_IMAGE_MAX`] まで。
+        画像: Vec<u8>,
+    },
 }
 
 /// **どう受けたか**（[`Notice::受けた`]）。
@@ -658,7 +695,8 @@ impl Notice {
             | Self::話し手の場所 { meeting, .. }
             | Self::送った時刻 { meeting, .. }
             | Self::顔 { meeting, .. }
-            | Self::預け物 { meeting, .. } => *meeting,
+            | Self::預け物 { meeting, .. }
+            | Self::リンクの札 { meeting, .. } => *meeting,
             Self::Signal(s) => s.meeting(),
         }
     }
@@ -842,6 +880,19 @@ impl Notice {
             Self::顔 {
                 from, 席, 中身, ..
             } => (FACE, 顔を詰める(from, 席, 中身)?),
+            Self::リンクの札 {
+                from,
+                行,
+                url,
+                題,
+                説明,
+                サイト,
+                画像,
+                ..
+            } => (
+                LINK_CARD,
+                リンクの札を詰める(from, 行, [url, 題, 説明, サイト], 画像)?,
+            ),
             Self::預け物 { from, 宛, 荷, .. } => {
                 // `[出した機械 32][宛 32][荷]`
                 if 荷.is_empty() || 荷.len() > VAULT_MAX {
@@ -1020,6 +1071,7 @@ impl Notice {
             SENT_AT => 送った時刻を読む(meeting, 荷物),
             FACE => 顔を読む(meeting, 荷物),
             VAULT => 預け物を読む(meeting, 荷物),
+            LINK_CARD => リンクの札を読む(meeting, 荷物),
             KEY => {
                 // `[差出人 32][鍵]`。**組み立てる側と同じ検めをする**（相手が守る保証は無い）
                 let 頭: [u8; 32] = 荷物
@@ -1573,6 +1625,118 @@ fn 送った時刻を読む(meeting: MeetingId, 荷物: &[u8]) -> Result<Notice,
         from,
         行,
         ミリ秒,
+    })
+}
+
+/// リンクの札の欄が運べるか。**URL は http(s)・題は空にしない・どの欄も行を壊さない。**
+fn リンクの札を検める(
+    [url, 題, 説明, サイト]: [&str; 4],
+    画像: &[u8],
+) -> Result<(), Error> {
+    let 壊す = |字: &str| 字.chars().any(char::is_control);
+    let 正しい = (url.starts_with("https://") || url.starts_with("http://"))
+        && url.len() <= LINK_CARD_URL_MAX
+        && !url.chars().any(|c| c.is_control() || c.is_whitespace())
+        && !題.trim().is_empty()
+        && 題.len() <= LINK_CARD_TITLE_MAX
+        && 説明.len() <= LINK_CARD_DESC_MAX
+        && サイト.len() <= LINK_CARD_SITE_MAX
+        && !壊す(題)
+        && !壊す(サイト)
+        && !説明.chars().any(|c| c.is_control() && c != '\n')
+        && 画像.len() <= LINK_CARD_IMAGE_MAX;
+    if !正しい {
+        return Err(Error::Malformed);
+    }
+    if 画像.is_empty() {
+        return Ok(());
+    }
+    let 型 = [
+        ("image/jpeg", &[0xFF, 0xD8, 0xFF][..]),
+        ("image/png", b"\x89PNG"),
+        ("image/gif", b"GIF8"),
+        ("image/webp", b"RIFF"),
+    ]
+    .into_iter()
+    .find(|(_, 頭)| 画像.starts_with(頭))
+    .map(|(型, _)| 型)
+    .ok_or(Error::Malformed)?;
+    画像を検める(型, 画像)
+}
+
+/// `[差出人 32][行の印 32][URL の長さ 2][URL][題の長さ 2][題][説明の長さ 2][説明][サイトの長さ 1][サイト][絵]`
+fn リンクの札を詰める(
+    from: &PublicKey,
+    行: &[u8; 32],
+    欄: [&String; 4],
+    画像: &[u8],
+) -> Result<Vec<u8>, Error> {
+    let [url, 題, 説明, サイト] = 欄.map(String::as_str);
+    リンクの札を検める([url, 題, 説明, サイト], 画像)?;
+    let mut 荷物 =
+        Vec::with_capacity(71 + url.len() + 題.len() + 説明.len() + サイト.len() + 画像.len());
+    荷物.extend_from_slice(&from.to_bytes());
+    荷物.extend_from_slice(行);
+    for 字 in [url, 題, 説明] {
+        荷物.extend_from_slice(
+            &u16::try_from(字.len())
+                .map_err(|_| Error::Malformed)?
+                .to_be_bytes(),
+        );
+        荷物.extend_from_slice(字.as_bytes());
+    }
+    荷物.push(u8::try_from(サイト.len()).map_err(|_| Error::Malformed)?);
+    荷物.extend_from_slice(サイト.as_bytes());
+    荷物.extend_from_slice(画像);
+    Ok(荷物)
+}
+
+/// [`リンクの札を詰める`] の逆。**組み立てる側と同じ検めをする**（相手が守る保証は無い）。
+fn リンクの札を読む(meeting: MeetingId, 荷物: &[u8]) -> Result<Notice, Error> {
+    let 鍵: [u8; 32] = 荷物
+        .get(..32)
+        .ok_or(Error::Malformed)?
+        .try_into()
+        .map_err(|_| Error::Malformed)?;
+    let from = PublicKey::from_bytes(鍵).map_err(|_| Error::Malformed)?;
+    let 行: [u8; 32] = 荷物
+        .get(32..64)
+        .ok_or(Error::Malformed)?
+        .try_into()
+        .map_err(|_| Error::Malformed)?;
+    let mut 位置 = 64;
+    let mut 切る = |幅: usize| -> Result<String, Error> {
+        let 長さ = match 幅 {
+            2 => usize::from(u16::from_be_bytes(
+                荷物
+                    .get(位置..位置 + 2)
+                    .ok_or(Error::Malformed)?
+                    .try_into()
+                    .map_err(|_| Error::Malformed)?,
+            )),
+            _ => usize::from(*荷物.get(位置).ok_or(Error::Malformed)?),
+        };
+        let 欄 = 荷物
+            .get(位置 + 幅..位置 + 幅 + 長さ)
+            .ok_or(Error::Malformed)?;
+        位置 += 幅 + 長さ;
+        String::from_utf8(欄.to_vec()).map_err(|_| Error::Malformed)
+    };
+    let (url, 題, 説明, サイト) = (切る(2)?, 切る(2)?, 切る(2)?, 切る(1)?);
+    let 画像 = 荷物[位置..].to_vec();
+    リンクの札を検める(
+        [url.as_str(), 題.as_str(), 説明.as_str(), サイト.as_str()],
+        &画像,
+    )?;
+    Ok(Notice::リンクの札 {
+        meeting,
+        from,
+        行,
+        url,
+        題,
+        説明,
+        サイト,
+        画像,
     })
 }
 

@@ -2481,6 +2481,8 @@ pub(crate) async fn 流す(
         添え物.push(知らせ);
     }
     let 渡せたか = 皆へ順に渡す(面々, 添え物, &文字, 線を待てる).await;
+    // **リンクの札**（0.1.75）。発言を配り終えてから、別の仕事で URL の先を読みに行く（待たせない）
+    crate::link_card::作って配る(app, &文字);
     let 部屋の主催 = bridge.主催たち.lock().await.get(&meeting).copied();
     let 主催だ = crate::roster_sync::主催か(部屋の主催.as_ref(), &自分);
     let 主催へ渡せた = 渡せたか

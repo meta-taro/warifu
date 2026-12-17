@@ -134,6 +134,8 @@ mod reply;
 mod claimed;
 mod seen_seats;
 mod sent_at;
+// **リンクの札**（0.1.75）。発言の URL の先の題と絵を、送った機械だけが読んで配る
+mod link_card;
 mod room_group;
 mod login_book;
 mod login_give;
@@ -3601,6 +3603,20 @@ fn 汲む(
                         sent_at::届いた(&app, peer, &notice, 主催).await;
                         continue;
                     }
+                    // **リンクの札**（0.1.75）。**名簿は動かさない。**差出人の確かめは文字と同じ。主催なら面々へ配る
+                    if let Notice::リンクの札 { meeting, from, .. } = &notice {
+                        let 部屋の主催 = 主催たち.lock().await.get(meeting).copied();
+                        if !roster_sync::配られた発言を通すか(from, &peer, &me, 部屋の主催.as_ref()) {
+                            記録!("受信: リンクの札の差出人が経路の相手と違う。捨てた");
+                            continue;
+                        }
+                        if !conferences.lock().await.contains_key(meeting) {
+                            continue;
+                        }
+                        let 主催 = roster_sync::主催か(部屋の主催.as_ref(), &me);
+                        link_card::届いた(&app, peer, &notice, 主催).await;
+                        continue;
+                    }
                     // **話し手の場所**（0.1.52）。差出人の確かめは文字と同じ。主催なら面々へ配る
                     if let Notice::話し手の場所 { meeting, from, .. } = &notice {
                         let 部屋の主催 = 主催たち.lock().await.get(meeting).copied();
@@ -5004,6 +5020,7 @@ fn log(message: String) {
 /// 残すのは画面の会話（`chat_keep`・0.1.44）。ここは送るだけで、何も置かない。
 #[tauri::command]
 async fn send_text(
+    app: AppHandle,
     bridge: State<'_, Bridge>,
     body: String,
     to: Option<String>,
@@ -5161,6 +5178,8 @@ async fn send_text(
     }
     // 届かない相手が居ても止めない。**送る側を待たせない**（詰まった線は諦める・0.1.63）
     desk::添え物を配る(&送り先, &文).await;
+    // **リンクの札**（0.1.75）。発言を配り終えてから、別の仕事で URL の先を読みに行く（待たせない）
+    link_card::作って配る(&app, &文);
     // **その部屋で呼ばれていた行は、返事を書いたので受けた**（D130）
     ack::人が返事を書いた(&bridge, meeting).await;
     // **行の印を画面へ返す**（D130）。呼んだ相手から受けたが来たら、この行の横に出す
@@ -5967,6 +5986,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            link_card::link_cards,
             mail_rule::mail_rules,
             mail_rule::mail_rule_approve,
             mail_rule::mail_rule_remove,

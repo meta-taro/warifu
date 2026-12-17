@@ -33,6 +33,8 @@
   import { 写しか, 写しの名, 呼べる名に広げる, 候補を入れる, 候補を出す, 宛ての名, 宛てられたか, 頭の呼びを外す, 全員の呼び, 組の候補, 組で呼ばれる名, 当たらない呼び, 近い名, type 打ちかけ, type 部屋の組 as 組の型 } from './mention';
   import { 受けを見る, 受ける押し所を出すか } from './ack';
   import { 反応の組, 反応をまとめる } from './react';
+  import { サイトの名 } from './link-card';
+  import { openLink } from '$lib/bridge';
   import { 画像をまとめる } from './pic-run';
   import {
     キーの向き,
@@ -810,6 +812,11 @@
     e.preventDefault();
     return true;
   }
+
+  /** **リンクの札を押した**（0.1.75）。既定のブラウザで開く。開けなければ記録に残すだけ */
+  function リンクを開く(先: string) {
+    void openLink(先).catch((err: unknown) => console.warn(`繋ぎを開けませんでした: ${String(err)}`));
+  }
 </script>
 
 {#snippet 行を描く(j: number)}
@@ -941,6 +948,17 @@
           {#if 長い}
             <button type="button" class="more" aria-expanded={開いた.has(i)} onclick={() => 開け閉め(i)}
               >{t(開いた.has(i) ? 'chat.less' : 'chat.more')}</button
+            >
+          {/if}
+          {#if line.リンク}
+            {@const 札 = line.リンク}
+            <!-- **リンクの札**（0.1.75）。作ったのは送った機械。押すと既定のブラウザで開く -->
+            <button type="button" class="link-card" title={札.url} onclick={() => リンクを開く(札.url)}
+              >{#if 札.絵}<img class="link-card-pic" src={札.絵} alt="" />{/if}<span class="link-card-text"
+                ><span class="link-card-site" title={サイトの名(札)}>{サイトの名(札)}</span><b class="link-card-title" title={札.題}
+                  >{札.題}</b
+                >{#if 札.説明}<span class="link-card-desc" title={札.説明}>{札.説明}</span>{/if}</span
+              ></button
             >
           {/if}
           {#if 塊の絵}
@@ -2177,6 +2195,60 @@
     color: var(--text-tertiary);
   }
   /* 返信の添え。吹き出しの上に小さく、元の発言の差出人と頭 */
+  /* **リンクの札**（0.1.75）。吹き出しの下に、絵と題と説明 */
+  .link-card {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    max-width: min(100%, 420px);
+    margin-top: 4px;
+    padding: 6px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    text-align: left;
+    cursor: pointer;
+    overflow: hidden;
+  }
+  .link-card:hover {
+    border-color: var(--text-tertiary);
+  }
+  .link-card-pic {
+    flex: none;
+    width: 96px;
+    height: 72px;
+    object-fit: cover;
+    border-radius: var(--radius-sm);
+  }
+  .link-card-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .link-card-site {
+    color: var(--text-secondary);
+    font-size: var(--text-xs-size);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .link-card-title {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .link-card-desc {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    color: var(--text-secondary);
+    font-size: var(--text-xs-size);
+    overflow: hidden;
+  }
   .quote {
     display: flex;
     align-items: center;

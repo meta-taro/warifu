@@ -63,6 +63,12 @@ tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
 # **QR を作る**（D79）。目の前の相手に読ませる用
 fast_qr = { version = "0.14", default-features = false, features = ["svg"] }
+# **リンクの札**（0.1.75・`link_card`）。発言に書いた URL の先を、送った機械だけが読む。
+# 更新の確かめ（updater）が既に使っている版と TLS（rustls・ring）をそのまま使い、供給元を増やさない
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
+# リンクの札の絵を、64 KiB に収まる大きさに縮める（docs/decisions.md「リンクの札の絵を縮める」）
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
 
 [profile.release]
 # 鍵を扱う側と同じ姿勢を保つ（root の Cargo.toml と揃える）
