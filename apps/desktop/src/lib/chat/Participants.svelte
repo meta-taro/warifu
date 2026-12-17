@@ -26,6 +26,8 @@
     戻っていない?: readonly { key: string; 秒: number }[];
     /** ［呼び戻す］を押した（0.1.74） */
     呼び戻す?: () => void;
+    /** **［画面を見る］を押した**（0.1.75）。相手の機械の鍵。見せるかは相手の機械が決める */
+    画面を見る?: (key: string) => void;
   }
 
   const {
@@ -38,6 +40,7 @@
     場所の帳 = {},
     戻っていない = [],
     呼び戻す,
+    画面を見る,
   }: Props = $props();
 
   const t = (key: MessageKey) => MESSAGES[locale][key];
@@ -69,6 +72,9 @@
             <!-- 名乗りが無ければ名前が「あなた（この PC の人）」なので、札を重ねない -->
             {#if p.自分 && 自分の名}<span class="chip">{t('contacts.me')}</span>{/if}
             {#if p.主催}<span class="chip host">{t('room.people.host')}</span>{/if}
+            {#if !p.自分 && 画面を見る}
+              <button type="button" class="btn quiet view" onclick={() => 画面を見る?.(p.key)}>{t('screen.view')}</button>
+            {/if}
           </div>
           {#if p.エージェントたち.length > 0}
             <ul class="agents">
@@ -163,6 +169,12 @@
     align-items: center;
     gap: var(--space-2);
     min-width: 0;
+  }
+  /* ［画面を見る］は名前の後ろ、行の右端へ寄せる */
+  .who .view {
+    margin-left: auto;
+    flex: none;
+    font-size: var(--text-xs-size);
   }
   .who :global(.face) {
     border-radius: 50%;

@@ -32,6 +32,8 @@ export const EVENT_REACT = 'warifu://react';
  * 作るのは送った機械。この機械で送った行の札も、相手から届いた札も、ここへ来る。
  */
 export const EVENT_LINK_CARD = 'warifu://linkcard';
+/** **画面を見る**（0.1.75）。`screen_share.rs` の `画面の様子`。 */
+export const EVENT_SCREEN = 'warifu://screen';
 /**
  * **この PC のこの機械から出た発言**（`[公開鍵, 中身, 時刻]`）。
  *
@@ -358,6 +360,15 @@ export const sendText = (
 export const chatAck = (room: string, line: string) => invoke<void>('chat_ack', { room, line });
 /** **控えてあるリンクの札**（0.1.75）。画面を開いたときに、行へ当て直す。 */
 export const linkCards = () => invoke<import('$lib/chat/link-card').届いた札[]>('link_cards');
+/** **相手の画面を見せてと頼む**（0.1.75）。直接の線が無ければ断られる（訳は人が読む文）。 */
+export const screenView = (peer: string, room: string) => invoke<void>('screen_view', { peer, room });
+/** **見るのをやめる**（0.1.75）。 */
+export const screenViewStop = () => invoke<void>('screen_view_stop');
+/** **見せるのをやめる**（0.1.75・帯の［止める］）。 */
+export const screenShareStop = () => invoke<void>('screen_share_stop');
+/** **いま見せている相手**（0.1.75・画面を開き直したときに帯を戻す）。 */
+export const screenShareState = () =>
+  invoke<import('$lib/screen/screen').画面の知らせ | null>('screen_share_state');
 /** **発言に反応を付ける・外す**（0.1.63）。返りは、いま付いているか。 */
 export const chatReact = (room: string, line: string, kind: string, on: boolean) =>
   invoke<boolean>('chat_react', { room, line, kind, on });

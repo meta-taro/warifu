@@ -104,6 +104,12 @@ pub const LINK_CARD_DESC_MAX: usize = 1000;
 pub const LINK_CARD_SITE_MAX: usize = 255;
 /// リンクの札の絵の大きさ（バイト）。顔と同じ 64 KiB。**送る側でも受ける側でも数える。**
 pub const LINK_CARD_IMAGE_MAX: usize = 64 * 1024;
+/// **画面を見る**（0.1.75）。任せた相手の機械の画面を、割符の窓で見る。
+const SCREEN: &str = "meeting.screen";
+/// 画面の 1 枚の大きさの上限（バイト）。JPEG だけ。**送る側でも受ける側でも数える。**
+pub const SCREEN_FRAME_MAX: usize = 400 * 1024;
+/// 断るときの訳の長さ（バイト）。
+pub const SCREEN_REASON_MAX: usize = 300;
 /// 預け物の便の荷の上限（バイト）。宛先 32 人分の封が収まる大きさ（画像と同じ）。
 pub const VAULT_MAX: usize = 512 * 1024;
 /// 顔の大きさの上限（バイト）。**送る側でも受ける側でも数える**（D15）。
@@ -633,6 +639,45 @@ pub enum Notice {
         /// 小さな絵（JPEG・PNG・WebP・GIF）。空でよい。[`LINK_CARD_IMAGE_MAX`] まで。
         画像: Vec<u8>,
     },
+    /// **画面を見る**（0.1.75）。見る側の頼み・見せる側の断り・画面の 1 枚・やめる。
+    ///
+    /// **直接の線でだけ運ぶ**（主催は配らない）。受けた機械は、差出人が線の相手で、`宛` が自分のときだけ読む。
+    /// 見せるかを決めるのは見せる側の機械で、その人が「任せる相手」にした機械にだけ見せる。
+    /// 古い版は知らない知らせとして読み飛ばす（頼んでも何も返らない）。
+    画面 {
+        /// どの会議か。
+        meeting: MeetingId,
+        /// 誰の機械が出したか（線の相手と同じでなければ受けない）。
+        from: PublicKey,
+        /// どの機械へか。
+        宛: PublicKey,
+        /// 何の知らせか。
+        種: 画面の種,
+    },
+}
+
+/// **画面を見る知らせの種類**（[`Notice::画面`]）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum 画面の種 {
+    /// 見る側から：画面を見せてほしい。
+    頼む,
+    /// 見せる側から：見せない。訳は人が読む 1 文（[`SCREEN_REASON_MAX`] まで）。
+    断る(String),
+    /// 見せる側から：画面の 1 枚（JPEG・[`SCREEN_FRAME_MAX`] まで）。
+    一枚(Vec<u8>),
+    /// どちらからでも：見る・見せるのをやめる。
+    止める,
+}
+
+impl 画面の種 {
+    fn 数(&self) -> u8 {
+        match self {
+            Self::頼む => 1,
+            Self::断る(_) => 2,
+            Self::一枚(_) => 3,
+            Self::止める => 4,
+        }
+    }
 }
 
 /// **どう受けたか**（[`Notice::受けた`]）。
@@ -696,7 +741,8 @@ impl Notice {
             | Self::送った時刻 { meeting, .. }
             | Self::顔 { meeting, .. }
             | Self::預け物 { meeting, .. }
-            | Self::リンクの札 { meeting, .. } => *meeting,
+            | Self::リンクの札 { meeting, .. }
+            | Self::画面 { meeting, .. } => *meeting,
             Self::Signal(s) => s.meeting(),
         }
     }
@@ -893,6 +939,7 @@ impl Notice {
                 LINK_CARD,
                 リンクの札を詰める(from, 行, [url, 題, 説明, サイト], 画像)?,
             ),
+            Self::画面 { from, 宛, 種, .. } => (SCREEN, 画面を詰める(from, 宛, 種)?),
             Self::預け物 { from, 宛, 荷, .. } => {
                 // `[出した機械 32][宛 32][荷]`
                 if 荷.is_empty() || 荷.len() > VAULT_MAX {
@@ -1072,6 +1119,7 @@ impl Notice {
             FACE => 顔を読む(meeting, 荷物),
             VAULT => 預け物を読む(meeting, 荷物),
             LINK_CARD => リンクの札を読む(meeting, 荷物),
+            SCREEN => 画面を読む(meeting, 荷物),
             KEY => {
                 // `[差出人 32][鍵]`。**組み立てる側と同じ検めをする**（相手が守る保証は無い）
                 let 頭: [u8; 32] = 荷物
@@ -1689,6 +1737,75 @@ fn リンクの札を詰める(
     荷物.extend_from_slice(サイト.as_bytes());
     荷物.extend_from_slice(画像);
     Ok(荷物)
+}
+
+/// 画面の知らせの中身が運べるか。**1 枚は JPEG だけ・訳は空にせず行を壊さない。**
+fn 画面の種を検める(種: &画面の種) -> Result<(), Error> {
+    match 種 {
+        画面の種::頼む | 画面の種::止める => Ok(()),
+        画面の種::断る(訳) => {
+            if 訳.is_empty() || 訳.len() > SCREEN_REASON_MAX || 訳.chars().any(char::is_control)
+            {
+                return Err(Error::Malformed);
+            }
+            Ok(())
+        }
+        画面の種::一枚(中身) => {
+            if 中身.len() > SCREEN_FRAME_MAX || !中身.starts_with(&[0xFF, 0xD8, 0xFF]) {
+                return Err(Error::Malformed);
+            }
+            Ok(())
+        }
+    }
+}
+
+/// `[出した機械 32][宛 32][種 1][中身]`。中身は、断るなら訳、1 枚なら JPEG、ほかは空。
+fn 画面を詰める(
+    from: &PublicKey, 宛: &PublicKey, 種: &画面の種
+) -> Result<Vec<u8>, Error> {
+    画面の種を検める(種)?;
+    let 中身: &[u8] = match 種 {
+        画面の種::断る(訳) => 訳.as_bytes(),
+        画面の種::一枚(絵) => 絵,
+        画面の種::頼む | 画面の種::止める => &[],
+    };
+    let mut 荷物 = Vec::with_capacity(65 + 中身.len());
+    荷物.extend_from_slice(&from.to_bytes());
+    荷物.extend_from_slice(&宛.to_bytes());
+    荷物.push(種.数());
+    荷物.extend_from_slice(中身);
+    Ok(荷物)
+}
+
+/// [`画面を詰める`] の逆。**組み立てる側と同じ検めをする。**知らない種は受けない。
+fn 画面を読む(meeting: MeetingId, 荷物: &[u8]) -> Result<Notice, Error> {
+    let 鍵を読む = |範囲: std::ops::Range<usize>| -> Result<PublicKey, Error> {
+        let 頭: [u8; 32] = 荷物
+            .get(範囲)
+            .ok_or(Error::Malformed)?
+            .try_into()
+            .map_err(|_| Error::Malformed)?;
+        PublicKey::from_bytes(頭).map_err(|_| Error::Malformed)
+    };
+    let from = 鍵を読む(0..32)?;
+    let 宛 = 鍵を読む(32..64)?;
+    let 数 = *荷物.get(64).ok_or(Error::Malformed)?;
+    let 中身 = &荷物[65..];
+    let 種 = match 数 {
+        1 | 4 if !中身.is_empty() => return Err(Error::Malformed),
+        1 => 画面の種::頼む,
+        4 => 画面の種::止める,
+        2 => 画面の種::断る(String::from_utf8(中身.to_vec()).map_err(|_| Error::Malformed)?),
+        3 => 画面の種::一枚(中身.to_vec()),
+        _ => return Err(Error::Malformed),
+    };
+    画面の種を検める(&種)?;
+    Ok(Notice::画面 {
+        meeting,
+        from,
+        宛,
+        種,
+    })
 }
 
 /// [`リンクの札を詰める`] の逆。**組み立てる側と同じ検めをする**（相手が守る保証は無い）。

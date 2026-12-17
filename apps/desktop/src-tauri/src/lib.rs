@@ -136,6 +136,7 @@ mod seen_seats;
 mod sent_at;
 // **リンクの札**（0.1.75）。発言の URL の先の題と絵を、送った機械だけが読んで配る
 mod link_card;
+mod screen_share;
 mod room_group;
 mod login_book;
 mod login_give;
@@ -3603,6 +3604,11 @@ fn 汲む(
                         sent_at::届いた(&app, peer, &notice, 主催).await;
                         continue;
                     }
+                    // **画面を見る**（0.1.75）。**直接の線でだけ読む**（主催は配らない）。確かめは `screen_share` の中
+                    if matches!(notice, Notice::画面 { .. }) {
+                        screen_share::届いた(&app, peer, notice.clone()).await;
+                        continue;
+                    }
                     // **リンクの札**（0.1.75）。**名簿は動かさない。**差出人の確かめは文字と同じ。主催なら面々へ配る
                     if let Notice::リンクの札 { meeting, from, .. } = &notice {
                         let 部屋の主催 = 主催たち.lock().await.get(meeting).copied();
@@ -5987,6 +5993,10 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             link_card::link_cards,
+            screen_share::screen_view,
+            screen_share::screen_view_stop,
+            screen_share::screen_share_stop,
+            screen_share::screen_share_state,
             mail_rule::mail_rules,
             mail_rule::mail_rule_approve,
             mail_rule::mail_rule_remove,

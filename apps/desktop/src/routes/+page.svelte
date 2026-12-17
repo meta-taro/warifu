@@ -62,6 +62,7 @@
   import ChatPanel from '$lib/chat/ChatPanel.svelte';
   import Reach from '$lib/chat/Reach.svelte';
   import Participants from '$lib/chat/Participants.svelte';
+  import ScreenShare from '$lib/screen/ScreenShare.svelte';
   import { 参加者を並べる } from '$lib/chat/participants';
   import { 出すか, 記録に足す, 閉じる, 閉じたから外す, type 知らせの行 } from '$lib/ui/notices';
   import { 画面の写しを書く } from '$lib/chat/snapshot';
@@ -921,6 +922,8 @@
   let 会話を戻した = $state(false);
   /** いま居るルームの id（Rust 側が持っている）。 */
   let いまのルーム = $state<string | null>(null);
+  /** **画面を見る**（0.1.75）。見る窓と見せている帯 */
+  let 画面の窓: ReturnType<typeof ScreenShare> | undefined = $state();
   /** **このルームで戻っていない人**（0.1.74）。30 秒ごとに読み直す */
   let 戻っていない人たち = $state<戻っていない人[]>([]);
   async function 戻っていない人を読む() {
@@ -3818,6 +3821,9 @@
   **黙って入れ替えない。**何が変わるかを見せてから、人が押す。
   更新は**アプリを差し替える**操作なので、押した人が中身を知っていること。
 -->
+<!-- **画面を見る**（0.1.75）。見せている帯と、見る窓 -->
+<ScreenShare bind:this={画面の窓} {locale} 名={画面での名} />
+
 {#if 更新}
   <div class="updated" role="status">
     <p class="what">{format(t('update.available'), { version: 更新.版 })}</p>
@@ -4976,6 +4982,7 @@
             場所の帳={話し手の場所.帳}
             戻っていない={戻っていない人たち}
             呼び戻す={() => void 戻っていない人を呼び戻す()}
+            画面を見る={いまのルーム ? (key) => 画面の窓?.見る(key, いまのルーム ?? '') : undefined}
           />
           <!--
             **部屋の預け物**（0.1.68）。対象者の人だけが見る。値は［見る］を押したときだけ。

@@ -589,6 +589,15 @@ export type MessageKey =
   | 'room.absent.hours'
   | 'room.absent.recall'
   | 'room.absent.hint'
+  | 'screen.view'
+  | 'screen.viewTitle'
+  | 'screen.waiting'
+  | 'screen.close'
+  | 'screen.refused'
+  | 'screen.stopped'
+  | 'screen.sharing'
+  | 'screen.stop'
+  | 'screen.sendFailed'
   | 'room.people.host'
   | 'room.people.hint'
   | 'room.back'
@@ -1548,6 +1557,15 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'room.absent.minutes': '{n} 分',
     'room.absent.hours': '{n} 時間',
     'room.absent.recall': '呼び戻す',
+    'screen.view': '画面を見る',
+    'screen.viewTitle': '{name} の画面',
+    'screen.waiting': '相手の割符の返事を待っています。相手が古い版なら返事は来ません。',
+    'screen.close': '閉じる',
+    'screen.refused': '見せてもらえませんでした：{reason}',
+    'screen.stopped': '相手が画面を見せるのをやめました。',
+    'screen.sharing': '画面を見せています：{name}',
+    'screen.stop': '止める',
+    'screen.sendFailed': '頼みを送れませんでした：{reason}',
     'room.absent.hint': '線が切れたまま戻っていません。抜けてはいません。［呼び戻す］で、この機械から呼びに行きます（別の網にいるときは、中継が要ります）。',
     'room.people.host': '主催',
     'room.people.hint': '相手の機械のエージェントは、このルームで話した分だけ出ます。',
@@ -2412,6 +2430,15 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'room.absent.minutes': '{n} min',
     'room.absent.hours': '{n} h',
     'room.absent.recall': 'Call back',
+    'screen.view': 'View screen',
+    'screen.viewTitle': '{name}\'s screen',
+    'screen.waiting': 'Waiting for their warifu to answer. An older version will not answer.',
+    'screen.close': 'Close',
+    'screen.refused': 'They did not share their screen: {reason}',
+    'screen.stopped': 'They stopped sharing their screen.',
+    'screen.sharing': 'Sharing your screen with {name}',
+    'screen.stop': 'Stop',
+    'screen.sendFailed': 'Could not send the request: {reason}',
     'room.absent.hint': 'Their connection dropped and they have not come back. They did not leave. Call back reaches out from this machine (a relay is needed if they are on another network).',
     'room.people.host': 'host',
     'room.people.hint': 'Agents on other machines appear once they speak in this room.',
@@ -3273,6 +3300,15 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'room.absent.minutes': '{n} 分钟',
     'room.absent.hours': '{n} 小时',
     'room.absent.recall': '叫回来',
+    'screen.view': '查看屏幕',
+    'screen.viewTitle': '{name} 的屏幕',
+    'screen.waiting': '正在等待对方的割符回复。对方是旧版本时不会回复。',
+    'screen.close': '关闭',
+    'screen.refused': '对方没有共享屏幕：{reason}',
+    'screen.stopped': '对方停止了共享屏幕。',
+    'screen.sharing': '正在向 {name} 显示屏幕',
+    'screen.stop': '停止',
+    'screen.sendFailed': '无法发送请求：{reason}',
     'room.absent.hint': '连接断了，还没回来。并没有退出。点［叫回来］会从这台机器去叫（对方在别的网络时需要中继）。',
     'room.people.host': '主持',
     'room.people.hint': '其他电脑上的智能体，在这个房间说过话后才会显示。',
@@ -4138,6 +4174,15 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'room.absent.minutes': '{n}분',
     'room.absent.hours': '{n}시간',
     'room.absent.recall': '다시 부르기',
+    'screen.view': '화면 보기',
+    'screen.viewTitle': '{name}의 화면',
+    'screen.waiting': '상대 와리후의 응답을 기다리고 있습니다. 상대가 이전 버전이면 응답이 오지 않습니다.',
+    'screen.close': '닫기',
+    'screen.refused': '화면을 보여 주지 않았습니다: {reason}',
+    'screen.stopped': '상대가 화면 보여 주기를 멈췄습니다.',
+    'screen.sharing': '화면을 보여 주고 있습니다: {name}',
+    'screen.stop': '멈추기',
+    'screen.sendFailed': '요청을 보내지 못했습니다: {reason}',
     'room.absent.hint': '연결이 끊긴 채 돌아오지 않았습니다. 나간 것은 아닙니다. [다시 부르기]로 이 기기에서 부르러 갑니다(다른 네트워크에 있으면 중계가 필요합니다).',
     'room.people.host': '주최',
     'room.people.hint': '다른 기기의 에이전트는 이 룸에서 말한 뒤에 나옵니다.',

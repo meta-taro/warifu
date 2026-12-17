@@ -731,6 +731,15 @@ schedule.save	Save	置く	保存	저장
 schedule.time	Start	始まり	开始	시작				
 schedule.title	Schedule	予定	日程	일정				
 schedule.what	What it is	何の予定か	是什么日程	무슨 일정인지				
+screen.close	Close	閉じる	关闭	닫기				
+screen.refused	They did not share their screen: {reason}	見せてもらえませんでした：{reason}	对方没有共享屏幕：{reason}	화면을 보여 주지 않았습니다: {reason}				
+screen.sendFailed	Could not send the request: {reason}	頼みを送れませんでした：{reason}	无法发送请求：{reason}	요청을 보내지 못했습니다: {reason}				
+screen.sharing	Sharing your screen with {name}	画面を見せています：{name}	正在向 {name} 显示屏幕	화면을 보여 주고 있습니다: {name}				
+screen.stop	Stop	止める	停止	멈추기				
+screen.stopped	They stopped sharing their screen.	相手が画面を見せるのをやめました。	对方停止了共享屏幕。	상대가 화면 보여 주기를 멈췄습니다.				
+screen.view	View screen	画面を見る	查看屏幕	화면 보기				
+screen.viewTitle	{name}'s screen	{name} の画面	{name} 的屏幕	{name}의 화면				
+screen.waiting	Waiting for their warifu to answer. An older version will not answer.	相手の割符の返事を待っています。相手が古い版なら返事は来ません。	正在等待对方的割符回复。对方是旧版本时不会回复。	상대 와리후의 응답을 기다리고 있습니다. 상대가 이전 버전이면 응답이 오지 않습니다.				
 secret.add	Deposit	預ける	寄存	맡기기				
 secret.add.title	Deposit a new value	新しく預ける	寄存新的值	새 값 맡기기				
 secret.ask	{who} wants to take a shared secret	{who} が預け物を取り出したいと言っています	{who} 想取出一项寄存	{who} 이(가) 맡긴 값을 꺼내려고 합니다				
