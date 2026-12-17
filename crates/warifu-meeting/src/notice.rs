@@ -110,6 +110,10 @@ const SCREEN: &str = "meeting.screen";
 pub const SCREEN_FRAME_MAX: usize = 400 * 1024;
 /// 断るときの訳の長さ（バイト）。
 pub const SCREEN_REASON_MAX: usize = 300;
+/// 操作で送るキーの名の長さ（バイト・ASCII）。`Enter`・`ArrowLeft`・`F12`・`a` など。
+pub const SCREEN_KEY_MAX: usize = 32;
+/// 操作で一度に送る文字の長さ（バイト）。日本語の変換を確定した 1 回分が収まる長さ。
+pub const SCREEN_TEXT_MAX: usize = 1000;
 /// 預け物の便の荷の上限（バイト）。宛先 32 人分の封が収まる大きさ（画像と同じ）。
 pub const VAULT_MAX: usize = 512 * 1024;
 /// 顔の大きさの上限（バイト）。**送る側でも受ける側でも数える**（D15）。
@@ -667,6 +671,16 @@ pub enum 画面の種 {
     一枚(Vec<u8>),
     /// どちらからでも：見る・見せるのをやめる。
     止める,
+    /// 見る側から：マウスとキーで操作させてほしい（見ている間だけ）。
+    操作を頼む,
+    /// 見せる側から：操作を受け付け始めた。
+    操作を始めた,
+    /// 見せる側から：操作させない。訳は人が読む 1 文（[`SCREEN_REASON_MAX`] まで）。見るのは続く。
+    操作を断る(String),
+    /// どちらからでも：操作をやめる（見るのは続く）。
+    操作をやめる,
+    /// 見る側から：マウスかキーの 1 つ。
+    入力(画面の入力),
 }
 
 impl 画面の種 {
@@ -676,8 +690,84 @@ impl 画面の種 {
             Self::断る(_) => 2,
             Self::一枚(_) => 3,
             Self::止める => 4,
+            Self::操作を頼む => 5,
+            Self::操作を始めた => 6,
+            Self::操作を断る(_) => 7,
+            Self::操作をやめる => 8,
+            Self::入力(_) => 9,
         }
     }
+}
+
+/// **操作のマウスのボタン**（[`画面の入力::ボタン`]）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum 押すボタン {
+    /// 左（主のボタン）。
+    左,
+    /// 右。
+    右,
+    /// 真ん中。
+    中,
+}
+
+/// **キーと一緒に押している修飾キー**（[`画面の入力::キー`] の `修飾`・ビットの和）。
+///
+/// `主` は「ショートカットの主のキー」（mac の command・Windows の Ctrl）。見る側の機械で押した主のキーを、
+/// 見せる側の機械の主のキーとして押す（Windows のノート PC から mac を操作しても、Ctrl+C が command+C になる）。
+pub mod 修飾 {
+    /// Shift。
+    pub const SHIFT: u8 = 1;
+    /// Ctrl（mac では control。主のキーとしての Ctrl は [`主`] で送る）。
+    pub const CONTROL: u8 = 2;
+    /// Alt（mac では option）。
+    pub const ALT: u8 = 4;
+    /// Windows キー・mac の command（主のキーとしての command は [`主`] で送る）。
+    pub const META: u8 = 8;
+    /// ショートカットの主のキー（mac の command・Windows の Ctrl）。
+    pub const 主: u8 = 16;
+    /// 知っているビットのすべて。
+    pub const すべて: u8 = SHIFT | CONTROL | ALT | META | 主;
+}
+
+/// **操作の入力 1 つ**（[`画面の種::入力`]）。座標は見せている画面の幅と高さを 0〜65535 にしたもの。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum 画面の入力 {
+    /// マウスを動かす。
+    動かす {
+        /// 横（0 が左端・65535 が右端）。
+        x: u16,
+        /// 縦（0 が上端・65535 が下端）。
+        y: u16,
+    },
+    /// マウスのボタンを押す・離す（その場所で）。
+    ボタン {
+        /// 押すなら真、離すなら偽。
+        押す: bool,
+        /// どのボタンか。
+        ボタン: 押すボタン,
+        /// 横。
+        x: u16,
+        /// 縦。
+        y: u16,
+    },
+    /// ホイールを回す（目盛りの数。縦は下へが正、横は右へが正）。
+    回す {
+        /// 縦。
+        縦: i16,
+        /// 横。
+        横: i16,
+    },
+    /// 特別なキー（`Enter`・矢印・`F1` など）か、修飾キーと一緒に押す文字のキーを 1 回打つ。
+    ///
+    /// 押したまま・離すは送らない（取り残された修飾キーが、見せる側の機械に残らないように）。
+    キー {
+        /// キーの名（ASCII・[`SCREEN_KEY_MAX`] まで）。
+        名: String,
+        /// 一緒に押している修飾キー（[`修飾`] のビットの和）。
+        修飾: u8,
+    },
+    /// 文字を打つ（日本語の変換を確定したものもそのまま・[`SCREEN_TEXT_MAX`] まで）。改行は `Enter` のキーで送る。
+    文字(String),
 }
 
 /// **どう受けたか**（[`Notice::受けた`]）。
@@ -1742,8 +1832,13 @@ fn リンクの札を詰める(
 /// 画面の知らせの中身が運べるか。**1 枚は JPEG だけ・訳は空にせず行を壊さない。**
 fn 画面の種を検める(種: &画面の種) -> Result<(), Error> {
     match 種 {
-        画面の種::頼む | 画面の種::止める => Ok(()),
-        画面の種::断る(訳) => {
+        画面の種::頼む
+        | 画面の種::止める
+        | 画面の種::操作を頼む
+        | 画面の種::操作を始めた
+        | 画面の種::操作をやめる => Ok(()),
+        画面の種::入力(入力) => 入力を検める(入力),
+        画面の種::断る(訳) | 画面の種::操作を断る(訳) => {
             if 訳.is_empty() || 訳.len() > SCREEN_REASON_MAX || 訳.chars().any(char::is_control)
             {
                 return Err(Error::Malformed);
@@ -1759,15 +1854,140 @@ fn 画面の種を検める(種: &画面の種) -> Result<(), Error> {
     }
 }
 
-/// `[出した機械 32][宛 32][種 1][中身]`。中身は、断るなら訳、1 枚なら JPEG、ほかは空。
+/// 操作の入力が運べるか。**キーの名は ASCII の見える字だけ・文字は空にせず行を壊さない。**
+fn 入力を検める(入力: &画面の入力) -> Result<(), Error> {
+    match 入力 {
+        画面の入力::動かす { .. } | 画面の入力::ボタン { .. } | 画面の入力::回す { .. } => {
+            Ok(())
+        }
+        画面の入力::キー { 名, 修飾 } => {
+            if 名.is_empty()
+                || 名.len() > SCREEN_KEY_MAX
+                || !名.bytes().all(|b| b.is_ascii_graphic())
+                || *修飾 & !修飾::すべて != 0
+            {
+                return Err(Error::Malformed);
+            }
+            Ok(())
+        }
+        画面の入力::文字(字) => {
+            if 字.is_empty() || 字.len() > SCREEN_TEXT_MAX || 字.chars().any(char::is_control) {
+                return Err(Error::Malformed);
+            }
+            Ok(())
+        }
+    }
+}
+
+fn ボタンの数(ボタン: 押すボタン) -> u8 {
+    match ボタン {
+        押すボタン::左 => 0,
+        押すボタン::右 => 1,
+        押すボタン::中 => 2,
+    }
+}
+
+/// `[入力の種 1][中身]`。動かす `[x 2][y 2]`・ボタン `[押す 1][ボタン 1][x 2][y 2]`・回す `[縦 2][横 2]`・
+/// キー `[修飾 1][名]`・文字 `[字]`（数はどれも大きい桁から）。
+fn 入力を詰める(入力: &画面の入力) -> Vec<u8> {
+    let mut 塊 = Vec::new();
+    match 入力 {
+        画面の入力::動かす { x, y } => {
+            塊.push(1);
+            塊.extend_from_slice(&x.to_be_bytes());
+            塊.extend_from_slice(&y.to_be_bytes());
+        }
+        画面の入力::ボタン {
+            押す, ボタン, x, y
+        } => {
+            塊.push(2);
+            塊.push(u8::from(*押す));
+            塊.push(ボタンの数(*ボタン));
+            塊.extend_from_slice(&x.to_be_bytes());
+            塊.extend_from_slice(&y.to_be_bytes());
+        }
+        画面の入力::回す { 縦, 横 } => {
+            塊.push(3);
+            塊.extend_from_slice(&縦.to_be_bytes());
+            塊.extend_from_slice(&横.to_be_bytes());
+        }
+        画面の入力::キー { 名, 修飾 } => {
+            塊.push(4);
+            塊.push(*修飾);
+            塊.extend_from_slice(名.as_bytes());
+        }
+        画面の入力::文字(字) => {
+            塊.push(5);
+            塊.extend_from_slice(字.as_bytes());
+        }
+    }
+    塊
+}
+
+/// [`入力を詰める`] の逆。**長さが合わない・知らない種は受けない。**
+fn 入力を読む(塊: &[u8]) -> Result<画面の入力, Error> {
+    let (&種, 中) = 塊.split_first().ok_or(Error::Malformed)?;
+    let 二つ = |i: usize| -> Result<[u8; 2], Error> {
+        中.get(i..i + 2)
+            .ok_or(Error::Malformed)?
+            .try_into()
+            .map_err(|_| Error::Malformed)
+    };
+    let 入力 = match (種, 中.len()) {
+        (1, 4) => 画面の入力::動かす {
+            x: u16::from_be_bytes(二つ(0)?),
+            y: u16::from_be_bytes(二つ(2)?),
+        },
+        (2, 6) => 画面の入力::ボタン {
+            押す: match 中[0] {
+                0 => false,
+                1 => true,
+                _ => return Err(Error::Malformed),
+            },
+            ボタン: match 中[1] {
+                0 => 押すボタン::左,
+                1 => 押すボタン::右,
+                2 => 押すボタン::中,
+                _ => return Err(Error::Malformed),
+            },
+            x: u16::from_be_bytes(二つ(2)?),
+            y: u16::from_be_bytes(二つ(4)?),
+        },
+        (3, 4) => 画面の入力::回す {
+            縦: i16::from_be_bytes(二つ(0)?),
+            横: i16::from_be_bytes(二つ(2)?),
+        },
+        (4, n) if n >= 1 => 画面の入力::キー {
+            修飾: 中[0],
+            名: String::from_utf8(中[1..].to_vec()).map_err(|_| Error::Malformed)?,
+        },
+        (5, _) => {
+            画面の入力::文字(String::from_utf8(中.to_vec()).map_err(|_| Error::Malformed)?)
+        }
+        _ => return Err(Error::Malformed),
+    };
+    入力を検める(&入力)?;
+    Ok(入力)
+}
+
+/// `[出した機械 32][宛 32][種 1][中身]`。中身は、断るなら訳、1 枚なら JPEG、入力なら [`入力を詰める`]、ほかは空。
 fn 画面を詰める(
     from: &PublicKey, 宛: &PublicKey, 種: &画面の種
 ) -> Result<Vec<u8>, Error> {
     画面の種を検める(種)?;
+    let 入力の塊;
     let 中身: &[u8] = match 種 {
-        画面の種::断る(訳) => 訳.as_bytes(),
+        画面の種::断る(訳) | 画面の種::操作を断る(訳) => 訳.as_bytes(),
         画面の種::一枚(絵) => 絵,
-        画面の種::頼む | 画面の種::止める => &[],
+        画面の種::入力(入力) => {
+            入力の塊 = 入力を詰める(入力);
+            &入力の塊
+        }
+        画面の種::頼む
+        | 画面の種::止める
+        | 画面の種::操作を頼む
+        | 画面の種::操作を始めた
+        | 画面の種::操作をやめる => &[],
     };
     let mut 荷物 = Vec::with_capacity(65 + 中身.len());
     荷物.extend_from_slice(&from.to_bytes());
@@ -1792,11 +2012,18 @@ fn 画面を読む(meeting: MeetingId, 荷物: &[u8]) -> Result<Notice, Error> {
     let 数 = *荷物.get(64).ok_or(Error::Malformed)?;
     let 中身 = &荷物[65..];
     let 種 = match 数 {
-        1 | 4 if !中身.is_empty() => return Err(Error::Malformed),
+        1 | 4 | 5 | 6 | 8 if !中身.is_empty() => return Err(Error::Malformed),
         1 => 画面の種::頼む,
         4 => 画面の種::止める,
+        5 => 画面の種::操作を頼む,
+        6 => 画面の種::操作を始めた,
+        8 => 画面の種::操作をやめる,
         2 => 画面の種::断る(String::from_utf8(中身.to_vec()).map_err(|_| Error::Malformed)?),
+        7 => 画面の種::操作を断る(
+            String::from_utf8(中身.to_vec()).map_err(|_| Error::Malformed)?,
+        ),
         3 => 画面の種::一枚(中身.to_vec()),
+        9 => 画面の種::入力(入力を読む(中身)?),
         _ => return Err(Error::Malformed),
     };
     画面の種を検める(&種)?;

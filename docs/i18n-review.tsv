@@ -732,6 +732,14 @@ schedule.time	Start	始まり	开始	시작
 schedule.title	Schedule	予定	日程	일정				
 schedule.what	What it is	何の予定か	是什么日程	무슨 일정인지				
 screen.close	Close	閉じる	关闭	닫기				
+screen.control	Control	操作する	操作	조작하기				
+screen.controlAsking	Waiting for them to allow control	操作の返事を待っています	正在等待对方允许操作	조작 허가를 기다리고 있습니다				
+screen.controlHint	Your mouse and keys go to their machine only while the pointer is over the picture.	絵の上にマウスを置いている間だけ、マウスとキーを相手の機械へ送ります。	只有鼠标放在画面上时，鼠标和按键才会发送到对方的机器。	마우스를 화면 위에 올려 둔 동안에만 마우스와 키를 상대 기기로 보냅니다.		送るのはマウスが絵の上にある間だけ、と読めること。		
+screen.controlRefused	They did not allow control: {reason}	操作させてもらえませんでした：{reason}	对方不允许操作：{reason}	조작을 허락받지 못했습니다: {reason}				
+screen.controlled	Sharing your screen and being controlled by {name}	画面を見せて、操作されています：{name}	正在显示屏幕，并被 {name} 操作	화면을 보여 주고 {name}이(가) 조작하고 있습니다	★	見せる側の帯。操作されていることが一目で分かること（見せているだけ、と読ませない）。		
+screen.controlling	Controlling	操作中	正在操作	조작 중				
+screen.lost	The screen stopped arriving (their warifu stopped, or the connection dropped).	画面が届かなくなりました（相手の割符が止まったか、線が切れました）。	屏幕不再传来（对方的割符停止了，或者连接断开了）。	화면이 더 이상 오지 않습니다(상대 와리후가 멈췄거나 연결이 끊겼습니다).				
+screen.noAnswer	Their warifu is too old, or you are not connected to it directly.	相手の割符が古いか、直接つながっていません。	对方的割符版本太旧，或者没有直接连接。	상대 와리후가 이전 버전이거나 직접 연결되어 있지 않습니다.				
 screen.refused	They did not share their screen: {reason}	見せてもらえませんでした：{reason}	对方没有共享屏幕：{reason}	화면을 보여 주지 않았습니다: {reason}				
 screen.sendFailed	Could not send the request: {reason}	頼みを送れませんでした：{reason}	无法发送请求：{reason}	요청을 보내지 못했습니다: {reason}				
 screen.sharing	Sharing your screen with {name}	画面を見せています：{name}	正在向 {name} 显示屏幕	화면을 보여 주고 있습니다: {name}				

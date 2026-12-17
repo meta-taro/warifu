@@ -62,7 +62,8 @@ pub use notice::{
     FACE_MAX, GROUP_MEMBERS_MAX, GROUP_NAME_MAX, IMAGE_MAX, INK_MAX, KEY_MAX, LINK_CARD_DESC_MAX,
     LINK_CARD_IMAGE_MAX, LINK_CARD_SITE_MAX, LINK_CARD_TITLE_MAX, LINK_CARD_URL_MAX, Notice,
     PRESENCE_MAX, REACT_KIND_MAX, ROOM_NAME_MAX, ROOM_PURPOSE_MAX, SCREEN_FRAME_MAX,
-    SCREEN_REASON_MAX, VAULT_MAX, エージェントの扱い, 受け方, 画面の種, 部屋の使い道を検める,
+    SCREEN_KEY_MAX, SCREEN_REASON_MAX, SCREEN_TEXT_MAX, VAULT_MAX, エージェントの扱い, 修飾,
+    受け方, 押すボタン, 画面の入力, 画面の種, 部屋の使い道を検める,
 };
 // **`Notice::Link` が `Report` を持っているので、ここから辿れないといけない。**
 // 2026-09-17 まで再公開しておらず、**公開の enum に入っているのに

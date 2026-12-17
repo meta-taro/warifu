@@ -598,6 +598,14 @@ export type MessageKey =
   | 'screen.sharing'
   | 'screen.stop'
   | 'screen.sendFailed'
+  | 'screen.noAnswer'
+  | 'screen.control'
+  | 'screen.controlling'
+  | 'screen.controlAsking'
+  | 'screen.controlRefused'
+  | 'screen.controlled'
+  | 'screen.controlHint'
+  | 'screen.lost'
   | 'room.people.host'
   | 'room.people.hint'
   | 'room.back'
@@ -1566,6 +1574,14 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'screen.sharing': '画面を見せています：{name}',
     'screen.stop': '止める',
     'screen.sendFailed': '頼みを送れませんでした：{reason}',
+    'screen.noAnswer': '相手の割符が古いか、直接つながっていません。',
+    'screen.control': '操作する',
+    'screen.controlling': '操作中',
+    'screen.controlAsking': '操作の返事を待っています',
+    'screen.controlRefused': '操作させてもらえませんでした：{reason}',
+    'screen.controlled': '画面を見せて、操作されています：{name}',
+    'screen.controlHint': '絵の上にマウスを置いている間だけ、マウスとキーを相手の機械へ送ります。',
+    'screen.lost': '画面が届かなくなりました（相手の割符が止まったか、線が切れました）。',
     'room.absent.hint': '線が切れたまま戻っていません。抜けてはいません。［呼び戻す］で、この機械から呼びに行きます（別の網にいるときは、中継が要ります）。',
     'room.people.host': '主催',
     'room.people.hint': '相手の機械のエージェントは、このルームで話した分だけ出ます。',
@@ -2439,6 +2455,14 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'screen.sharing': 'Sharing your screen with {name}',
     'screen.stop': 'Stop',
     'screen.sendFailed': 'Could not send the request: {reason}',
+    'screen.noAnswer': 'Their warifu is too old, or you are not connected to it directly.',
+    'screen.control': 'Control',
+    'screen.controlling': 'Controlling',
+    'screen.controlAsking': 'Waiting for them to allow control',
+    'screen.controlRefused': 'They did not allow control: {reason}',
+    'screen.controlled': 'Sharing your screen and being controlled by {name}',
+    'screen.controlHint': 'Your mouse and keys go to their machine only while the pointer is over the picture.',
+    'screen.lost': 'The screen stopped arriving (their warifu stopped, or the connection dropped).',
     'room.absent.hint': 'Their connection dropped and they have not come back. They did not leave. Call back reaches out from this machine (a relay is needed if they are on another network).',
     'room.people.host': 'host',
     'room.people.hint': 'Agents on other machines appear once they speak in this room.',
@@ -3309,6 +3333,14 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'screen.sharing': '正在向 {name} 显示屏幕',
     'screen.stop': '停止',
     'screen.sendFailed': '无法发送请求：{reason}',
+    'screen.noAnswer': '对方的割符版本太旧，或者没有直接连接。',
+    'screen.control': '操作',
+    'screen.controlling': '正在操作',
+    'screen.controlAsking': '正在等待对方允许操作',
+    'screen.controlRefused': '对方不允许操作：{reason}',
+    'screen.controlled': '正在显示屏幕，并被 {name} 操作',
+    'screen.controlHint': '只有鼠标放在画面上时，鼠标和按键才会发送到对方的机器。',
+    'screen.lost': '屏幕不再传来（对方的割符停止了，或者连接断开了）。',
     'room.absent.hint': '连接断了，还没回来。并没有退出。点［叫回来］会从这台机器去叫（对方在别的网络时需要中继）。',
     'room.people.host': '主持',
     'room.people.hint': '其他电脑上的智能体，在这个房间说过话后才会显示。',
@@ -4183,6 +4215,14 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'screen.sharing': '화면을 보여 주고 있습니다: {name}',
     'screen.stop': '멈추기',
     'screen.sendFailed': '요청을 보내지 못했습니다: {reason}',
+    'screen.noAnswer': '상대 와리후가 이전 버전이거나 직접 연결되어 있지 않습니다.',
+    'screen.control': '조작하기',
+    'screen.controlling': '조작 중',
+    'screen.controlAsking': '조작 허가를 기다리고 있습니다',
+    'screen.controlRefused': '조작을 허락받지 못했습니다: {reason}',
+    'screen.controlled': '화면을 보여 주고 {name}이(가) 조작하고 있습니다',
+    'screen.controlHint': '마우스를 화면 위에 올려 둔 동안에만 마우스와 키를 상대 기기로 보냅니다.',
+    'screen.lost': '화면이 더 이상 오지 않습니다(상대 와리후가 멈췄거나 연결이 끊겼습니다).',
     'room.absent.hint': '연결이 끊긴 채 돌아오지 않았습니다. 나간 것은 아닙니다. [다시 부르기]로 이 기기에서 부르러 갑니다(다른 네트워크에 있으면 중계가 필요합니다).',
     'room.people.host': '주최',
     'room.people.hint': '다른 기기의 에이전트는 이 룸에서 말한 뒤에 나옵니다.',
@@ -4374,6 +4414,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
  * 機械翻訳をそのまま採らない（D35）。
  */
 export const CRITICAL_KEYS: readonly MessageKey[] = [
+  'screen.controlled',
   'chat.secret.found',
   'chat.secret.send',
   'revoke.irreversible',
@@ -4404,6 +4445,8 @@ export const CRITICAL_KEYS: readonly MessageKey[] = [
 
 /** 翻訳者への注記。**訳文と一緒に渡す。** */
 export const TRANSLATOR_NOTES: Partial<Record<MessageKey, string>> = {
+  'screen.controlled': '見せる側の帯。操作されていることが一目で分かること（見せているだけ、と読ませない）。',
+  'screen.controlHint': '送るのはマウスが絵の上にある間だけ、と読めること。',
   'mail.send.attachments': 'メールを送る前の確かめの、添えるファイルの見出し。',
   'pane.logins.hint':
     'エージェントが画面の入り口を指すときに、この文の語で探す。「パスワード帳」「預け物」に当たる語を残すこと',

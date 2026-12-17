@@ -72,6 +72,7 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 # **画面を見る**（0.1.75・`screen_share`）。任せた相手に、この機械の画面を見せる。mac と Windows で同じ口で撮る
 # （docs/decisions.md「画面を見せる：撮り方と運び方」）
 xcap = "0.10.1"
+enigo = "0.6"
 
 [profile.release]
 # 鍵を扱う側と同じ姿勢を保つ（root の Cargo.toml と揃える）

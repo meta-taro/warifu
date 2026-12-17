@@ -136,6 +136,7 @@ mod seen_seats;
 mod sent_at;
 // **リンクの札**（0.1.75）。発言の URL の先の題と絵を、送った機械だけが読んで配る
 mod link_card;
+mod screen_control;
 mod screen_share;
 mod room_group;
 mod login_book;
@@ -5997,6 +5998,8 @@ pub fn run() {
             screen_share::screen_view_stop,
             screen_share::screen_share_stop,
             screen_share::screen_share_state,
+            screen_share::screen_control,
+            screen_share::screen_input,
             mail_rule::mail_rules,
             mail_rule::mail_rule_approve,
             mail_rule::mail_rule_remove,

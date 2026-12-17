@@ -366,6 +366,11 @@ export const screenView = (peer: string, room: string) => invoke<void>('screen_v
 export const screenViewStop = () => invoke<void>('screen_view_stop');
 /** **見せるのをやめる**（0.1.75・帯の［止める］）。 */
 export const screenShareStop = () => invoke<void>('screen_share_stop');
+/** **操作させてと頼む・操作をやめる**（0.1.75・見る側の［操作する］）。 */
+export const screenControl = (on: boolean) => invoke<void>('screen_control', { on });
+/** **入力を 1 つ送る**（0.1.75・見る側）。座標は絵の中の割合（0〜1）。 */
+export const screenInput = (input: import('$lib/screen/input').送る入力) =>
+  invoke<void>('screen_input', { input });
 /** **いま見せている相手**（0.1.75・画面を開き直したときに帯を戻す）。 */
 export const screenShareState = () =>
   invoke<import('$lib/screen/screen').画面の知らせ | null>('screen_share_state');
