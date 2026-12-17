@@ -111,8 +111,9 @@ pub struct Chat {
     呼ばれた控え: Arc<Mutex<Vec<(FromDesk, std::time::Instant)>>>,
     /// **`@` を書いて流した発言**（12-07・`followup`）。10 分たったら、同じ機械の名指しした席が読んだかを見る
     呼んだ控え: Arc<Mutex<Vec<crate::followup::呼んだ控え>>>,
-    /// **呼んだ側へ言うこと**（12-07）。次の `chat_read` / `chat_wait` の頭に出す
-    呼んだ側への知らせ: Arc<Mutex<Vec<String>>>,
+    /// **呼んだ側へ言うこと**（12-07）。次の `chat_read` / `chat_wait` の頭に出す。
+    /// 出す直前に確かめ直すので、文ではなく控えのまま置く（12-17）
+    呼んだ側への知らせ: Arc<Mutex<Vec<crate::followup::呼んだ控え>>>,
     /// **返していない頼み**（0.1.69・`owed`）。読んだ `@` を控え、`reply_to` で返したら消す
     返していない: Arc<Mutex<crate::owed::控え>>,
 }
@@ -529,36 +530,45 @@ impl Chat {
             )
         };
         let mut 言うこと = Vec::new();
+        let mut 残す = Vec::new();
         for 一つ in 時が来た {
-            let Ok(届き方) = self.届き方(一つ.id).await else {
-                continue;
-            };
-            let 相手 = crate::followup::読んでいない相手(
-                &一つ.本文,
-                &届き方.届いた,
-                &届き方.読んだ,
-            );
-            if !相手.is_empty() {
-                言うこと.push(crate::followup::呼んだ側への一言(一つ.id, &相手));
+            if let Some(一言) = self.まだなら一言(&一つ).await {
+                言うこと.push(一言);
+                残す.push(一つ);
             }
         }
-        if !言うこと.is_empty() {
-            self.呼んだ側への知らせ
-                .lock()
-                .expect("毒されていない")
-                .extend(言うこと.iter().cloned());
-        }
+        self.呼んだ側への知らせ
+            .lock()
+            .expect("毒されていない")
+            .extend(残す);
         言うこと
     }
 
+    /// 机に届き方を尋ね、まだ読んでいない名指しの席があれば 1 行を返す。尋ねられなければ黙る。
+    async fn まだなら一言(
+        &self, 一つ: &crate::followup::呼んだ控え
+    ) -> Option<String> {
+        let 届き方 = self.届き方(一つ.id).await.ok()?;
+        crate::followup::まだなら一言(一つ, &届き方.届いた, &届き方.読んだ)
+    }
+
     /// **呼んだ側へ言うこと**を取り出す（`chat_read` / `chat_wait` の頭に付ける形）。無ければ空。
-    pub(crate) fn 呼んだ側への知らせを取る(&self) -> String {
-        let 言うこと: Vec<String> = self
+    ///
+    /// **出す直前に確かめ直す**（12-17）。10 分の確かめから次の `chat_read` までに、
+    /// 相手が読んだ・返事をしたものは出さない（返事が来ているのに送り直しを促していた）。
+    pub(crate) async fn 呼んだ側への知らせを取る(&self) -> String {
+        let 控え: Vec<crate::followup::呼んだ控え> = self
             .呼んだ側への知らせ
             .lock()
             .expect("毒されていない")
             .drain(..)
             .collect();
+        let mut 言うこと = Vec::new();
+        for 一つ in &控え {
+            if let Some(一言) = self.まだなら一言(一つ).await {
+                言うこと.push(一言);
+            }
+        }
         if 言うこと.is_empty() {
             return String::new();
         }
