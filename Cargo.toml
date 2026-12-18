@@ -37,7 +37,7 @@ license = "Apache-2.0 OR MIT"
 repository = "https://github.com/meta-taro/warifu"
 
 [workspace.dependencies]
-ed25519-dalek = { version = "2.2", default-features = false, features = ["std", "zeroize"] }
+ed25519-dalek = { version = "3.0", default-features = false, features = ["alloc", "zeroize"] }
 hkdf = "0.12"
 sha2 = "0.10"
 getrandom = "0.3"
