@@ -42,6 +42,7 @@
   import ContactsPane from '$lib/contacts/ContactsPane.svelte';
   import CropDialog from '$lib/contacts/CropDialog.svelte';
   import { この機械の印, ルームのid, type 行 as 連絡帳の行 } from '$lib/contacts/list';
+  import { 届いた印を読む, 送る形, type ルームの印, type 印たち } from '$lib/contacts/room-look';
   import { CLIの知らせ } from '$lib/update/cli';
   import { 溜める, 取り出す, 忘れる, type 溜め } from '$lib/webrtc/pending';
   import { 戻る口を出すか } from '$lib/contacts/rejoin';
@@ -236,6 +237,10 @@
     roomGroups,
     EVENT_ROOM_GROUPS,
     type RoomGroup,
+    roomLooks,
+    setRoomLook,
+    EVENT_ROOM_LOOK,
+    type RoomLook,
     roomRules,
     setRoomRule,
     EVENT_ROOM_RULE,
@@ -714,6 +719,15 @@
   let ルームの名前たち = $state<Record<string, string>>({});
   /** **部屋の組**（0.1.67・ルーム id → 組）。`@男子` と書くと、組に入れた人と席が呼ばれる。 */
   let ルームの組たち = $state<Record<string, RoomGroup[]>>({});
+  /** **ルームの印**（0.1.76・居る人みんなで同じ）。左の一覧と、まんなかの見出しに出す */
+  let みんなの印 = $state<印たち>({});
+  function 届いた印を置く(id: string, 行: RoomLook) {
+    const 次 = { ...みんなの印 } as Record<string, ルームの印>;
+    const 印 = 届いた印を読む(行);
+    if (印) 次[id] = 印;
+    else delete 次[id];
+    みんなの印 = 次;
+  }
   /** ルームでのエージェントの扱い（0.1.52・ルーム id → 0/1/2）。ふつうの部屋は載らない。 */
   let ルームの扱いたち = $state<Record<string, number>>({});
   /** **ルームごとの使い道**（0.1.69）。主催が書き、入っている人みんなで同じ文を持つ。 */
@@ -2575,6 +2589,10 @@
         }),
       );
       unsubs.push(
+        // **ルームの印が届いた・変わった**（0.1.76）。居る人みんなで同じ印を持つ
+        await onEvent<[string, RoomLook]>(EVENT_ROOM_LOOK, ([id, 行]) => 届いた印を置く(id, 行)),
+      );
+      unsubs.push(
         // **ルームの名前が届いた**（0.1.28）。居る人みんなで同じ名前を持つ
         await onEvent<[string, string]>(EVENT_ROOM_NAME, ([id, 名前]) => {
           const 次 = { ...ルームの名前たち };
@@ -2734,6 +2752,8 @@
       ルームの使い道たち = (await roomPurposes().catch(() => ({}))) ?? {};
       // **部屋の組も読み直す**（0.1.67）。置き場所（room-groups.tsv）に、居る部屋の組がある
       ルームの組たち = (await roomGroups().catch(() => ({}))) ?? {};
+      const 控えた印: Record<string, RoomLook> = (await roomLooks().catch(() => ({}))) ?? {};
+      for (const [id, 行] of Object.entries(控えた印)) 届いた印を置く(id, 行);
     })();
   });
 
@@ -4938,6 +4958,13 @@
       <ContactsPane
         入り口={入退の札}
         {locale}
+        {みんなの印}
+        印を決める={(id, 印) => {
+          // 先に手元を替えて、押した人の画面はすぐ変わる。届かなければ記録に残す（元には戻さない・次に届いた印が勝つ）
+          const 行 = 送る形(印);
+          届いた印を置く(id, 行);
+          setRoomLook(id, 行).catch((e) => console.warn('ルームの印を渡せませんでした', e));
+        }}
         素材={連絡帳の素材}
         選んでいる={押した相手 === undefined ? 選んだ相手 : 押した相手}
         選ぶ={(key) => {

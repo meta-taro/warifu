@@ -103,6 +103,11 @@ export const EVENT_ROOM_NAME = 'warifu://room-name';
  * 組は居る人みんなで持つ。誰が決めても、いちばん新しいものが勝つ。
  */
 export const EVENT_ROOM_GROUPS = 'warifu://room-groups';
+/**
+ * **ルームの印が届いた・変わった**（0.1.76）。`[ルーム id, 印]`。3 つとも空なら外した。
+ * 印は居る人みんなで持つ。誰が決めても、いちばん新しいものが勝つ。
+ */
+export const EVENT_ROOM_LOOK = 'warifu://room-look';
 /** ルームでのエージェントの扱いが届いた・変わった（0.1.52）。`[ルーム id, 扱いの数]`。 */
 export const EVENT_ROOM_RULE = 'warifu://room-rule';
 /** **部屋の使い道が届いた・変わった**（0.1.69）。`[ルーム id, 文]`。空なら外した。書くのは主催だけ。 */
@@ -687,6 +692,20 @@ export interface RoomGroup {
 
 /** **ルームごとの組**（ルーム id → 組・0.1.67）。主催も客も、居る部屋の組を控えている。 */
 export const roomGroups = () => invoke<Record<string, RoomGroup[]>>('room_groups');
+
+/** ルームの印（0.1.76）。空は「決めていない」。 */
+export interface RoomLook {
+  icon: string;
+  color: string;
+  number: string;
+}
+
+/** **ルームごとの印**（ルーム id → 印・0.1.76）。主催も客も、居る部屋の印を控えている。 */
+export const roomLooks = () => invoke<Record<string, RoomLook>>('room_looks');
+
+/** ルームの印を決める。**居る人みんなへ渡る。**3 つとも空なら外す。 */
+export const setRoomLook = (id: string, look: RoomLook) =>
+  invoke<void>('set_room_look', { id, icon: look.icon, color: look.color, number: look.number });
 
 /** ルームでのエージェントの扱い（0.1.52）。0 ふつう・1 名指しだけ・2 読むだけ。ふつうの部屋は載らない。 */
 export const roomRules = () => invoke<Record<string, number>>('room_rules');

@@ -2612,7 +2612,7 @@ pub fn 部屋の一覧の言い方(部屋: &[warifu_desk::部屋の行]) -> Stri
         .iter()
         .map(|r| {
             format!(
-                "{}\t{}\t{} 人\t{}{}{}",
+                "{}\t{}\t{} 人\t{}{}{}{}",
                 部屋の頭(&r.id),
                 r.名前.as_deref().unwrap_or("（名前なし）"),
                 r.人数,
@@ -2622,6 +2622,11 @@ pub fn 部屋の一覧の言い方(部屋: &[warifu_desk::部屋の行]) -> Stri
                 } else {
                     ""
                 },
+                // **ルームの印**（0.1.76）。人と同じく「青の 3 番」と指せる
+                r.印
+                    .as_deref()
+                    .map(|印| format!("\t印：{印}"))
+                    .unwrap_or_default(),
                 r.エージェントの扱い
                     .as_deref()
                     .map(|扱い| format!("\tエージェントは{扱い}（主催が決めた）"))
@@ -3495,6 +3500,7 @@ mod tests {
             主催か: false,
             見ているか: 見る,
             エージェントの扱い: None,
+            印: None,
         };
         assert_eq!(super::指さない送り先(&[], None, None), Ok((None, None)));
         assert_eq!(
@@ -3822,6 +3828,7 @@ mod tests {
                 主催か: true,
                 見ているか: true,
                 エージェントの扱い: None,
+                印: Some("青・星・3 番".to_owned()),
             },
             warifu_desk::部屋の行 {
                 id: "4QNXPYQIHAYIOV6OE2ZYEG4MXQ".to_owned(),
@@ -3830,11 +3837,12 @@ mod tests {
                 主催か: false,
                 見ているか: false,
                 エージェントの扱い: Some("名指しだけ".to_owned()),
+                印: None,
             },
         ]);
         assert_eq!(
             行,
-            "NBIW3PA2TUQ5…\t開発6台（全機）\t5 人\t主催\t見ている\n4QNXPYQIHAYI…\t（名前なし）\t1 人\tゲスト\tエージェントは名指しだけ（主催が決めた）"
+            "NBIW3PA2TUQ5…\t開発6台（全機）\t5 人\t主催\t見ている\t印：青・星・3 番\n4QNXPYQIHAYI…\t（名前なし）\t1 人\tゲスト\tエージェントは名指しだけ（主催が決めた）"
         );
         assert_eq!(部屋の一覧の言い方(&[]), "部屋はありません。");
     }

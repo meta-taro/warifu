@@ -1268,6 +1268,7 @@ async fn 応じる(
             let bridge = app.state::<Bridge>();
             let 並び = crate::ルームの並び(&bridge).await;
             let 名前たち = crate::room_name::room_names();
+            let 印たち = crate::room_look::控え();
             let 扱いたち = crate::room_rule::控え();
             let 見ている = crate::いま見ているルーム(&bridge.いまのルーム)
                 .await
@@ -1276,6 +1277,7 @@ async fn 応じる(
                 .into_iter()
                 .map(|r| warifu_desk::部屋の行 {
                     名前: 名前たち.get(&r.id).cloned(),
+                    印: Some(crate::room_look::言い方(&r.id, 印たち.get(&r.id))),
                     人数: r.members,
                     主催か: r.host,
                     見ているか: 見ている.as_deref() == Some(r.id.as_str()),

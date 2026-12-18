@@ -78,6 +78,12 @@ const ROOM_GROUP: &str = "meeting.group";
 pub const GROUP_NAME_MAX: usize = 64;
 /// 組に入れられる名前の数。**部屋の定員の上限より多くは要らない**（席の名で入れるので少し多めに）。
 pub const GROUP_MEMBERS_MAX: usize = 64;
+/// **ルームの印**（0.1.76）。アイコン・色・番号。誰が決めてもよく、主催が配る（ルームの名前と同じ）。
+const ROOM_LOOK: &str = "meeting.roomlook";
+/// ルームの印のアイコンと色の名の長さ（バイト）。英小文字とハイフンだけ。
+pub const ROOM_LOOK_WORD_MAX: usize = 24;
+/// ルームの印の番号の長さ（**文字**）。「3」「A」「12」のような、口で呼べる短いもの。
+pub const ROOM_LOOK_NUMBER_MAX: usize = 4;
 /// **ルームでのエージェントの扱い**（0.1.52）。主催が決め、居る人みんなで同じ扱いを持つ。
 const ROOM_RULE: &str = "meeting.roomrule";
 /// **部屋の使い道**（0.1.69）。主催が書き、居る人みんなで同じ文を持つ（掲示板の 1 番目の書き込みのように）。
@@ -404,6 +410,24 @@ pub enum Notice {
         名前: String,
         /// 組に入れた呼び名。[`GROUP_MEMBERS_MAX`] まで。空なら組を消す。
         面々: Vec<String>,
+    },
+    /// **ルームの印**（0.1.76）。左の一覧と見出しに出すアイコン・色・番号。
+    ///
+    /// ルームが多いと、どれも同じ形で見分けられなかった。印を居る人みんなで同じにすれば、
+    /// 「青の 3 番」と口で指せる。**誰が決めてもよい。主催が配り、いちばん新しいものが勝つ**（[`Notice::RoomName`] と同じ）。
+    /// **3 つとも空なら外す**（ルームの id から決まる元の形に戻る）。
+    /// 古い版（〜0.1.75）は知らない知らせとして読み飛ばす（その機械では元の形のまま）。
+    ルームの印 {
+        /// どのルームの印か。
+        meeting: MeetingId,
+        /// 誰が決めたか。**主催が配り直すので、経路の相手とは限らない。**
+        from: PublicKey,
+        /// アイコンの名（`star` など）。空なら決めていない。[`ROOM_LOOK_WORD_MAX`] まで。
+        アイコン: String,
+        /// 色の名（`blue` など・`none` は色なし）。空なら決めていない。[`ROOM_LOOK_WORD_MAX`] まで。
+        色: String,
+        /// 番号。空なら無し。[`ROOM_LOOK_NUMBER_MAX`] 文字まで。
+        番号: String,
     },
     /// **ルームでのエージェントの扱い**（0.1.52）。
     ///
@@ -818,6 +842,7 @@ impl Notice {
             | Self::RoomSecret { meeting, .. }
             | Self::RoomName { meeting, .. }
             | Self::部屋の組 { meeting, .. }
+            | Self::ルームの印 { meeting, .. }
             | Self::RoomRule { meeting, .. }
             | Self::部屋の使い道 { meeting, .. }
             | Self::Since { meeting, .. }
@@ -1098,6 +1123,21 @@ impl Notice {
                 塊.extend_from_slice(名前.as_bytes());
                 (ROOM_NAME, 塊)
             }
+            Self::ルームの印 {
+                from,
+                アイコン,
+                色,
+                番号,
+                ..
+            } => {
+                ルームの印を検める(アイコン, 色, 番号)?;
+                // `[決めた人 32][アイコン]\n[色]\n[番号]`。どれも改行を含まない（検めで止める）
+                let 文 = format!("{アイコン}\n{色}\n{番号}");
+                let mut 塊 = Vec::with_capacity(32 + 文.len());
+                塊.extend_from_slice(&from.to_bytes());
+                塊.extend_from_slice(文.as_bytes());
+                (ROOM_LOOK, 塊)
+            }
             Self::部屋の組 {
                 from, 名前, 面々,
             ..
@@ -1267,6 +1307,30 @@ impl Notice {
                     名前,
                 })
             }
+            ROOM_LOOK => {
+                // `[決めた人 32][アイコン]\n[色]\n[番号]`。**組み立てる側と同じ検めをする**
+                let 頭: [u8; 32] = 荷物
+                    .get(..32)
+                    .ok_or(Error::Malformed)?
+                    .try_into()
+                    .map_err(|_| Error::Malformed)?;
+                let from = PublicKey::from_bytes(頭).map_err(|_| Error::Malformed)?;
+                let 文 = String::from_utf8(荷物[32..].to_vec()).map_err(|_| Error::Malformed)?;
+                let mut 欄 = 文.split('\n');
+                let (Some(アイコン), Some(色), Some(番号), None) =
+                    (欄.next(), 欄.next(), 欄.next(), 欄.next())
+                else {
+                    return Err(Error::Malformed);
+                };
+                ルームの印を検める(アイコン, 色, 番号)?;
+                Ok(Self::ルームの印 {
+                    meeting,
+                    from,
+                    アイコン: アイコン.to_owned(),
+                    色: 色.to_owned(),
+                    番号: 番号.to_owned(),
+                })
+            }
             ROOM_GROUP => {
                 // `[決めた人 32][名前の長さ 1][名前][面々を改行でつないだもの]`。**組み立てる側と同じ検めをする**
                 let 頭: [u8; 32] = 荷物
@@ -1367,6 +1431,21 @@ fn 鍵を検める(鍵: &str) -> Result<(), Error> {
 /// 長すぎるか、改行のほかの制御文字（タブ・CR など）を含むとき。
 pub fn 部屋の使い道を検める(文: &str) -> Result<(), Error> {
     if 文.chars().count() > ROOM_PURPOSE_MAX || 文.chars().any(|c| c.is_control() && c != '\n') {
+        return Err(Error::Malformed);
+    }
+    Ok(())
+}
+
+/// ルームの印として運べるか。アイコンと色は英小文字とハイフンだけ、番号は短く制御文字なし。
+fn ルームの印を検める(アイコン: &str, 色: &str, 番号: &str) -> Result<(), Error> {
+    let 名として = |w: &str| {
+        w.len() <= ROOM_LOOK_WORD_MAX && w.bytes().all(|b| b.is_ascii_lowercase() || b == b'-')
+    };
+    if !名として(アイコン)
+        || !名として(色)
+        || 番号.chars().count() > ROOM_LOOK_NUMBER_MAX
+        || 番号.chars().any(char::is_control)
+    {
         return Err(Error::Malformed);
     }
     Ok(())

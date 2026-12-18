@@ -145,6 +145,7 @@ mod login_use;
 mod room_secret;
 mod room_secret_ask;
 mod room_secret_net;
+mod room_look;
 mod room_name;
 mod room_purpose;
 mod room_rule;
@@ -1587,6 +1588,27 @@ async fn host_meeting(bridge: State<'_, Bridge>, capacity: usize) -> Answer<Stri
 async fn name_room(bridge: State<'_, Bridge>, id: String, name: String) -> Answer<()> {
     // **居る人みんなへ渡す**（0.1.28）。`room.tsv` へは主催しているルームのときだけ書く
     room_name::付ける(&bridge, &id, &name).await
+}
+
+/// **ルームの印を決める**（0.1.76）。居る人みんなに同じ印で見える。3 つとも空なら外す。
+#[tauri::command]
+async fn set_room_look(
+    bridge: State<'_, Bridge>,
+    id: String,
+    icon: String,
+    color: String,
+    number: String,
+) -> Answer<()> {
+    room_look::決める(
+        &bridge,
+        &id,
+        warifu_vault::ルームの印 {
+            アイコン: icon,
+            色: color,
+            番号: number,
+        },
+    )
+    .await
 }
 
 /// **まだ人が答えていないリンクの鍵**（画面が起き上がったときに取りに来る）。
@@ -3716,6 +3738,32 @@ fn 汲む(
                         }
                         continue;
                     }
+                    // **ルームの印**（0.1.76）。ルームの名前と同じく、主催なら、ほかの人へ配り直す
+                    if let Notice::ルームの印 {
+                        meeting,
+                        from,
+                        アイコン,
+                        色,
+                        番号,
+                    } = &notice
+                    {
+                        if !conferences.lock().await.contains_key(meeting) {
+                            記録!("ルームの印を捨てました（居ないルームあて）");
+                            continue;
+                        }
+                        let 部屋の主催 = 主催たち.lock().await.get(meeting).copied();
+                        let 印 = warifu_vault::ルームの印 {
+                            アイコン: アイコン.clone(),
+                            色: 色.clone(),
+                            番号: 番号.clone(),
+                        };
+                        let 受けた =
+                            room_look::届いた(&app, *meeting, *from, peer, 部屋の主催, 印);
+                        if 受けた && 部屋の主催.is_none_or(|主催| 主催 == me) {
+                            他へ配る(&outbound, peer, &notice).await;
+                        }
+                        continue;
+                    }
                     // **部屋の預け物の便**（0.1.68）。荷は開けない。自分宛てなら扱い、主催なら宛へ運ぶ
                     if let Notice::預け物 {
                         meeting,
@@ -3850,6 +3898,8 @@ fn 汲む(
                             部屋の合言葉を渡す(&合言葉たち, &outbound, *who, *meeting).await;
                             // **ルームの名前も渡す**（0.1.28）。入った人にも同じ名前で見える
                             room_name::新入りへ渡す(&app.state::<Bridge>(), *who, *meeting).await;
+                            // **ルームの印も渡す**（0.1.76）。入った人にも同じ印で見える
+                            room_look::新入りへ渡す(&app.state::<Bridge>(), *who, *meeting).await;
                             // **部屋の組も渡す**（0.1.67）。入った人の機械でも `@組` で呼ばれる
                             room_group::新入りへ渡す(&app.state::<Bridge>(), *who, *meeting).await;
                             // **エージェントの扱いも渡す**（0.1.52）。入った人の機械でも同じように止める
@@ -5424,6 +5474,7 @@ pub(crate) async fn 部屋を畳む(bridge: &Bridge, meeting: MeetingId) {
     影へ(bridge, warifu_app::room::入り口::畳む { 部屋: meeting }).await;
     // **その部屋の組も消す**（0.1.67）。使わない控えを持ち続けない
     room_group::畳む(&meeting.to_string());
+    room_look::畳む(&meeting.to_string());
     // **その部屋の使い道も消す**（0.1.69）
     room_purpose::畳む(&meeting.to_string());
     // **その部屋の預け物も消す**（0.1.68）。封の束・写し（OS の置き場から）・見た記録
@@ -5683,6 +5734,7 @@ fn 知らせの名(n: &Notice) -> &'static str {
         Notice::RoomSecret { .. } => "部屋の合言葉",
         Notice::RoomName { .. } => "ルームの名前",
         Notice::部屋の組 { .. } => "部屋の組",
+        Notice::ルームの印 { .. } => "ルームの印",
         Notice::RoomRule { .. } => "ルームでのエージェントの扱い",
         Notice::部屋の使い道 { .. } => "部屋の使い道",
         Notice::話し手の場所 { .. } => "話し手の場所",
@@ -6074,6 +6126,8 @@ pub fn run() {
             rejoin_key,
             room_name::room_names,
             room_group::room_groups,
+            room_look::room_looks,
+            set_room_look,
             room_rule::room_rules,
             room_rule::set_room_rule,
             room_purpose::room_purposes,
@@ -6328,6 +6382,13 @@ mod 知らせの名の試験 {
                 from: 鍵(),
                 名前: "男子".to_owned(),
                 面々: Vec::new(),
+            },
+            Notice::ルームの印 {
+                meeting: 部屋,
+                from: 鍵(),
+                アイコン: "star".to_owned(),
+                色: "blue".to_owned(),
+                番号: "3".to_owned(),
             },
             Notice::RoomRule {
                 meeting: 部屋,

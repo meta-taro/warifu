@@ -2610,3 +2610,35 @@ fn 送る先は_gmail_は決め打ち_imap_は受信のホストから_resend_�
     assert_eq!(smtp_host_for("imapx.example.com"), "imapx.example.com");
     assert_eq!(smtp_host_for("imap."), "smtp.");
 }
+
+// --- ルームの印（0.1.76） -----------------------------------------------------
+
+#[test]
+fn ルームの印を控えて読み戻し_空にすると消える() {
+    use warifu_vault::ルームの印;
+    let dir = 仮の置き場("room-looks");
+    let vault = Vault::at(&dir);
+    assert!(vault.room_looks().expect("無ければ空").is_empty());
+    let 青 = ルームの印 {
+        アイコン: "star".into(),
+        色: "blue".into(),
+        番号: "3".into(),
+    };
+    vault.save_room_look("R1", &青).expect("書ける");
+    vault
+        .save_room_look(
+            "R2",
+            &ルームの印 {
+                番号: "タブ\tあり".into(),
+                ..ルームの印::default()
+            },
+        )
+        .expect("書ける");
+    let 読んだ = vault.room_looks().expect("読める");
+    assert_eq!(読んだ[0], ("R1".to_owned(), 青));
+    assert_eq!(読んだ[1].1.番号, "タブ あり", "TSV を壊す字は空白にする");
+    vault
+        .save_room_look("R1", &ルームの印::default())
+        .expect("消せる");
+    assert_eq!(vault.room_looks().expect("読める").len(), 1);
+}

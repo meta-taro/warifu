@@ -1772,6 +1772,10 @@ pub struct 部屋の行 {
     /// 古い机は書かないので、無ければふつう。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub エージェントの扱い: Option<String>,
+    /// **ルームの印**（0.1.76・「青・星・3 番」のように口で言える形）。居る人みんなで同じ。
+    /// 古い机は書かないので、無ければ言わない。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub 印: Option<String>,
 }
 
 /// 行が読めなかった理由。
@@ -3071,6 +3075,7 @@ mod tests {
                 主催か: true,
                 見ているか: true,
                 エージェントの扱い: None,
+                印: None,
             }],
         };
         assert_eq!(FromDesk::読む(&返り.書く()).unwrap(), 返り);

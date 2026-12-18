@@ -90,6 +90,10 @@ export type MessageKey =
   | 'room.look.icon'
   | 'room.look.color'
   | 'room.look.reset'
+  | 'room.look.change'
+  | 'room.look.number'
+  | 'room.look.number.hint'
+  | 'room.look.shared'
   | 'room.look.color.none'
   | 'room.look.color.brown'
   | 'room.look.color.green'
@@ -1064,7 +1068,11 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'edit.maskAbuse': '強い言葉を ＊ で伏せる',
     'room.look.icon': 'アイコン',
     'room.look.color': '色',
-    'room.look.reset': '元のアイコンと色に戻す',
+    'room.look.reset': 'アイコン・色・番号を元に戻す',
+    'room.look.change': 'アイコン・色・番号を変える',
+    'room.look.number': '番号',
+    'room.look.number.hint': '例：3',
+    'room.look.shared': 'ルームの全員に、同じ印で見えます。',
     'room.look.color.none': '色なし',
     'room.look.color.brown': '茶',
     'room.look.color.green': '緑',
@@ -1945,7 +1953,11 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'edit.maskAbuse': 'Mask strong words with *',
     'room.look.icon': 'Icon',
     'room.look.color': 'Color',
-    'room.look.reset': 'Reset icon and color',
+    'room.look.reset': 'Reset icon, color and number',
+    'room.look.change': 'Change icon, color and number',
+    'room.look.number': 'Number',
+    'room.look.number.hint': 'e.g. 3',
+    'room.look.shared': 'Everyone in the room sees the same mark.',
     'room.look.color.none': 'No color',
     'room.look.color.brown': 'Brown',
     'room.look.color.green': 'Green',
@@ -2824,7 +2836,11 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'edit.maskAbuse': '用 ＊ 遮盖过激词语',
     'room.look.icon': '图标',
     'room.look.color': '颜色',
-    'room.look.reset': '恢复默认图标和颜色',
+    'room.look.reset': '恢复默认图标、颜色和编号',
+    'room.look.change': '更改图标、颜色和编号',
+    'room.look.number': '编号',
+    'room.look.number.hint': '例：3',
+    'room.look.shared': '房间里的所有人都会看到同样的标记。',
     'room.look.color.none': '无颜色',
     'room.look.color.brown': '棕色',
     'room.look.color.green': '绿色',
@@ -3706,7 +3722,11 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'edit.maskAbuse': '거친 말을 ＊로 가리기',
     'room.look.icon': '아이콘',
     'room.look.color': '색',
-    'room.look.reset': '원래 아이콘과 색으로',
+    'room.look.reset': '아이콘·색·번호를 원래대로',
+    'room.look.change': '아이콘·색·번호 바꾸기',
+    'room.look.number': '번호',
+    'room.look.number.hint': '예: 3',
+    'room.look.shared': '방에 있는 모두에게 같은 표시로 보입니다.',
     'room.look.color.none': '색 없음',
     'room.look.color.brown': '갈색',
     'room.look.color.green': '초록',
@@ -4415,6 +4435,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
  */
 export const CRITICAL_KEYS: readonly MessageKey[] = [
   'screen.controlled',
+  'room.look.shared',
   'chat.secret.found',
   'chat.secret.send',
   'revoke.irreversible',
@@ -4445,6 +4466,8 @@ export const CRITICAL_KEYS: readonly MessageKey[] = [
 
 /** 翻訳者への注記。**訳文と一緒に渡す。** */
 export const TRANSLATOR_NOTES: Partial<Record<MessageKey, string>> = {
+  'room.look.shared': '変えると相手の画面でも変わることを言う文。「自分だけ」と読める訳にしない',
+  'room.look.number': 'ルームを口で呼ぶための短い番号（「3 番のルーム」）。順番や件数と読める訳にしない',
   'screen.controlled': '見せる側の帯。操作されていることが一目で分かること（見せているだけ、と読ませない）。',
   'screen.controlHint': '送るのはマウスが絵の上にある間だけ、と読めること。',
   'mail.send.attachments': 'メールを送る前の確かめの、添えるファイルの見出し。',

@@ -12,7 +12,7 @@
   import Icon, { type IconName } from '$lib/ui/Icon.svelte';
   import Avatar from './Avatar.svelte';
   import RoomLookMenu from './RoomLookMenu.svelte';
-  import { 覚えを読む, 覚える, 変える as 印を変える, 選べる色, type 印たち } from './room-look';
+  import { 覚えを読む, 覚える, 変える as 印を変える, 見える印, 色の値, 重ねる, type ルームの印, type 印たち } from './room-look';
   import { 名乗りを添えるか, 呼ぶ名 } from './claimed';
   import type { ProfileRow } from '$lib/bridge';
   import { できること, type 口の種類, type 状態 } from './actions';
@@ -149,6 +149,10 @@
      */
     住所を読む?: () => Promise<string | null>;
     未読?: (行: 行) => number;
+    /** **みんなの印**（ルーム id → 印・0.1.76）。主催が配る。無いルームは元の形で出す */
+    みんなの印?: 印たち;
+    /** 印を決める（居る人みんなへ渡る）。3 つとも空なら外す */
+    印を決める?: (id: string, 印: ルームの印) => void;
   }
   const {
     locale,
@@ -173,6 +177,8 @@
     ルームに名前を付ける = () => {},
     ルームの扱いたち = {},
     ルームの扱いを決める = () => {},
+    みんなの印 = {},
+    印を決める = () => {},
     ルームを抜ける = () => {},
     鍵を渡す = () => {},
     ルームに呼ぶ = () => {},
@@ -514,8 +520,19 @@
     return !!顔の画像(行);
   }
 
-  /** ルームごとの印（アイコンと色・0.1.69）。右クリックで選ぶ。この PC の画面だけで持つ */
-  let ルームの印たち = $state<印たち>(覚えを読む());
+  /** ルームごとの印（アイコンと色・0.1.69）。右クリックか行の横のボタン（0.1.76）で選ぶ。この PC の画面だけで持つ */
+  // 0.1.69 の、この PC だけの印。**0.1.76 からは書き足さない。**みんなの印が無い所だけ、これで埋める
+  let 手元の印たち = $state<印たち>(覚えを読む());
+  const ルームの印たち = $derived(重ねる(みんなの印, 手元の印たち));
+  /** メニューで選んだ。いま見えている印に重ねて、みんなの印として決める。この PC だけの印は外す */
+  function 印を選んだ(id: string, 変え: ルームの印 | null) {
+    const 次 = 変え === null ? {} : { ...ルームの印たち[id], ...変え };
+    印を決める(id, 次);
+    if (手元の印たち[id]) {
+      手元の印たち = 印を変える(手元の印たち, id, null);
+      覚える(手元の印たち);
+    }
+  }
   let 印のメニュー = $state<{ id: string; x: number; y: number } | null>(null);
   function 印のメニューを開く(e: MouseEvent, key: string) {
     const id = ルームのid(key);
@@ -524,6 +541,15 @@
     e.preventDefault();
     e.stopPropagation();
     印のメニュー = { id, x: e.clientX, y: e.clientY };
+  }
+  /** 行の横のボタンから開く（0.1.76）。右クリックを知らない人とキーボードの人のため。ボタンの下に出す */
+  function 印のメニューをボタンから開く(e: MouseEvent, key: string) {
+    const id = ルームのid(key);
+    if (!id) return;
+    // 開いたそばから窓の click で閉じないように止める
+    e.stopPropagation();
+    const 枠 = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    印のメニュー = { id, x: 枠.left, y: 枠.bottom + 4 };
   }
 </script>
 
@@ -549,9 +575,9 @@
     x={開いた.x}
     y={開いた.y}
     印={ルームの印たち[開いた.id]}
+    見える={見える印(ルームの印たち, 開いた.id)}
     変える={(変え) => {
-      ルームの印たち = 印を変える(ルームの印たち, 開いた.id, 変え);
-      覚える(ルームの印たち);
+      印を選んだ(開いた.id, 変え);
     }}
     閉じる={() => (印のメニュー = null)}
   />
@@ -600,6 +626,7 @@
           **名前で押せず、読み上げも同じ語を繰り返す。**
           **切り詰めた文字を名前にしない** —— `…` は目で見るためのものである。
         -->
+        <div class="row-wrap">
         <button
           type="button"
           class="row"
@@ -612,10 +639,11 @@
           <!-- **ルームは顔を持たない。**人と AI にだけ顔を出す。
                顔は名前の言い換えなので、読み上げからは外す -->
           {#if ルームか(行.key)}
-            <!-- 右クリックで選んだアイコンと色（0.1.69）。選んでいなければ吹き出し -->
-            {@const 印 = ルームの印たち[ルームのid(行.key) ?? '']}
-            <span class="room-mark" style={印?.色 ? `color: ${選べる色[印.色]}` : ''}>
-              <Icon name={印?.アイコン ?? 'chat'} size={16} />
+            <!-- ルームの印（0.1.69・0.1.76 からみんなで同じ）。誰も選んでいなければ、id から決まる元の形 -->
+            {@const 形 = 見える印(ルームの印たち, ルームのid(行.key) ?? 行.key)}
+            <span class="room-mark" style={色の値(形.色) ? `color: ${色の値(形.色)}` : ''}>
+              <Icon name={形.アイコン} size={16} />
+              {#if 形.番号}<span class="room-no">{形.番号}</span>{/if}
             </span>
           {:else}
             <!--
@@ -652,6 +680,19 @@
           <!-- **在エージェントは出さない。**相手が起動しているかは分からない -->
           <!-- **在エージェントは出さない。**つながっているかどうかは、行が在ること自体で分かる -->
         </button>
+        <!-- **印を変えるボタン**（0.1.76）。右クリックを知らない人とキーボードの人のため。行に重ねて、指を置いたときと焦点が来たときに出す -->
+        {#if ルームか(行.key)}
+          <button
+            type="button"
+            class="look-btn"
+            aria-label={`${t('room.look.change')}（${名(行)}）`}
+            title={t('room.look.change')}
+            onclick={(e) => 印のメニューをボタンから開く(e, 行.key)}
+          >
+            <Icon name="pencil" size={14} />
+          </button>
+        {/if}
+        </div>
       {/each}
     {/each}
   </div>
@@ -1429,7 +1470,41 @@
   }
   .room-mark {
     display: inline-flex;
+    align-items: center;
+    gap: 2px;
     flex: none;
+  }
+  /* ルームの番号（0.1.76）。アイコンの色のまま、太く小さく */
+  .room-no {
+    font-size: var(--text-xs-size);
+    line-height: 1;
+    font-weight: 700;
+  }
+  /* 行と、印を変えるボタンを重ねる（ボタンの中にボタンは置けない） */
+  .row-wrap {
+    position: relative;
+  }
+  .look-btn {
+    position: absolute;
+    top: 50%;
+    right: 4px;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    color: var(--text-secondary);
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    opacity: 0;
+  }
+  .row-wrap:hover .look-btn,
+  .look-btn:focus-visible {
+    opacity: 1;
   }
   .row.on {
     background: var(--bg-app);

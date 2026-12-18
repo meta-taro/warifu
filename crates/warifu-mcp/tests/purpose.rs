@@ -81,6 +81,7 @@ async fn 入った直後の使い道は_chat_readの頭に1回だけ出て_room_
                         主催か: false,
                         見ているか: true,
                         エージェントの扱い: None,
+                        印: None,
                     }],
                 }),
                 _ => None,

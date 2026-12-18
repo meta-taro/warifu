@@ -1,23 +1,36 @@
 <script lang="ts">
   // ルームの行の右クリックのメニュー（0.1.69）。アイコンと色を選ぶ。
   // 押したらすぐ効く（［決める］を挟まない）。元に戻すも 1 回で済む。
+  // 0.1.76：行の横のボタンからも開く。開いたら、いまの印のボタンに焦点を置く（キーボードで選べる）。
+  import { untrack } from 'svelte';
   import type { Locale } from '$lib/i18n/locales';
   import { MESSAGES, type MessageKey } from '$lib/i18n/messages';
   import Icon from '$lib/ui/Icon.svelte';
-  import { 選べるアイコン, 選べる色, type ルームの印, type 色の名 } from './room-look';
+  import { 番号の長さ, 選べるアイコン, 選べる色, 色の値, type ルームの印, type 色の名, type 見える形 } from './room-look';
 
   interface Props {
     locale: Locale;
     x: number;
     y: number;
+    /** 人が選んだ印（無ければ undefined）。 */
     印: ルームの印 | undefined;
+    /** 画面に出ている印（選んでいなければ、ひとりでにの印）。 */
+    見える: 見える形;
     変える: (変え: ルームの印 | null) => void;
     閉じる: () => void;
   }
-  let { locale, x, y, 印, 変える, 閉じる }: Props = $props();
+  let { locale, x, y, 印, 見える, 変える, 閉じる }: Props = $props();
   const t = (key: MessageKey) => MESSAGES[locale][key];
   const 色たち = Object.keys(選べる色) as 色の名[];
   const 色の言い方 = (c: 色の名) => t(`room.look.color.${c}` as MessageKey);
+  // 番号は打ってから Enter か、欄を離れたときに決める（1 字ごとに配らない）
+  // 開いたときの番号から書き始める（メニューは開くたびに作り直すので、そのあとは人が打った字を持つ）
+  let 番号 = $state(untrack(() => 見える.番号 ?? ''));
+  function 番号を決める() {
+    const 次 = 番号.trim().slice(0, 番号の長さ);
+    if (次 === (見える.番号 ?? '')) return;
+    変える({ 番号: 次 || undefined });
+  }
 
   let 枠 = $state<HTMLDivElement | null>(null);
   // 窓の端からはみ出さないように寄せる
@@ -28,6 +41,10 @@
     const h = 枠?.offsetHeight ?? 0;
     左 = Math.max(4, Math.min(x, window.innerWidth - w - 4));
     上 = Math.max(4, Math.min(y, window.innerHeight - h - 4));
+  });
+  // 開いたら、いまの印のアイコンに焦点を置く。行の横のボタンから Enter で開いた人が、そのまま矢印なしに Tab で選べる
+  $effect(() => {
+    枠?.querySelector<HTMLButtonElement>('button.on')?.focus();
   });
 </script>
 
@@ -53,11 +70,11 @@
       <button
         type="button"
         role="menuitemradio"
-        aria-checked={(印?.アイコン ?? 'chat') === 名}
+        aria-checked={見える.アイコン === 名}
         aria-label={名}
         title={名}
-        class:on={(印?.アイコン ?? 'chat') === 名}
-        style={印?.色 ? `color: ${選べる色[印.色]}` : ''}
+        class:on={見える.アイコン === 名}
+        style={色の値(見える.色) ? `color: ${色の値(見える.色)}` : ''}
         onclick={() => {
           変える({ アイコン: 名 });
           閉じる();
@@ -70,13 +87,13 @@
     <button
       type="button"
       role="menuitemradio"
-      aria-checked={!印?.色}
+      aria-checked={見える.色 === 'none'}
       aria-label={t('room.look.color.none')}
       title={t('room.look.color.none')}
       class="swatch none"
-      class:on={!印?.色}
+      class:on={見える.色 === 'none'}
       onclick={() => {
-        変える({ 色: undefined });
+        変える({ 色: 'none' });
         閉じる();
       }}
     ></button>
@@ -84,11 +101,11 @@
       <button
         type="button"
         role="menuitemradio"
-        aria-checked={印?.色 === c}
+        aria-checked={見える.色 === c}
         aria-label={色の言い方(c)}
         title={色の言い方(c)}
         class="swatch"
-        class:on={印?.色 === c}
+        class:on={見える.色 === c}
         style="background: {選べる色[c]}"
         onclick={() => {
           変える({ 色: c });
@@ -97,6 +114,23 @@
       ></button>
     {/each}
   </div>
+  <label class="head" for="room-look-no">{t('room.look.number')}</label>
+  <input
+    id="room-look-no"
+    class="no"
+    type="text"
+    maxlength={番号の長さ}
+    placeholder={t('room.look.number.hint')}
+    bind:value={番号}
+    onkeydown={(e) => {
+      if (e.key === 'Enter') {
+        番号を決める();
+        閉じる();
+      }
+    }}
+    onblur={番号を決める}
+  />
+  <p class="note">{t('room.look.shared')}</p>
   <hr />
   <button
     type="button"
@@ -126,6 +160,23 @@
   }
   .head {
     margin: 0;
+    font-size: var(--text-xs-size);
+    line-height: var(--text-xs-line);
+    color: var(--text-secondary);
+  }
+  .no {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 4px 6px;
+    font: inherit;
+    font-size: var(--text-sm-size);
+    color: var(--text-primary);
+    background: var(--bg-app);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+  }
+  .note {
+    margin: 2px 0 0;
     font-size: var(--text-xs-size);
     line-height: var(--text-xs-line);
     color: var(--text-secondary);
