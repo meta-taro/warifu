@@ -54,8 +54,10 @@ warifu mail add <メールアドレス> --host imap.gmail.com   # Gmail のア�
 | 種類 | 読む | 送る | 控え方 |
 |---|---|---|---|
 | `gmail`（Google Workspace を含む） | IMAP | SMTP（0.1.46 から） | `warifu mail add <アドレス>`（gmail.com は繋ぎ先を決める。会社のドメインは `--host imap.gmail.com`） |
-| `imap` | IMAP | — | `warifu mail add <アドレス> --host <IMAP のホスト>` |
+| `imap` | IMAP | SMTP（0.1.75 から） | `warifu mail add <アドレス> --host <IMAP のホスト>` |
 | `resend` | — | API（0.1.46 から） | `warifu mail add <アドレス> --resend`（アドレスは送るときの From） |
+
+`imap` の口の送る先（0.1.75）は、IMAP のホストの頭が `imap.` なら `smtp.` に替えた所、ほかは同じホストです（ポート 465・はじめから TLS・受信箱と同じパスワード）。受信と送信が同じホストのメールなら、新しい秘密もアカウントも要りません。送った通を送信済みに残さないサーバでは、`mail_send` の「24 時間以内に同じ通を送っていれば止める」検査が前の通を見られません。
 
 人は割符の画面の［メール］→［控えた口］→［口を足す］でも控えられます（0.1.67）。アドレス・種類・IMAP のホストとポート（`imap` のときだけ）・新しい通の知らせ方（`resend` 以外）・秘密を 1 画面で入れて足します。秘密は空のまま足して、あとで［秘密を入れる］で入れてもかまいません。検査は `warifu mail add` と `mail_account_add` と同じ 1 か所（`warifu_vault::plan_mail_account`）を通ります。
 

@@ -2091,7 +2091,10 @@ fn メールの種類を控え_送るだけの口は受信箱に数えない() {
         vec![MailKind::Gmail, MailKind::Resend]
     );
     assert!(MailKind::Gmail.reads() && MailKind::Gmail.sends());
-    assert!(MailKind::Imap.reads() && !MailKind::Imap.sends());
+    assert!(
+        MailKind::Imap.reads() && MailKind::Imap.sends(),
+        "imap も受信と同じパスワードで送れる（0.1.75）"
+    );
     assert!(!MailKind::Resend.reads() && MailKind::Resend.sends());
     let 箱 = vault.inboxes().expect("読める");
     assert_eq!(箱.len(), 1, "Resend は送るだけなので受信箱ではない");
@@ -2574,4 +2577,36 @@ fn メールの規則は_無ければ空で_書いたものを読み戻せ_自�
         assert_eq!(mode & 0o777, 0o600);
     }
     fs::remove_dir_all(&dir).ok();
+}
+
+/// **SMTP で送る先は、種類と IMAP のホストから決まる**（0.1.75）。控えに欄を足さない。
+#[test]
+fn 送る先は_gmail_は決め打ち_imap_は受信のホストから_resend_は無い() {
+    use warifu_vault::{MailAccount, MailFolders, MailKind, MailNotify, smtp_host_for};
+    let 口 = |kind, host: &str| MailAccount {
+        host: host.to_owned(),
+        port: 993,
+        user: "a@example.com".to_owned(),
+        kind,
+        notify: MailNotify::default(),
+        folders: MailFolders::default(),
+    };
+    assert_eq!(
+        口(MailKind::Gmail, "imap.gmail.com").smtp_target(),
+        Some(("smtp.gmail.com".to_owned(), 465))
+    );
+    assert_eq!(
+        口(MailKind::Imap, "imap.example.com").smtp_target(),
+        Some(("smtp.example.com".to_owned(), 465)),
+        "頭が imap. なら smtp. に替える"
+    );
+    assert_eq!(
+        口(MailKind::Imap, " mail1.example.net ").smtp_target(),
+        Some(("mail1.example.net".to_owned(), 465)),
+        "受信と送信が同じホストのメールは、そのまま"
+    );
+    assert_eq!(口(MailKind::Resend, "api.resend.com").smtp_target(), None);
+    assert_eq!(smtp_host_for("IMAP.Example.com"), "smtp.Example.com");
+    assert_eq!(smtp_host_for("imapx.example.com"), "imapx.example.com");
+    assert_eq!(smtp_host_for("imap."), "smtp.");
 }

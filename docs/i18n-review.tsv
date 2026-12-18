@@ -406,7 +406,7 @@ mail.empty	The inbox is empty.	受信箱に通がありません。	收件箱是
 mail.failed	Some inboxes could not be read: {list}	読めなかった受信箱があります: {list}	有收件箱无法读取：{list}	읽지 못한 받은편지함이 있습니다: {list}				
 mail.images	{n} external images were not loaded.	外の画像 {n} 枚は読み込んでいません。	未加载 {n} 张外部图片。	외부 이미지 {n}장은 불러오지 않았습니다.		読み込まない理由は、開いたことを送り手に知らせないため。		
 mail.kind.gmail	Gmail (read & send)	Gmail（読む・送る）	Gmail（收·发）	Gmail(읽기·보내기)				
-mail.kind.imap	IMAP (read only)	IMAP（読むだけ）	IMAP（只读）	IMAP(읽기만)				
+mail.kind.imap	IMAP (read & send)	IMAP（読む・送る）	IMAP（收·发）	IMAP(읽기·보내기)				
 mail.kind.resend	Resend (send only)	Resend（送るだけ）	Resend（只发）	Resend(보내기만)				
 mail.loading	Reading the inbox…	受信箱を読んでいます…	正在读取收件箱…	받은편지함을 읽는 중…				
 mail.manage	Addresses and connectors	アドレスとコネクタ	地址与连接器	주소와 커넥터				

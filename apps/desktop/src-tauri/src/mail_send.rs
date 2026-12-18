@@ -2,7 +2,8 @@
 //!
 //! 机が頼みを受けると、ここに積んで画面へ帯を出し、人の答えを最長 `秒` 待つ。
 //! **送るのは人が［送る］を押したときだけ**（`answer_mail_send`）。エージェントはこの口を呼べない。
-//! 送る道は、いまは Gmail の口だけ（受信箱と同じアプリパスワードで `smtp.gmail.com:465`）。
+//! 送る道は Gmail と imap の口（受信箱と同じパスワードで SMTP・465）。imap の口の送る先は IMAP のホストから
+//! 決める（`MailAccount::smtp_target`・0.1.75）。resend の口からは、まだ送れない。
 //! 記録には「送った・宛先の数」だけを書く（宛先・件名・本文は書かない）。
 
 use std::collections::HashMap;
@@ -11,7 +12,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use tauri::{AppHandle, Emitter as _, Manager as _};
 use warifu_desk::メールの返り;
-use warifu_vault::{MailAccount, MailKind};
+use warifu_vault::MailAccount;
 
 use crate::{Answer, Failure};
 
@@ -51,6 +52,9 @@ pub struct 頼み {
     /// この通に付ける `Message-ID`（0.1.59・頼む側が決める。古い口なら空で、送るときに決める）。
     #[serde(skip)]
     通の印: Option<String>,
+    /// **SMTP で送る先**（ホスト・ポート・0.1.75）。口を決めたときに控えから決める。
+    #[serde(skip)]
+    送り先: (String, u16),
 }
 
 /// 人の画面に出す、添えるファイル 1 つ（0.1.71）。
@@ -160,14 +164,14 @@ fn 送れない(訳: impl Into<String>) -> メールの返り {
     メールの返り::送れない { 訳: 訳.into() }
 }
 
-/// **どの口から送るか**を決める（純粋・試験で見る）。いま送れるのは Gmail の口だけ。
+/// **どの口から送るか**を決める（純粋・試験で見る）。SMTP で送れる口（Gmail・imap）だけ。
 ///
 /// 指されていればその口、指されていなければ送れる口が 1 つだけのときそれ。
 ///
 /// # Errors
 /// 送れる口が無い・指した口が無い・2 つ以上あって決まらない。人が読む訳。
 pub fn 口を決める(控え: &[MailAccount], 指定: &str) -> Result<MailAccount, String> {
-    let 送れる: Vec<&MailAccount> = 控え.iter().filter(|c| c.kind == MailKind::Gmail).collect();
+    let 送れる: Vec<&MailAccount> = 控え.iter().filter(|c| c.smtp_target().is_some()).collect();
     let 指定 = 指定.trim();
     if !指定.is_empty() {
         return 控え
@@ -175,16 +179,19 @@ pub fn 口を決める(控え: &[MailAccount], 指定: &str) -> Result<MailAccou
             .find(|c| c.user.eq_ignore_ascii_case(指定))
             .ok_or_else(|| format!("{指定} の口は控えていません（mail_account_list で並びます）"))
             .and_then(|c| {
-                if c.kind == MailKind::Gmail {
+                if c.smtp_target().is_some() {
                     Ok(c.clone())
                 } else {
-                    Err("いま送れるのは Gmail の口だけです（ほかの口は次の段で）".to_owned())
+                    Err(
+                        "resend の口からは、まだ送れません（送れるのは Gmail と imap の口です）"
+                            .to_owned(),
+                    )
                 }
             });
     }
     match 送れる.as_slice() {
         [一つ] => Ok((*一つ).clone()),
-        [] => Err("送れる口がありません（いま送れるのは Gmail の口だけです）".to_owned()),
+        [] => Err("送れる口がありません（送れるのは Gmail と imap の口です）".to_owned()),
         _ => Err(format!(
             "送れる口が 2 つ以上あります。どの口から送るかを書いてください（{}）",
             送れる
@@ -262,8 +269,12 @@ pub async fn 頼む(
         Ok(a) => a,
         Err(訳) => return 送れない(訳),
     };
+    let Some(送り先) = 口.smtp_target() else {
+        return 送れない("この口からは送れません");
+    };
     let 番号 = 次の番号.fetch_add(1, Ordering::Relaxed);
     let 頼 = 頼み {
+        送り先,
         番号,
         口: 口.user.clone(),
         差出人,
@@ -494,7 +505,8 @@ async fn 送り出す(頼: &頼み) -> メールの返り {
         Ok(p) => p,
         Err(_) => return 送れない(warifu_imap::keychain::無いとき()),
     };
-    let 繋ぎ先 = match warifu_imap::Account::new("smtp.gmail.com", 465, &頼.口, &パスワード)
+    let (ホスト, ポート) = &頼.送り先;
+    let 繋ぎ先 = match warifu_imap::Account::new(ホスト, *ポート, &頼.口, &パスワード)
     {
         Ok(a) => a,
         Err(e) => return 送れない(e.to_string()),
@@ -565,6 +577,7 @@ mod tests {
     }
 
     use super::*;
+    use warifu_vault::MailKind;
 
     fn 口(user: &str, kind: MailKind) -> MailAccount {
         MailAccount {
@@ -581,7 +594,7 @@ mod tests {
     fn 送る口は_指したものか_送れる口が_1_つならそれ() {
         let 控え = vec![
             口("a@example.com", MailKind::Gmail),
-            口("b@example.com", MailKind::Imap),
+            口("b@example.com", MailKind::Resend),
         ];
         assert_eq!(口を決める(&控え, "").unwrap().user, "a@example.com");
         assert_eq!(
@@ -591,7 +604,7 @@ mod tests {
         assert!(
             口を決める(&控え, "b@example.com")
                 .unwrap_err()
-                .contains("Gmail の口だけ")
+                .contains("resend の口からは")
         );
         assert!(
             口を決める(&控え, "c@example.com")
@@ -600,8 +613,13 @@ mod tests {
         );
         let 二つ = vec![
             口("a@example.com", MailKind::Gmail),
-            口("c@example.com", MailKind::Gmail),
+            口("c@example.com", MailKind::Imap),
         ];
+        assert_eq!(
+            口を決める(&二つ, "c@example.com").unwrap().user,
+            "c@example.com",
+            "imap の口からも送れる（0.1.75）"
+        );
         assert!(口を決める(&二つ, "").unwrap_err().contains("2 つ以上"));
         assert!(
             口を決める(&[], "")

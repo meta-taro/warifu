@@ -758,7 +758,7 @@ pub struct ContactNameArgs {
 pub struct MailAccountAddArgs {
     /// メールアドレス（受信箱の利用者、または送るときの From）。
     pub address: String,
-    /// 種類：`gmail`（読む・送る）／`imap`（読むだけ）／`resend`（送るだけ）。
+    /// 種類：`gmail`（読む・送る）／`imap`（読む・送る。送る先は IMAP のホストから決める）／`resend`（送るだけ）。
     pub kind: String,
     /// IMAP のホスト（`imap` のときだけ要る。`gmail` は imap.gmail.com、`resend` は要らない）。
     #[serde(default)]

@@ -245,7 +245,7 @@ const MAIL_HEADER_V2: &str = "warifu-mail-v2";
 /// メールの口の種類（0.1.45）。**読むか・送るか**が違う。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MailKind {
-    /// IMAP で読むだけ。
+    /// IMAP で読み、SMTP で送る（送るのは 0.1.75 から）。送る先は IMAP のホストから決める（[`smtp_host_for`]）。
     Imap,
     /// Gmail（Google Workspace を含む）。IMAP で読み、SMTP で送る。同じアプリパスワード 1 つ。
     Gmail,
@@ -281,10 +281,10 @@ impl MailKind {
         matches!(self, Self::Imap | Self::Gmail)
     }
 
-    /// 送れるか（送る口そのものは 0.1.46 以降）。
+    /// 送れるか（送る口そのものは 0.1.46 以降・imap は 0.1.75 から）。
     #[must_use]
     pub const fn sends(self) -> bool {
-        matches!(self, Self::Gmail | Self::Resend)
+        true
     }
 
     /// 秘密（パスワード・API キー）を置くキーチェーンのサービスの名。受信箱と送る口を混ぜない。
@@ -359,6 +359,35 @@ pub struct MailAccount {
     pub notify: MailNotify,
     /// どの箱を読むか（0.1.69）。欄の無い控えは受信箱だけ（今までと同じ）。
     pub folders: MailFolders,
+}
+
+/// SMTP のポート（はじめから TLS）。Gmail も imap の口もこれで送る。
+pub const MAIL_SMTP_PORT: u16 = 465;
+
+/// **IMAP のホストから、SMTP で送る先のホストを決める**（純粋・0.1.75）。
+///
+/// 頭が `imap.` なら `smtp.` に替え、ほかは同じホスト（受信と送信が同じホストのメール）。
+/// 控えに送る先の欄を足さない —— 控えの形を変えると、古い版の割符が控えを読めなくなる。
+#[must_use]
+pub fn smtp_host_for(imap_host: &str) -> String {
+    let h = imap_host.trim();
+    match h.get(..5) {
+        Some(頭) if 頭.eq_ignore_ascii_case("imap.") => format!("smtp.{}", &h[5..]),
+        _ => h.to_owned(),
+    }
+}
+
+impl MailAccount {
+    /// **SMTP で送る先**（ホスト・ポート）。Gmail は `smtp.gmail.com`、imap は [`smtp_host_for`]、
+    /// resend は SMTP を使わないので `None`（0.1.75）。
+    #[must_use]
+    pub fn smtp_target(&self) -> Option<(String, u16)> {
+        match self.kind {
+            MailKind::Gmail => Some(("smtp.gmail.com".to_owned(), MAIL_SMTP_PORT)),
+            MailKind::Imap => Some((smtp_host_for(&self.host), MAIL_SMTP_PORT)),
+            MailKind::Resend => None,
+        }
+    }
 }
 
 /// 部屋の合言葉の控えの見出し（**D118**）。
