@@ -60,6 +60,7 @@ mod read_budget;
 mod reading;
 mod seat_name;
 mod server;
+mod stale;
 mod tools;
 
 pub use chat::{Chat, 部屋の一覧の言い方};
