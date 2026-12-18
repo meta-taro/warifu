@@ -1191,6 +1191,34 @@ impl Chat {
         }
     }
 
+    /// **部屋の印を決める**（0.1.76）。（部屋の id, いまの印の言い方）を返す。
+    ///
+    /// # Errors
+    /// 居ない部屋・知らない名・札が無い・この機械が返さない（0.1.75 までの割符）とき。
+    pub async fn 印を決める(
+        &self,
+        部屋: &str,
+        アイコン: Option<&str>,
+        色: Option<&str>,
+        番号: Option<&str>,
+        元に戻す: bool,
+    ) -> Result<(String, String), crate::ToolError> {
+        let 行 = ToDesk::印を決める {
+            部屋: 部屋.trim().to_owned(),
+            アイコン: アイコン.map(|a| a.trim().to_owned()),
+            色: 色.map(|c| c.trim().to_owned()),
+            番号: 番号.map(|n| n.trim().to_owned()),
+            元に戻す,
+        };
+        match self.頼んで待つ(行, 印の返事, 返事を待つ秒).await? {
+            FromDesk::印を決めた { 部屋, 印 } => Ok((部屋, 印)),
+            FromDesk::Denied { why } => Err(crate::ToolError::Unavailable(why)),
+            他 => Err(crate::ToolError::Unavailable(format!(
+                "この機械が想定しない返事をしました: {他:?}"
+            ))),
+        }
+    }
+
     /// **部屋の組を決める・消す**（0.1.67）。面々が空なら消す。部屋の id（全文）と、その部屋のいまの組を返す。
     ///
     /// # Errors
@@ -2541,6 +2569,9 @@ fn 組の返事(中身: &FromDesk) -> bool {
 fn 付けるの返事(中身: &FromDesk) -> bool {
     matches!(中身, FromDesk::付けた { .. } | FromDesk::Denied { .. })
 }
+fn 印の返事(中身: &FromDesk) -> bool {
+    matches!(中身, FromDesk::印を決めた { .. } | FromDesk::Denied { .. })
+}
 fn 名付けるの返事(中身: &FromDesk) -> bool {
     matches!(中身, FromDesk::名付けた { .. } | FromDesk::Denied { .. })
 }
@@ -2766,6 +2797,7 @@ fn 仕分ける(
             | FromDesk::部屋たち { .. }
             | FromDesk::抜けた { .. }
             | FromDesk::付けた { .. }
+            | FromDesk::印を決めた { .. }
             | FromDesk::建てた { .. }
             | FromDesk::名付けた { .. }
             // **部屋の組も返事である**（0.1.67・`room_group_*` の返り）
@@ -3413,6 +3445,7 @@ pub fn 部屋ごとの宛ても見て並べる(
             | FromDesk::部屋たち { .. }
             | FromDesk::抜けた { .. }
             | FromDesk::付けた { .. }
+            | FromDesk::印を決めた { .. }
             | FromDesk::建てた { .. }
             | FromDesk::名付けた { .. }
             // **更新の様子も会話の行ではない**（0.1.41）

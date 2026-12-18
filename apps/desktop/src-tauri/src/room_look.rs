@@ -17,6 +17,8 @@ use std::collections::HashMap;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter as _};
 use warifu_core::PublicKey;
+// 選べるアイコンと色（画面と同じ並び）。エージェントの口（`room_look`）と同じものを使う
+use warifu_desk::{印のアイコン as アイコンたち, 印の色 as 色たち};
 use warifu_meeting::{MeetingId, Notice};
 use warifu_vault::ルームの印;
 
@@ -45,32 +47,6 @@ impl From<ルームの印> for LookRow {
         }
     }
 }
-
-/// 選べるアイコン（画面の `選べるアイコン` と同じ並び）と、エージェントへの言い方。
-const アイコンたち: [(&str, &str); 12] = [
-    ("chat", "吹き出し"),
-    ("folder", "フォルダ"),
-    ("people", "人"),
-    ("star", "星"),
-    ("flag", "旗"),
-    ("book", "本"),
-    ("calendar", "暦"),
-    ("mail", "封筒"),
-    ("key", "鍵"),
-    ("desk", "デスク"),
-    ("camera", "カメラ"),
-    ("image", "絵"),
-];
-
-/// 選べる色（画面の `選べる色` と同じ並び）と、エージェントへの言い方。
-const 色たち: [(&str, &str); 6] = [
-    ("brown", "茶"),
-    ("green", "緑"),
-    ("yellow", "黄"),
-    ("red", "赤"),
-    ("blue", "青"),
-    ("gray", "灰"),
-];
 
 /// id から 32 ビットの数を作る（FNV-1a）。画面と同じ数え方。
 fn 数にする(id: &str) -> u32 {
@@ -190,6 +166,75 @@ pub async fn 決める(bridge: &Bridge, id: &str, 印: ルームの印) -> Answe
     Ok(())
 }
 
+/// **エージェントが印を決める**（0.1.76・`room_look`）。書いた所だけ今の印に重ね、
+/// 人が鉛筆のメニューで決めたときと同じ道で配る。画面にも同じ印を出す。返すのは口での言い方。
+///
+/// # Errors
+/// 知らない名・長すぎる番号・組めない形。
+pub async fn エージェントが決める(
+    app: &AppHandle,
+    bridge: &Bridge,
+    id: &str,
+    書いた: 書いた印<'_>,
+) -> Answer<String> {
+    let 今 = 控え().remove(id).unwrap_or_default();
+    let 印 = 重ねる(今, &書いた)?;
+    決める(bridge, id, 印.clone()).await?;
+    let _ = app.emit(EVENT_ROOM_LOOK, (id.to_owned(), LookRow::from(印.clone())));
+    let 空 = 印 == ルームの印::default();
+    Ok(言い方(id, (!空).then_some(&印)))
+}
+
+/// エージェントが書いた印（書かない所は `None`）。
+#[derive(Debug, Clone, Copy, Default)]
+pub struct 書いた印<'a> {
+    /// アイコンの名（英語か口で言う名前）。
+    pub アイコン: Option<&'a str>,
+    /// 色の名（英語か口で言う名前・`none`）。
+    pub 色: Option<&'a str>,
+    /// 番号（空なら外す）。
+    pub 番号: Option<&'a str>,
+    /// 3 つとも外して、元の形に戻す。
+    pub 元に戻す: bool,
+}
+
+/// **今の印に、書いた所だけ重ねる**（純粋・試験で見る）。名は英語の名にそろえる。
+///
+/// # Errors
+/// 知らない名・長すぎる番号。
+pub fn 重ねる(
+    今: ルームの印, 書いた: &書いた印<'_>
+) -> Result<ルームの印, String> {
+    if 書いた.元に戻す {
+        return Ok(ルームの印::default());
+    }
+    let mut 次 = 今;
+    if let Some(a) = 書いた.アイコン {
+        次.アイコン = warifu_desk::アイコンを引く(a)
+            .ok_or_else(|| {
+                format!(
+                    "知らないアイコンです: {a}（選べるのは {}）",
+                    warifu_desk::アイコンの一覧()
+                )
+            })?
+            .to_owned();
+    }
+    if let Some(c) = 書いた.色 {
+        次.色 = warifu_desk::色を引く(c)
+            .ok_or_else(|| {
+                format!(
+                    "知らない色です: {c}（選べるのは {}）",
+                    warifu_desk::色の一覧()
+                )
+            })?
+            .to_owned();
+    }
+    if let Some(n) = 書いた.番号 {
+        次.番号 = warifu_desk::番号を検める(n)?;
+    }
+    Ok(次)
+}
+
 /// **印が届いた。**受け取るかを決め、控えて、画面へ出す。
 ///
 /// 受け取ったら `true`（主催なら、呼ぶ側がほかの人へ配り直す）。
@@ -272,6 +317,47 @@ mod 試験 {
             ..ルームの印::default()
         };
         assert_eq!(言い方("R1", Some(&色なし)), "色なし・旗");
+    }
+
+    #[test]
+    fn 書いた所だけ今の印に重ね_元に戻すと3つとも外れる() {
+        let 今 = ルームの印 {
+            アイコン: "flag".into(),
+            色: "red".into(),
+            番号: "7".into(),
+        };
+        let 青だけ = 書いた印 {
+            色: Some("青"),
+            ..書いた印::default()
+        };
+        assert_eq!(
+            重ねる(今.clone(), &青だけ).unwrap(),
+            ルームの印 {
+                色: "blue".into(),
+                ..今.clone()
+            }
+        );
+        let 番号を外す = 書いた印 {
+            番号: Some(""),
+            アイコン: Some("Star"),
+            ..書いた印::default()
+        };
+        let 外した = 重ねる(今.clone(), &番号を外す).unwrap();
+        assert_eq!(
+            (外した.アイコン.as_str(), 外した.番号.as_str()),
+            ("star", "")
+        );
+        let 戻す = 書いた印 {
+            元に戻す: true,
+            色: Some("青"),
+            ..書いた印::default()
+        };
+        assert_eq!(重ねる(今.clone(), &戻す).unwrap(), ルームの印::default());
+        let 紫 = 書いた印 {
+            色: Some("紫"),
+            ..書いた印::default()
+        };
+        assert!(重ねる(今, &紫).unwrap_err().contains("青（blue）"));
     }
 
     #[test]

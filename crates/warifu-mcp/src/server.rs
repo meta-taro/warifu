@@ -2512,6 +2512,42 @@ impl Warifu {
         ))
     }
 
+    /// **ルームの印を決める**（0.1.76）。名前と同じ札（room.rename）。
+    #[tool(
+        description = "ルームの印（アイコン・色・番号）を決める。人が画面の鉛筆のメニューで決めるのと同じ道で、\
+                       ルームに入っている人みんなの左の一覧に同じ印が出る（誰が決め直しても新しいものが勝つ）。\
+                       「青の 3 番」のように、人と席が同じ呼び方で話せるようにするためのもの。\
+                       書いた所だけ変わり、書かない所は今のまま。reset で元の形（ルームの id から決まる）に戻す。\
+                       アイコン：吹き出し（chat）・フォルダ（folder）・人（people）・星（star）・旗（flag）・本（book）・\
+                       暦（calendar）・封筒（mail）・鍵（key）・デスク（desk）・カメラ（camera）・絵（image）。\
+                       色：茶（brown）・緑（green）・黄（yellow）・赤（red）・青（blue）・灰（gray）・色なし（none）。\
+                       番号は 4 文字まで（空で外す）。いまの印は room_list の「印：」に出る。\
+                       この口には札（room.rename・名前を付けるのと同じ札）が要り、1 回使うと消える。無ければ pass_ask で頼む。"
+    )]
+    pub async fn room_look(
+        &self,
+        Parameters(args): Parameters<crate::tools::RoomLookArgs>,
+    ) -> Result<String, ErrorData> {
+        // **札を尋ねる前に、名を検める**（知らない色で人に押させない・札を無駄にさせない）
+        crate::tools::印の引数を検める(&args).map_err(crate::ToolError::Unavailable)?;
+        self.通すか尋ねる("room.rename").await?;
+        self.札を使い切る("room.rename");
+        let この機械 = self.この機械().await?;
+        let (部屋, 印) = この機械
+            .印を決める(
+                &args.room,
+                args.icon.as_deref(),
+                args.color.as_deref(),
+                args.number.as_deref(),
+                args.reset,
+            )
+            .await?;
+        Ok(format!(
+            "部屋 {} の印を「{印}」にしました。ルームに入っている人みんなの画面に、同じ印で出ます。",
+            crate::chat::部屋の頭(&部屋)
+        ))
+    }
+
     /// **部屋の使い道を書く**（0.1.69）。主催の機械の席だけ。
     #[tool(
         description = "部屋の使い道（この部屋で何を話すか・話さないか、誰が何の役で居るか、報告はどの部屋へ出すか）を書く。\

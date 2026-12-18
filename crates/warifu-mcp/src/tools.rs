@@ -641,6 +641,64 @@ pub struct RoomRenameArgs {
     pub name: String,
 }
 
+/// [`crate::Warifu::room_look`] の引数（0.1.76・ルームの印）。書かない所は今のまま。
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct RoomLookArgs {
+    /// 印を決める部屋の id（`room_list` の行の頭でよい）。
+    pub room: String,
+    /// アイコン。英語の名か `room_list` に出る名前：chat（吹き出し）・folder（フォルダ）・people（人）・
+    /// star（星）・flag（旗）・book（本）・calendar（暦）・mail（封筒）・key（鍵）・desk（デスク）・
+    /// camera（カメラ）・image（絵）。省けば今のまま。
+    #[serde(default)]
+    pub icon: Option<String>,
+    /// 色。英語の名か `room_list` に出る名前：brown（茶）・green（緑）・yellow（黄）・red（赤）・
+    /// blue（青）・gray（灰）・none（色なし）。省けば今のまま。
+    #[serde(default)]
+    pub color: Option<String>,
+    /// 番号（4 文字まで・例 "3"）。空の文字列なら番号を外す。省けば今のまま。
+    #[serde(default)]
+    pub number: Option<String>,
+    /// true なら 3 つとも外し、ルームの id から決まる元の形に戻す（ほかの引数は見ない）。
+    #[serde(default)]
+    pub reset: bool,
+}
+
+/// **印の引数を検める**（純粋・0.1.76）。知らない名・長すぎる番号・何も書かないのは断る。
+///
+/// # Errors
+/// 断る理由（選べる名を添える）。
+pub fn 印の引数を検める(args: &RoomLookArgs) -> Result<(), String> {
+    if args.reset {
+        return Ok(());
+    }
+    if args.icon.is_none() && args.color.is_none() && args.number.is_none() {
+        return Err(
+            "icon・color・number のどれかを書いてください（元の形に戻すなら reset: true）"
+                .to_owned(),
+        );
+    }
+    if let Some(a) = &args.icon
+        && warifu_desk::アイコンを引く(a).is_none()
+    {
+        return Err(format!(
+            "知らないアイコンです: {a}（選べるのは {}）",
+            warifu_desk::アイコンの一覧()
+        ));
+    }
+    if let Some(c) = &args.color
+        && warifu_desk::色を引く(c).is_none()
+    {
+        return Err(format!(
+            "知らない色です: {c}（選べるのは {}）",
+            warifu_desk::色の一覧()
+        ));
+    }
+    if let Some(n) = &args.number {
+        warifu_desk::番号を検める(n)?;
+    }
+    Ok(())
+}
+
 /// [`crate::Warifu::room_describe`] の引数（0.1.69・部屋の使い道）。
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct RoomDescribeArgs {
@@ -782,4 +840,49 @@ pub struct MailAccountAddArgs {
 pub struct MailAccountRemoveArgs {
     /// 控えから外すメールアドレス。
     pub address: String,
+}
+
+#[cfg(test)]
+mod 印の引数の試験 {
+    use super::*;
+
+    fn 引数(
+        icon: Option<&str>,
+        color: Option<&str>,
+        number: Option<&str>,
+        reset: bool,
+    ) -> RoomLookArgs {
+        RoomLookArgs {
+            room: "NBIW".to_owned(),
+            icon: icon.map(str::to_owned),
+            color: color.map(str::to_owned),
+            number: number.map(str::to_owned),
+            reset,
+        }
+    }
+
+    #[test]
+    fn 英語の名も口で言う名前も通し_知らない名は選べる名を添えて断る() {
+        assert!(印の引数を検める(&引数(Some("star"), Some("青"), Some("3"), false)).is_ok());
+        assert!(
+            印の引数を検める(&引数(None, None, Some(""), false)).is_ok(),
+            "番号を外すだけ"
+        );
+        assert!(
+            印の引数を検める(&引数(None, None, None, true)).is_ok(),
+            "元に戻す"
+        );
+        let 紫 = 印の引数を検める(&引数(None, Some("purple"), None, false)).unwrap_err();
+        assert!(
+            紫.contains("青（blue）") && 紫.contains("色なし（none）"),
+            "{紫}"
+        );
+        let 星形 = 印の引数を検める(&引数(Some("rocket"), None, None, false)).unwrap_err();
+        assert!(星形.contains("星（star）"), "{星形}");
+        assert!(印の引数を検める(&引数(None, None, Some("12345"), false)).is_err());
+        assert!(
+            印の引数を検める(&引数(None, None, None, false)).is_err(),
+            "何も書かない"
+        );
+    }
 }

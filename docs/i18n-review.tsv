@@ -579,7 +579,7 @@ pass.action.room.invite	Issuing room keys	ルームキーの発行	签发房间�
 pass.action.room.join	Joining rooms	ルームへの参加	加入房间	룸 참가				
 pass.action.room.kick	Removing someone from a room	ルームから人を外す	将人移出房间	방에서 사람 내보내기		札の名前。主催しているルームから、人を外すことを許す（外した人は戻れない）。1 回使うと消える。		
 pass.action.room.leave	Leaving rooms	ルームからの退出	退出房间	룸 나가기				
-pass.action.room.rename	Renaming rooms	ルームの名前の変更	重命名房间	룸 이름 변경				
+pass.action.room.rename	Renaming rooms and changing their marks	ルームの名前と印の変更	更改房间名称和标记	룸 이름과 표시 변경				
 pass.action.rules.list	Listing rules	規則の一覧	列出规则	규칙 목록 보기				
 pass.action.screen.act	Operating the screen cursor	画面のカーソル操作	操作画面光标	화면 커서 조작		札の名前。エージェントが画面の中の専用カーソルで指す・押す・打つことを許す。人のマウスは使わない。		
 pass.action.screen.read	Reading the screen	画面の読み取り	读取屏幕	화면 읽기				

@@ -461,6 +461,25 @@ pub enum ToDesk {
         /// 付ける名前。上限は [`部屋の名前の上限`]（文字）。
         名前: String,
     },
+    /// **ルームの印を決める**（0.1.76）。画面の鉛筆のメニューと同じ道（居る人へ配る）。札（`room.rename`）。
+    ///
+    /// 書いた所だけ変え、書かない所は今のまま。`元に戻す` なら 3 つとも外し、id から決まる元の形に戻す。
+    印を決める {
+        /// 部屋の id（全文か頭）。
+        部屋: String,
+        /// アイコンの名（英語の名か口で言う名前・[`crate::印のアイコン`]）。
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        アイコン: Option<String>,
+        /// 色の名（英語の名か口で言う名前・[`crate::印の色`]・`none`）。
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        色: Option<String>,
+        /// 番号（[`crate::印の番号の上限`] 文字まで・空なら番号を外す）。
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        番号: Option<String>,
+        /// 3 つとも外して、元の形に戻す。
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        元に戻す: bool,
+    },
     /// **部屋の組を決める・消す**（0.1.67・`@男子` のような組での呼び）。札（`room.group`）。
     ///
     /// 誰が決めてもよく、居る人へ配る（いちばん新しいものが勝つ）。面々が空なら、その組を消す。
@@ -949,6 +968,28 @@ fn 部屋を検める(部屋: &str) -> Result<(), Error> {
 }
 
 /// 部屋の名前として置ける形か。空は「消す」ではなく受けない（消すのは画面から）。
+/// **印として置けるか**（0.1.76）。知らない名・長すぎる番号は受けない。何も書かないのも受けない。
+fn 印を検める(
+    アイコン: Option<&str>,
+    色: Option<&str>,
+    番号: Option<&str>,
+    元に戻す: bool,
+) -> Result<(), Error> {
+    if 元に戻す {
+        return Ok(());
+    }
+    if アイコン.is_none() && 色.is_none() && 番号.is_none() {
+        return Err(Error::Empty);
+    }
+    if アイコン.is_some_and(|a| crate::アイコンを引く(a).is_none())
+        || 色.is_some_and(|c| crate::色を引く(c).is_none())
+        || 番号.is_some_and(|n| crate::番号を検める(n).is_err())
+    {
+        return Err(Error::Malformed);
+    }
+    Ok(())
+}
+
 fn 部屋の名前を検める(名前: &str) -> Result<(), Error> {
     let 数 = 名前.trim().chars().count();
     if 数 == 0 {
@@ -1416,6 +1457,13 @@ pub enum FromDesk {
     預け物 {
         /// 答え。
         結果: 預け物の返り,
+    },
+    /// **印を決めた**（[`ToDesk::印を決める`] の返り・0.1.76）。決められなければ [`FromDesk::Denied`]。
+    印を決めた {
+        /// 部屋の id（全文）。
+        部屋: String,
+        /// いまの印の口での言い方（「青・星・3 番」）。
+        印: String,
     },
     /// **名前を付けた**（[`ToDesk::名前を付ける`] の返り）。付けられなければ [`FromDesk::Denied`]。
     付けた {
@@ -2024,6 +2072,21 @@ impl ToDesk {
             Self::名前を付ける { 部屋, 名前 } => {
                 部屋を検める(部屋)?;
                 部屋の名前を検める(名前)?;
+            }
+            Self::印を決める {
+                部屋,
+                アイコン,
+                色,
+                番号,
+                元に戻す,
+            } => {
+                部屋を検める(部屋)?;
+                印を検める(
+                    アイコン.as_deref(),
+                    色.as_deref(),
+                    番号.as_deref(),
+                    *元に戻す,
+                )?;
             }
             Self::組を決める {
                 部屋, 名前, 面々
@@ -3046,6 +3109,36 @@ mod tests {
             使い道も聞く: false,
         };
         assert!(!名乗り.書く().contains("組も聞く"));
+    }
+
+    #[test]
+    fn 印を決める行が往復する_知らない名や何も無い行は受けない() {
+        let 元 = ToDesk::印を決める {
+            部屋: "NBIW".to_owned(),
+            アイコン: Some("星".to_owned()),
+            色: Some("blue".to_owned()),
+            番号: Some("3".to_owned()),
+            元に戻す: false,
+        };
+        assert_eq!(ToDesk::読む(&元.書く()).unwrap(), 元);
+        let 戻す = ToDesk::印を決める {
+            部屋: "NBIW".to_owned(),
+            アイコン: None,
+            色: None,
+            番号: None,
+            元に戻す: true,
+        };
+        assert_eq!(ToDesk::読む(&戻す.書く()).unwrap(), 戻す);
+        assert!(ToDesk::読む(r#"{"型":"印を決める","部屋":"NBIW"}"#).is_err());
+        assert!(ToDesk::読む(r#"{"型":"印を決める","部屋":"NBIW","色":"紫"}"#).is_err());
+        assert!(ToDesk::読む(r#"{"型":"印を決める","部屋":"NBIW","アイコン":"rocket"}"#).is_err());
+        assert!(ToDesk::読む(r#"{"型":"印を決める","部屋":"NBIW","番号":"12345"}"#).is_err());
+        assert!(ToDesk::読む(r#"{"型":"印を決める","部屋":"","色":"青"}"#).is_err());
+        let 返り = FromDesk::印を決めた {
+            部屋: "NBIW3PA2TUQ52DTJNVXSQOL3G4".to_owned(),
+            印: "青・星・3 番".to_owned(),
+        };
+        assert_eq!(FromDesk::読む(&返り.書く()).unwrap(), 返り);
     }
 
     // 0.1.40・内部の Issue 026 —— 口から部屋を片付ける

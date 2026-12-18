@@ -1441,20 +1441,19 @@ async fn 応じる(
         }
         // **部屋の使い道を書く**（0.1.69）。主催の機械だけ。札（room.describe）は MCP 側でも見て、ここで消す
         ToDesk::使い道を書く { 部屋, 文 } => {
-            let 返事 = 部屋の使い道を書く(
-                app,
-                部屋.as_deref(),
-                &文,
-                &呼び方(名乗り.as_deref()),
-            )
-            .await;
+            let 返事 =
+                部屋の使い道を書く(app, 部屋.as_deref(), &文, &呼び方(名乗り.as_deref())).await;
             記録!(
                 "使い道を書く: {}（頼んだのは {}）",
                 match &返事 {
                     FromDesk::使い道 { 部屋, 文 } => format!(
                         "部屋 {} の使い道を{}",
                         crate::短く(部屋),
-                        if 文.is_empty() { "外した" } else { "書いた" }
+                        if 文.is_empty() {
+                            "外した"
+                        } else {
+                            "書いた"
+                        }
                     ),
                     FromDesk::Denied { why } => format!("書けませんでした: {why}"),
                     _ => String::new(),
@@ -1484,12 +1483,13 @@ async fn 応じる(
                 .expect("毒されていない")
                 .get(&自分)
                 .cloned();
-            let 返事 = match crate::login_use::帳の待ちを外へ(|| {
-                crate::login_use::一覧(名札.as_deref())
-            }) {
-                Ok(行) => FromDesk::ログインたち { 行 },
-                Err(why) => FromDesk::Denied { why },
-            };
+            let 返事 =
+                match crate::login_use::帳の待ちを外へ(
+                    || crate::login_use::一覧(名札.as_deref()),
+                ) {
+                    Ok(行) => FromDesk::ログインたち { 行 },
+                    Err(why) => FromDesk::Denied { why },
+                };
             let _ = 口.送る(&返事.書く()).await;
             Ok(())
         }
@@ -1581,6 +1581,34 @@ async fn 応じる(
                     FromDesk::付けた { 部屋, 名前 } =>
                         format!("部屋 {} に「{名前}」", crate::短く(部屋)),
                     FromDesk::Denied { why } => format!("付けられませんでした: {why}"),
+                    _ => String::new(),
+                },
+                名乗り.as_deref().unwrap_or("名乗りなし")
+            );
+            let _ = 口.送る(&返事.書く()).await;
+            Ok(())
+        }
+        // **ルームの印を決める**（0.1.76）。画面の鉛筆のメニューと同じ道
+        ToDesk::印を決める {
+            部屋,
+            アイコン,
+            色,
+            番号,
+            元に戻す,
+        } => {
+            let 書いた = crate::room_look::書いた印 {
+                アイコン: アイコン.as_deref(),
+                色: 色.as_deref(),
+                番号: 番号.as_deref(),
+                元に戻す,
+            };
+            let 返事 = 部屋の印を決める(app, &部屋, 書いた, &呼び方(名乗り.as_deref())).await;
+            記録!(
+                "印を決める: {}（頼んだのは {}）",
+                match &返事 {
+                    FromDesk::印を決めた { 部屋, 印 } =>
+                        format!("部屋 {} を「{印}」に", crate::短く(部屋)),
+                    FromDesk::Denied { why } => format!("決められませんでした: {why}"),
                     _ => String::new(),
                 },
                 名乗り.as_deref().unwrap_or("名乗りなし")
@@ -1892,9 +1920,10 @@ async fn 応じる(
                     // 知らない名で呼んでも何も言われず、送った側は「相手が黙っている」と読み違えた。
                     // 欄は 0.1.67 以降の口（`組も聞く` と名乗った口）にだけ付ける
                     let 見当たらない = match 流した先 {
-                        Some(m) if 聞き方.組 => {
-                            warifu_desk::当たらない呼びの注意(&body, &部屋で呼べる名(app, m).await)
-                        }
+                        Some(m) if 聞き方.組 => warifu_desk::当たらない呼びの注意(
+                            &body,
+                            &部屋で呼べる名(app, m).await,
+                        ),
                         _ => Vec::new(),
                     };
                     for 文 in &見当たらない {
@@ -2072,7 +2101,12 @@ async fn 部屋で呼べる名(app: &AppHandle, 部屋: MeetingId) -> Vec<String
         .lock()
         .await
         .get(&部屋)
-        .map(|c| c.members().iter().map(|k| crate::key_to_string(*k)).collect())
+        .map(|c| {
+            c.members()
+                .iter()
+                .map(|k| crate::key_to_string(*k))
+                .collect()
+        })
         .unwrap_or_default();
     let 居る = |頭: &str| {
         !頭.is_empty() && (この機械.starts_with(頭) || 面々.iter().any(|k| k.starts_with(頭)))
@@ -2997,9 +3031,13 @@ pub(crate) fn 部屋で話した席(部屋: &str, 面々: &[String]) -> Vec<(Str
                 .filter_map(|(_, 一つ)| match 一つ {
                     FromDesk::Heard { from, room, .. } if room.as_deref() == Some(部屋) => {
                         let (頭, 札) = crate::mention_room::席の名札を分ける(from)?;
-                        let mut 当たる = 面々.iter().filter(|k| !頭.is_empty() && k.starts_with(頭));
+                        let mut 当たる =
+                            面々.iter().filter(|k| !頭.is_empty() && k.starts_with(頭));
                         let 鍵 = 当たる.next()?;
-                        当たる.next().is_none().then(|| (鍵.clone(), 札.trim().to_owned()))
+                        当たる
+                            .next()
+                            .is_none()
+                            .then(|| (鍵.clone(), 札.trim().to_owned()))
                     }
                     _ => None,
                 })
@@ -3277,6 +3315,58 @@ async fn 部屋に名前を付ける(
         部屋: id,
         名前: 名前.to_owned(),
     }
+}
+
+/// **部屋の印を決める**（0.1.76・`room_look`）。名前を付けるのと同じ札（`room.rename`）を使い切る。
+///
+/// 印は名前と同じく、居る人みんなの画面の見た目を変えるだけで、戻せる。札を分けると、
+/// 人は名前と印のために 2 回押すことになる（`docs/decisions.md`）。
+async fn 部屋の印を決める(
+    app: &AppHandle,
+    指定: &str,
+    書いた: crate::room_look::書いた印<'_>,
+    誰: &str,
+) -> FromDesk {
+    let bridge = app.state::<Bridge>();
+    let 候補: Vec<String> = bridge
+        .conferences
+        .lock()
+        .await
+        .keys()
+        .map(ToString::to_string)
+        .collect();
+    let id = match 部屋を引く(&候補, 指定) {
+        Ok(id) => id,
+        Err(why) => return FromDesk::Denied { why },
+    };
+    // **札を消す前に、名を検める**（知らない色で札を無駄にさせない）
+    if let Err(why) = crate::room_look::重ねる(warifu_vault::ルームの印::default(), &書いた)
+    {
+        return FromDesk::Denied { why };
+    }
+    if !使い切りの札を受け取る("room.rename") {
+        return FromDesk::Denied {
+            why: "札（room.rename）を人が許していません（1 回使うと消えます。pass_ask で頼み直してください）"
+                .to_owned(),
+        };
+    }
+    let 印 = match crate::room_look::エージェントが決める(app, &bridge, &id, 書いた).await
+    {
+        Ok(印) => 印,
+        Err(e) => {
+            return FromDesk::Denied {
+                why: format!("印を決められませんでした: {}", e.message),
+            };
+        }
+    };
+    配る(
+        &bridge,
+        聞いた(
+            "割符",
+            &format!("{誰} が部屋 {} の印を「{印}」にしました", crate::短く(&id)),
+        ),
+    );
+    FromDesk::印を決めた { 部屋: id, 印 }
 }
 
 /// **ルームキーで入る**（0.1.30）。画面の［入る］と同じ道を、**エージェントの入り方**で通る。
