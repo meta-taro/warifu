@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { 連絡帳を組む, この機械の印, ルームのid, type 素材 } from './list';
+import { 連絡帳を組む, この機械の印, ルームのid, 押した行の選び, type 素材 } from './list';
 
 const 自分 = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
 const 相手 = 'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB';
@@ -417,5 +417,20 @@ describe('映像が付いている部屋の札（#36）', () => {
     });
     const ルーム = 区画.find((s) => s.title === 'contacts.rooms')?.行たち ?? [];
     expect(ルーム[0].映像が付いている).toBe(false);
+  });
+});
+
+describe('一覧の行を押したときに選ぶ相手', () => {
+  it('ほかの行を押したら、その行を選ぶ', () => {
+    expect(押した行の選び('room:B', 'room:A', { 回数: 1, 選んでからの時間: 5000 })).toBe('room:B');
+  });
+  it('選んでいる行を、間を置いてもう一度押したら、選びを外す（はじめの画面へ戻る）', () => {
+    expect(押した行の選び('room:A', 'room:A', { 回数: 1, 選んでからの時間: 5000 })).toBeNull();
+  });
+  it('選んですぐに同じ行を押し直しても、外さない（替わるのを待てずに続けて押した）', () => {
+    expect(押した行の選び('room:A', 'room:A', { 回数: 1, 選んでからの時間: 300 })).toBe('room:A');
+  });
+  it('ダブルクリックの 2 回目では外さない', () => {
+    expect(押した行の選び('room:A', 'room:A', { 回数: 2, 選んでからの時間: 5000 })).toBe('room:A');
   });
 });

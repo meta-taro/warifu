@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   そのルームの会話,
+  押し直しか,
   この機械とルームへ足す,
   エージェントへ足す,
   足す,
@@ -212,5 +213,21 @@ describe('足した時', () => {
     // 残した会話を日数で刈るのに要る（0.1.44）
     const 会話 = 足す(足す({}, 'R', 行('新'), 1000), 'R', { ...行('元'), 時: 5 }, 2000);
     expect(会話.R.map((r) => r.時)).toEqual([1000, 5]);
+  });
+});
+
+describe('一覧で、もう見ている相手をもう一度押したとき', () => {
+  it('同じルームで、Rust 側もそのルームを見ていれば、何もしない', () => {
+    expect(押し直しか('room:AAAA', 'room:AAAA', 'AAAA')).toBe(true);
+  });
+  it('同じルームでも、Rust 側がまだ前のルームなら、移し直す（打った文が前のルームへ流れないように）', () => {
+    expect(押し直しか('room:AAAA', 'room:AAAA', 'BBBB')).toBe(false);
+  });
+  it('別のルームなら移る', () => {
+    expect(押し直しか('room:BBBB', 'room:AAAA', 'AAAA')).toBe(false);
+  });
+  it('ルームでない相手は、同じ相手なら何もしない', () => {
+    expect(押し直しか('desk:alpha', 'desk:alpha', 'AAAA')).toBe(true);
+    expect(押し直しか('desk:beta', 'desk:alpha', 'AAAA')).toBe(false);
   });
 });

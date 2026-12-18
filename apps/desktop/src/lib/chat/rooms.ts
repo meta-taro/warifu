@@ -155,3 +155,15 @@ export function 入退室を書く部屋(
   if (居た.length > 0) return 居た;
   return いまのルーム ? [いまのルーム] : [];
 }
+
+/**
+ * **一覧で、もう見ている相手をもう一度押しただけか**（0.1.76）。
+ *
+ * 押してから画面が替わるまでの間に、人が同じ行を何度も押す。そのたびに Rust 側へ移し直して
+ * 読み直していた。同じ相手で、ルームなら Rust 側もそのルームを見ていれば、何もしない。
+ */
+export function 押し直しか(押した: string | null, 選んでいる: string | null, いまのルーム: string | null): boolean {
+  if (押した !== 選んでいる) return false;
+  if (!押した?.startsWith('room:')) return true;
+  return 押した.slice('room:'.length) === いまのルーム;
+}

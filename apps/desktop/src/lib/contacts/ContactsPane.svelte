@@ -27,6 +27,7 @@
     連絡帳を組む,
     type 行,
     type 素材 as 連絡帳の素材,
+    押した行の選び,
   } from './list';
 
   interface Props {
@@ -248,6 +249,12 @@
   }
 
   const 区画 = $derived(連絡帳を組む(素材));
+  /** 選んだ時刻（選んですぐの押し直しで選びを外さないため・`押した行の選び`） */
+  let 選んだ時刻 = 0;
+  $effect(() => {
+    void 選んでいる;
+    選んだ時刻 = performance.now();
+  });
   const 相手 = $derived(
     区画.flatMap((s) => s.行たち).find((r) => r.key === 選んでいる) ?? null,
   );
@@ -599,7 +606,7 @@
           class:on={行.key === 選んでいる}
           aria-label={読み上げる名(行)}
           aria-pressed={行.key === 選んでいる}
-          onclick={() => 選ぶ(行.key === 選んでいる ? null : 行.key)}
+          onclick={(e) => 選ぶ(押した行の選び(行.key, 選んでいる, { 回数: e.detail, 選んでからの時間: performance.now() - 選んだ時刻 }))}
           oncontextmenu={(e) => 印のメニューを開く(e, 行.key)}
         >
           <!-- **ルームは顔を持たない。**人と AI にだけ顔を出す。
