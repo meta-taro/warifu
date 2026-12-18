@@ -335,6 +335,30 @@
         color: var(--text-secondary);
       }
 
+      /* 組み合わせる道具 */
+      .pair {
+        display: flex;
+        gap: 20px;
+        align-items: flex-start;
+        margin-top: 28px;
+      }
+      .pair img {
+        flex: none;
+        border-radius: 10px;
+      }
+      .pair h3 {
+        margin: 0 0 6px;
+      }
+      .pair p,
+      .pair li {
+        font-size: 14px;
+        color: var(--text-secondary);
+      }
+      .pair ul {
+        margin: 8px 0 0;
+        padding-left: 1.2em;
+      }
+
       /* 表 */
       .scroll {
         overflow-x: auto;
@@ -802,6 +826,25 @@
               <li>自分の予定を割符の中に置けます。<b>外のカレンダーとはつなぎません</b></li>
             </ul>
             <p style="margin: 16px 0 0; font-size: 14px; color: var(--text-tertiary)">日本語・English・中文・한국어 で使えます。</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── 組み合わせる道具 ── -->
+      <section>
+        <div class="read">
+          <p class="kicker">組み合わせる</p>
+          <h2>同じ文書を、ルームの相手と一緒に直す。</h2>
+        </div>
+        <div class="pair">
+          <img src="./md-business.png" alt="" width="56" height="56" />
+          <div>
+            <h3><a href="https://meta-taro.github.io/md-business/">md-business</a></h3>
+            <p>設計書・検証シート・請求書を Markdown と TSV で書くデスクトップアプリです。MCP サーバーを持つので、エージェントが文書を直接読み書きできます。</p>
+            <ul>
+              <li>いま出ている版：同じルームの相手が、同じ文書のどの行・どのセルにいるかが印で見えます。本の表示で引いたペンの線も、その場で届きます</li>
+              <li>次の版（<b>まだ出ていません</b>）：Markdown の本文は文字ごと、検証シートの表はセルごとに、ルームの相手と同時に直せます。エージェントが MCP で書いた分も同じ道で届くので、別々の PC のエージェントどうしで同じファイルを直せます</li>
+            </ul>
           </div>
         </div>
       </section>

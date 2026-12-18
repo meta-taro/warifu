@@ -162,7 +162,7 @@ warifu relay --allow-file ~/warifu-allow.txt
 |---|---|
 | Teams / Meet / Zoom | warifu の会議（**定員は会議ごと**・既定 12 / 外枠 16・フルメッシュ） |
 | Google ドライブ / OneDrive | ローカル保管 + warifu の直接転送 |
-| Google ドキュメント / Word / Excel | [md-business](https://github.com/meta-taro/md-business)（warifu は関与しない） |
+| Google ドキュメント / Word / Excel | [md-business](https://github.com/meta-taro/md-business)（同じルームの相手と同じ文書を開くと、どこを見ているかが印で出る） |
 | アカウント / テナント / 招待管理 | **不要。鍵が Identity** |
 
 映像・音声・ファイルは参加者どうしを直接流れ、**どのサーバーにも届きません。**
