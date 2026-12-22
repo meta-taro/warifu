@@ -626,7 +626,7 @@
           **名前で押せず、読み上げも同じ語を繰り返す。**
           **切り詰めた文字を名前にしない** —— `…` は目で見るためのものである。
         -->
-        <div class="row-wrap">
+        <div class="row-wrap" class:has-look={ルームか(行.key)}>
         <button
           type="button"
           class="row"
@@ -1505,6 +1505,12 @@
   .row-wrap:hover .look-btn,
   .look-btn:focus-visible {
     opacity: 1;
+  }
+  /* 鉛筆が出ている間は、下に重なる右端の札（「あなたが建てた」）を隠す（0.1.76）。
+     字の上に鉛筆が半端に重なり、「あなたが建」と読めていた。札は場所を残したまま隠すので、名前は動かない */
+  .row-wrap.has-look:hover .seat,
+  .row-wrap.has-look:focus-within .seat {
+    visibility: hidden;
   }
   .row.on {
     background: var(--bg-app);
