@@ -103,7 +103,7 @@ warifu 固有に足すのは 3 つ。
 | `--border-strong` | `#d5c6b3` | `#42362b` |
 | `--text-primary` | `#241d16` | `#f6f1ea` |
 | `--text-secondary` | `#6b5c4c` | `#b3a493` |
-| `--text-tertiary` | `#9b8c7b` | `#7d7062` |
+| `--text-tertiary` | `#918373` | `#7d7062` |
 | `--text-on-accent` | `#fffdfa` | `#241d16` |
 
 **灰を無彩色にしない。**無彩色の灰の上に木の色を置くと、**木だけが浮いて見える。**
