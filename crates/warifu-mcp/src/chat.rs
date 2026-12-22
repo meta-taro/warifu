@@ -1504,6 +1504,33 @@ impl Chat {
         }
     }
 
+    /// **急ぎ（汽笛）で、相手の機械の人を呼ぶ**（0.1.77）。最長 `秒` 待って、そのときの答えを返す。
+    pub async fn 急ぎ(
+        &self,
+        相手: &str,
+        用件: warifu_desk::急ぎの用件,
+        秒: Option<u64>,
+    ) -> Result<warifu_desk::急ぎの答え, crate::ToolError> {
+        let 待つ秒 = 秒
+            .unwrap_or(手渡しを待つ秒)
+            .clamp(1, warifu_desk::札を待てる秒);
+        let 行 = ToDesk::急ぎ {
+            相手: 相手.trim().to_owned(),
+            用件,
+            秒: Some(待つ秒),
+        };
+        match self
+            .頼んで待つ(行, 急ぎの返事, 待つ秒 + 返事を待つ秒)
+            .await?
+        {
+            FromDesk::急ぎ { 結果 } => Ok(結果),
+            FromDesk::Denied { why } => Err(crate::ToolError::Unavailable(why)),
+            他 => Err(crate::ToolError::Unavailable(format!(
+                "この機械が想定しない返事をしました: {他:?}"
+            ))),
+        }
+    }
+
     /// **メールを送ってよいかを人に聞き、押されたら送ってもらう**（D132）。
     ///
     /// 返りの 2 つ目は、その通に付く `Message-ID`（0.1.59）。古い画面（0.1.58 まで）は印の欄を読めず
@@ -2373,6 +2400,9 @@ fn 書き出しの返事(中身: &FromDesk) -> bool {
 fn 手渡しの返事(中身: &FromDesk) -> bool {
     matches!(中身, FromDesk::手渡し { .. } | FromDesk::Denied { .. })
 }
+fn 急ぎの返事(中身: &FromDesk) -> bool {
+    matches!(中身, FromDesk::急ぎ { .. } | FromDesk::Denied { .. })
+}
 fn 写しの返事(中身: &FromDesk) -> bool {
     matches!(中身, FromDesk::写し { .. } | FromDesk::Denied { .. })
 }
@@ -2793,6 +2823,8 @@ fn 仕分ける(
             | FromDesk::メールの待ち { .. }
             // **手渡しの返りも返事である**（2026-10-20）。足し忘れると時間切れになる（同じ穴）
             | FromDesk::手渡し { .. }
+            // **急ぎの返りも返事である**（0.1.77・`urgent_call` の返り）
+            | FromDesk::急ぎ { .. }
             // **部屋の一覧・抜けた・付けたも返事である**（0.1.40）。同じ穴に落とさない
             | FromDesk::部屋たち { .. }
             | FromDesk::抜けた { .. }
@@ -3441,6 +3473,7 @@ pub fn 部屋ごとの宛ても見て並べる(
             | FromDesk::書き出し { .. }
             | FromDesk::メールの待ち { .. }
             | FromDesk::手渡し { .. }
+            | FromDesk::急ぎ { .. }
             // **部屋の一覧・抜けた・付けたも返事で、会話の行ではない**（0.1.40）
             | FromDesk::部屋たち { .. }
             | FromDesk::抜けた { .. }

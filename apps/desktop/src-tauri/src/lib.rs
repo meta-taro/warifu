@@ -138,6 +138,7 @@ mod sent_at;
 mod link_card;
 mod screen_control;
 mod screen_share;
+mod urgent;
 mod room_group;
 mod login_book;
 mod login_give;
@@ -3641,6 +3642,11 @@ fn 汲む(
                         screen_share::届いた(&app, peer, notice.clone()).await;
                         continue;
                     }
+                    // **急ぎ（汽笛）**（0.1.77）。**直接の線でだけ読む**。確かめは `urgent` の中
+                    if matches!(notice, Notice::急ぎ { .. }) {
+                        urgent::届いた(&app, peer, notice.clone()).await;
+                        continue;
+                    }
                     // **リンクの札**（0.1.75）。**名簿は動かさない。**差出人の確かめは文字と同じ。主催なら面々へ配る
                     if let Notice::リンクの札 { meeting, from, .. } = &notice {
                         let 部屋の主催 = 主催たち.lock().await.get(meeting).copied();
@@ -6060,6 +6066,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             link_card::link_cards,
             screen_share::screen_view,
+            urgent::urgent_current,
+            urgent::answer_urgent,
             screen_share::screen_view_stop,
             screen_share::screen_share_stop,
             screen_share::screen_share_state,

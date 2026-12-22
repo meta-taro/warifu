@@ -1101,6 +1101,13 @@ async fn 応じる(
             let _ = 口.送る(&FromDesk::手渡し { 結果 }.書く()).await;
             Ok(())
         }
+        // **急ぎ（汽笛）で相手を呼ぶ**（0.1.77）。札（chat.send）は MCP 側が見る
+        ToDesk::急ぎ { 相手, 用件, 秒 } => {
+            let 待つ秒 = 秒.unwrap_or(既定の待ち秒).min(warifu_desk::札を待てる秒);
+            let 結果 = crate::urgent::頼む(app, &相手, 用件, 待つ秒).await;
+            let _ = 口.送る(&FromDesk::急ぎ { 結果 }.書く()).await;
+            Ok(())
+        }
         // **覚えている相手を並べる**（2026-10-16）。住所そのものは渡さない
         ToDesk::連絡先 => {
             let 返事 = match 口に見せる相手(&app.state::<Bridge>()).await {

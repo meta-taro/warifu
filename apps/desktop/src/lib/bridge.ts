@@ -34,6 +34,8 @@ export const EVENT_REACT = 'warifu://react';
 export const EVENT_LINK_CARD = 'warifu://linkcard';
 /** **画面を見る**（0.1.75）。`screen_share.rs` の `画面の様子`。 */
 export const EVENT_SCREEN = 'warifu://screen';
+/** **急ぎ（汽笛）**（0.1.77）。`urgent.rs` の `出している急ぎ`。下げたら `null`。 */
+export const EVENT_URGENT = 'warifu://urgent';
 /**
  * **この PC のこの機械から出た発言**（`[公開鍵, 中身, 時刻]`）。
  *
@@ -369,6 +371,10 @@ export const linkCards = () => invoke<import('$lib/chat/link-card').届いた札
 export const screenView = (peer: string, room: string) => invoke<void>('screen_view', { peer, room });
 /** **見るのをやめる**（0.1.75）。 */
 export const screenViewStop = () => invoke<void>('screen_view_stop');
+/** **画面に出している急ぎ**（0.1.77）。立ち上がったときに取りに行く。 */
+export const urgentCurrent = () => invoke<import('$lib/urgent/urgent').急ぎ | null>('urgent_current');
+/** **急ぎに答える**（0.1.77）。［見た・いまやる］＝ true／［いまは無理］＝ false。 */
+export const answerUrgent = (番号: number, 見た: boolean) => invoke<void>('answer_urgent', { 番号, 見た });
 /** **見せるのをやめる**（0.1.75・帯の［止める］）。 */
 export const screenShareStop = () => invoke<void>('screen_share_stop');
 /** **操作させてと頼む・操作をやめる**（0.1.75・見る側の［操作する］）。 */

@@ -854,6 +854,16 @@ update.later	Later	あとで	稍后	나중에
 update.none	You are on the latest ({version}).	いまが最新です（{version}）。	已是最新（{version}）。	최신입니다({version}).				
 update.notes	What changed	何が変わったか	有哪些变化	무엇이 달라졌는지				
 update.notes.none	Nothing written.	書かれていません。	没有写。	쓰여 있지 않습니다.				
+urgent.cannot	Not right now	いまは無理	现在不行	지금은 어려워요				
+urgent.deadline	Deadline	期限	期限	기한				
+urgent.from	Who asks	誰から	谁的请求	누가				
+urgent.left	{min} min left (until {time})	あと {min} 分（{time} まで）	还剩 {min} 分钟（{time} 前）	{min}분 남음 ({time}까지)				
+urgent.machine	Sent from {machine}	{machine} から届きました	来自 {machine}	{machine}에서 보냄				
+urgent.over	Deadline passed ({time})	期限を過ぎました（{time}）	已过期限（{time}）	기한이 지났습니다 ({time})				
+urgent.seen	Seen, on it	見た・いまやる	已看到，马上做	확인함, 지금 할게요				
+urgent.task	What to do	やること	要做的事	할 일				
+urgent.title	Urgent: look at {place}	急ぎ　{place}を見てください	紧急：请查看{place}	긴급: {place}을(를) 확인하세요				
+urgent.where	Where to look	見る場所	查看位置	확인할 곳				
 video.agentVoice	Let this machine's agent speak	この機械のエージェントの声を流す	让这台电脑的智能体发声	이 기기의 에이전트 목소리 내보내기				
 video.agentVoice.hint	Only while this is on can an agent on this PC speak in this room with a synthesized voice. What it says also appears in the chat, marked as the agent's voice. It turns off when you leave the room.	入れている間だけ、この PC のエージェントが読み上げの声でこのルームに話せます。声は会話にも「（エージェントの声）」として出ます。ルームを抜けると切に戻ります。	只有打开时，这台电脑上的智能体才能用合成的声音在这个房间说话。说的内容也会作为智能体的声音出现在聊天里。退出房间后会自动关闭。	켜 둔 동안에만 이 PC의 에이전트가 합성 음성으로 이 룸에서 말할 수 있습니다. 말한 내용은 대화에도 에이전트 목소리로 표시됩니다. 룸에서 나가면 꺼집니다.				
 video.agentVoice.short	Agent voice	声を流す	智能体发声	에이전트 목소리				

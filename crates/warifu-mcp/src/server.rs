@@ -16,7 +16,7 @@ use warifu_read::{Level, Reader, Received, RuleStore, View};
 use crate::chat::{Chat, 並べる, 届き方を言う};
 use crate::tools::{
     CallArgs, ContactAddArgs, ImageArgs, InviteArgs, JoinArgs, KeyGiveArgs, OwedDismissArgs,
-    ReadArgs,
+    ReadArgs, UrgentArgs,
 };
 use crate::{OpenArgs, ProfileArgs, SayArgs, SlotsArgs, StatusArgs, ToolError, WaitArgs};
 
@@ -2131,6 +2131,50 @@ impl Warifu {
                 format!("渡せませんでした：{訳}")
             }
         })
+    }
+
+    /// **急ぎ（汽笛）で、相手の機械の人を呼ぶ**（0.1.77）。
+    #[tool(
+        description = "【本当に大事なときだけ】人がいますぐ手を動かさないと止まる用事（認証コードを伝えるなど）で、\
+                       相手の機械の人を呼ぶ。相手の割符の画面が全画面でいちばん前に出て、\
+                       「急ぎ　{look_at}を見てください」と、やること・期限・誰から・見る場所の 4 行が出る。\
+                       人が［見た・いまやる］か［いまは無理］を押すか、期限が来るまで、間を置いて鳴り続ける。\
+                       look_at・task・minutes・from・where_to_look は、どれも欠かせない（1 つでも空なら送れない）。\
+                       期限の無い用事は急ぎにしない。認証コードやパスワードそのものは書かない（どこに届いているかだけ）。\
+                       1 つの急ぎに答えが出るまで、次は送れない（連投できない）。鳴らせるのは 1 時間に 1 回まで。\
+                       相手の人が前に居ない（しばらく触っていない）ときや、相手がこの機械を許していないときは鳴らさずに返る。\
+                       そのときは、すぐ電話など別の手に切り替える。\
+                       返り：鳴らしている（まだ押されていない）／見た／無理／期限切れ／人が居ない／届かない（訳つき）。\
+                       まだ押されていなければ、同じ to でもう一度呼ぶと、新しく鳴らさずに続きを待つ。\
+                       この口には札（chat.send）が要る。"
+    )]
+    pub async fn urgent_call(
+        &self,
+        Parameters(args): Parameters<UrgentArgs>,
+    ) -> Result<String, ErrorData> {
+        self.通すか尋ねる("chat.send").await?;
+        if args.minutes == 0 || args.minutes > warifu_desk::急ぎの期限の上限秒 / 60 {
+            return Ok(format!(
+                "急ぎを送りませんでした: minutes は 1〜{} 分で書いてください。期限の無い用事は、急ぎにしません",
+                warifu_desk::急ぎの期限の上限秒 / 60
+            ));
+        }
+        let 今 = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        let 用件 = warifu_desk::急ぎの用件 {
+            場所: args.look_at.trim().to_owned(),
+            やること: args.task.trim().to_owned(),
+            期限: 今 + args.minutes * 60,
+            誰から: args.from.trim().to_owned(),
+            見る場所: args.where_to_look.trim().to_owned(),
+        };
+        if let Err(断り) = warifu_desk::急ぎを検める(&用件, 今) {
+            return Ok(断り);
+        }
+        let この機械 = self.この機械().await?;
+        let 結果 = この機械.急ぎ(&args.to, 用件, args.seconds).await?;
+        Ok(結果.言い方())
     }
 
     /// **［送る］を待っているメールを並べる**（0.1.58）。

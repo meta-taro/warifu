@@ -151,6 +151,27 @@ pub struct KeyGiveArgs {
     pub room: Option<String>,
 }
 
+/// [`crate::Warifu::urgent_call`] の引数（0.1.77）。**どれも欠かせない。**
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct UrgentArgs {
+    /// 誰の機械を鳴らすか。連絡先の名前（`contacts_list` に出るもの）か、鍵（頭だけでもよい）。
+    /// いま割符で直接つながっている相手の機械だけ。
+    pub to: String,
+    /// 見出しに入る場所（「急ぎ　〇〇を見てください」の〇〇）。例：ターミナル・スマホの SMS・割符の［パスワード］。
+    pub look_at: String,
+    /// やること（1 行）。例：認証コードを、電話で伝える。
+    pub task: String,
+    /// 期限を、いまから何分後か（1〜360）。期限の無い用事は急ぎにしない。相手の画面には「あと N 分（HH:MM まで）」と出る。
+    pub minutes: u64,
+    /// 誰から（誰の頼みか）。例：進行役・責任者の頼み。
+    pub from: String,
+    /// 見る場所（どこに届いているか）。例：携帯の SMS（末尾 4 桁）。**認証コードやパスワードそのものは書かない。**
+    pub where_to_look: String,
+    /// 答えを何秒まで待つか（最大 300）。省くと 30 秒。待ちきれなくても相手の画面では鳴り続ける。
+    #[serde(default)]
+    pub seconds: Option<u64>,
+}
+
 /// [`crate::Warifu::room_create`] の引数（0.1.53）。
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct RoomCreateArgs {

@@ -64,6 +64,7 @@
   import Reach from '$lib/chat/Reach.svelte';
   import Participants from '$lib/chat/Participants.svelte';
   import ScreenShare from '$lib/screen/ScreenShare.svelte';
+  import UrgentOverlay from '$lib/urgent/UrgentOverlay.svelte';
   import { 参加者を並べる } from '$lib/chat/participants';
   import { 出すか, 記録に足す, 閉じる, 閉じたから外す, type 知らせの行 } from '$lib/ui/notices';
   import { 画面の写しを書く } from '$lib/chat/snapshot';
@@ -3863,6 +3864,7 @@
 -->
 <!-- **画面を見る**（0.1.75）。見せている帯と、見る窓 -->
 <ScreenShare bind:this={画面の窓} {locale} 名={画面での名} />
+<UrgentOverlay {locale} />
 
 {#if 更新}
   <div class="updated" role="status">

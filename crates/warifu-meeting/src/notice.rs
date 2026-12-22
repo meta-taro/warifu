@@ -120,6 +120,10 @@ pub const SCREEN_REASON_MAX: usize = 300;
 pub const SCREEN_KEY_MAX: usize = 32;
 /// 操作で一度に送る文字の長さ（バイト）。日本語の変換を確定した 1 回分が収まる長さ。
 pub const SCREEN_TEXT_MAX: usize = 1000;
+/// **急ぎ（汽笛）**（0.1.77）。相手の機械の人を、全画面と音で呼ぶ。
+const URGENT: &str = "meeting.urgent";
+/// 急ぎの 1 つの欄の長さ（バイト）。2 バイトの長さで運ぶ。
+pub const URGENT_FIELD_MAX: usize = 512;
 /// 預け物の便の荷の上限（バイト）。宛先 32 人分の封が収まる大きさ（画像と同じ）。
 pub const VAULT_MAX: usize = 512 * 1024;
 /// 顔の大きさの上限（バイト）。**送る側でも受ける側でも数える**（D15）。
@@ -682,6 +686,65 @@ pub enum Notice {
         /// 何の知らせか。
         種: 画面の種,
     },
+    /// **急ぎ（汽笛）**（0.1.77）。呼ぶ側の用件と、受けた側の答え。
+    ///
+    /// **直接の線でだけ運ぶ**（主催は配らない）。受けた機械は、差出人が線の相手で、`宛` が自分のときだけ読む。
+    /// 鳴らすかを決めるのは受けた側の機械（許した相手か・人が前に居るか・回数）。
+    /// 古い版は知らない知らせとして読み飛ばす（呼んでも何も返らない）。
+    急ぎ {
+        /// どの会議か。
+        meeting: MeetingId,
+        /// 誰の機械が出したか（線の相手と同じでなければ受けない）。
+        from: PublicKey,
+        /// どの機械へか。
+        宛: PublicKey,
+        /// 呼ぶか、答えるか。
+        種: 急ぎの種,
+    },
+}
+
+/// **急ぎの知らせの種類**（[`Notice::急ぎ`]）。字の欄は空でなく、改行を含まず、[`URGENT_FIELD_MAX`] まで。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum 急ぎの種 {
+    /// 呼ぶ側から：用件。受けた画面に、見出し「急ぎ　{場所}を見てください」と 4 行が出る。
+    呼ぶ {
+        /// 呼ぶ側が付けた番号（答えを結ぶ）。
+        番号: u64,
+        /// 見出しに入る場所。
+        場所: String,
+        /// やること。
+        やること: String,
+        /// 期限（Unix 秒）。
+        期限: u64,
+        /// 誰から。
+        誰から: String,
+        /// 見る場所。
+        見る場所: String,
+    },
+    /// 受けた側から：どうなったか。
+    答える {
+        /// 呼ぶ側の番号。
+        番号: u64,
+        /// どうなったか。
+        返事: 急ぎの返事,
+    },
+}
+
+/// **急ぎの答え**（[`急ぎの種::答える`]）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum 急ぎの返事 {
+    /// 画面に出して鳴らしている。
+    鳴らしている,
+    /// 人が［見た・いまやる］を押した。
+    見た,
+    /// 人が［いまは無理］を押した。
+    無理,
+    /// 期限まで押されなかった。
+    期限切れ,
+    /// 人が前に居ないので鳴らさなかった。最後に触ってからの秒。
+    居ない(u64),
+    /// 鳴らせない。訳は人が読む 1 文。
+    届かない(String),
 }
 
 /// **画面を見る知らせの種類**（[`Notice::画面`]）。
@@ -857,7 +920,8 @@ impl Notice {
             | Self::顔 { meeting, .. }
             | Self::預け物 { meeting, .. }
             | Self::リンクの札 { meeting, .. }
-            | Self::画面 { meeting, .. } => *meeting,
+            | Self::画面 { meeting, .. }
+            | Self::急ぎ { meeting, .. } => *meeting,
             Self::Signal(s) => s.meeting(),
         }
     }
@@ -1055,6 +1119,7 @@ impl Notice {
                 リンクの札を詰める(from, 行, [url, 題, 説明, サイト], 画像)?,
             ),
             Self::画面 { from, 宛, 種, .. } => (SCREEN, 画面を詰める(from, 宛, 種)?),
+            Self::急ぎ { from, 宛, 種, .. } => (URGENT, 急ぎを詰める(from, 宛, 種)?),
             Self::預け物 { from, 宛, 荷, .. } => {
                 // `[出した機械 32][宛 32][荷]`
                 if 荷.is_empty() || 荷.len() > VAULT_MAX {
@@ -1250,6 +1315,7 @@ impl Notice {
             VAULT => 預け物を読む(meeting, 荷物),
             LINK_CARD => リンクの札を読む(meeting, 荷物),
             SCREEN => 画面を読む(meeting, 荷物),
+            URGENT => 急ぎを読む(meeting, 荷物),
             KEY => {
                 // `[差出人 32][鍵]`。**組み立てる側と同じ検めをする**（相手が守る保証は無い）
                 let 頭: [u8; 32] = 荷物
@@ -2107,6 +2173,149 @@ fn 画面を読む(meeting: MeetingId, 荷物: &[u8]) -> Result<Notice, Error> {
     };
     画面の種を検める(&種)?;
     Ok(Notice::画面 {
+        meeting,
+        from,
+        宛,
+        種,
+    })
+}
+
+/// 急ぎの字の欄を検める。空・長すぎ・制御文字は運ばない。
+fn 急ぎの欄を検める(欄: &str) -> Result<(), Error> {
+    if 欄.trim().is_empty() || 欄.len() > URGENT_FIELD_MAX || 欄.chars().any(char::is_control) {
+        return Err(Error::Malformed);
+    }
+    Ok(())
+}
+
+/// `[from 32][宛 32][種 1][番号 8]` の後ろに、呼ぶなら `[期限 8]` と 4 つの欄（`[長さ 2][字]`）、
+/// 答えるなら `[返事 1]` と中身（居ない＝秒 8・届かない＝字）。
+fn 急ぎを詰める(
+    from: &PublicKey, 宛: &PublicKey, 種: &急ぎの種
+) -> Result<Vec<u8>, Error> {
+    let mut 荷物 = Vec::with_capacity(128);
+    荷物.extend_from_slice(&from.to_bytes());
+    荷物.extend_from_slice(&宛.to_bytes());
+    match 種 {
+        急ぎの種::呼ぶ {
+            番号,
+            場所,
+            やること,
+            期限,
+            誰から,
+            見る場所,
+        } => {
+            荷物.push(1);
+            荷物.extend_from_slice(&番号.to_be_bytes());
+            荷物.extend_from_slice(&期限.to_be_bytes());
+            for 欄 in [場所, やること, 誰から, 見る場所] {
+                急ぎの欄を検める(欄)?;
+                let 長さ = u16::try_from(欄.len()).map_err(|_| Error::Malformed)?;
+                荷物.extend_from_slice(&長さ.to_be_bytes());
+                荷物.extend_from_slice(欄.as_bytes());
+            }
+        }
+        急ぎの種::答える { 番号, 返事 } => {
+            荷物.push(2);
+            荷物.extend_from_slice(&番号.to_be_bytes());
+            match 返事 {
+                急ぎの返事::鳴らしている => 荷物.push(1),
+                急ぎの返事::見た => 荷物.push(2),
+                急ぎの返事::無理 => 荷物.push(3),
+                急ぎの返事::期限切れ => 荷物.push(4),
+                急ぎの返事::居ない(秒) => {
+                    荷物.push(5);
+                    荷物.extend_from_slice(&秒.to_be_bytes());
+                }
+                急ぎの返事::届かない(訳) => {
+                    急ぎの欄を検める(訳)?;
+                    荷物.push(6);
+                    荷物.extend_from_slice(訳.as_bytes());
+                }
+            }
+        }
+    }
+    Ok(荷物)
+}
+
+/// [`急ぎを詰める`] の逆。**組み立てる側と同じ検めをする**（相手が守る保証は無い）。
+fn 急ぎを読む(meeting: MeetingId, 荷物: &[u8]) -> Result<Notice, Error> {
+    let 鍵を読む = |範囲: std::ops::Range<usize>| -> Result<PublicKey, Error> {
+        let 頭: [u8; 32] = 荷物
+            .get(範囲)
+            .ok_or(Error::Malformed)?
+            .try_into()
+            .map_err(|_| Error::Malformed)?;
+        PublicKey::from_bytes(頭).map_err(|_| Error::Malformed)
+    };
+    let 数を読む = |位置: usize| -> Result<u64, Error> {
+        let 塊: [u8; 8] = 荷物
+            .get(位置..位置 + 8)
+            .ok_or(Error::Malformed)?
+            .try_into()
+            .map_err(|_| Error::Malformed)?;
+        Ok(u64::from_be_bytes(塊))
+    };
+    let from = 鍵を読む(0..32)?;
+    let 宛 = 鍵を読む(32..64)?;
+    let 種の数 = *荷物.get(64).ok_or(Error::Malformed)?;
+    let 番号 = 数を読む(65)?;
+    let 種 = match 種の数 {
+        1 => {
+            let 期限 = 数を読む(73)?;
+            let mut 位置 = 81;
+            let mut 欄たち = Vec::with_capacity(4);
+            for _ in 0..4 {
+                let 長さ: [u8; 2] = 荷物
+                    .get(位置..位置 + 2)
+                    .ok_or(Error::Malformed)?
+                    .try_into()
+                    .map_err(|_| Error::Malformed)?;
+                let 長さ = usize::from(u16::from_be_bytes(長さ));
+                let 字 = 荷物
+                    .get(位置 + 2..位置 + 2 + 長さ)
+                    .ok_or(Error::Malformed)?;
+                let 欄 = String::from_utf8(字.to_vec()).map_err(|_| Error::Malformed)?;
+                急ぎの欄を検める(&欄)?;
+                欄たち.push(欄);
+                位置 += 2 + 長さ;
+            }
+            if 位置 != 荷物.len() {
+                return Err(Error::Malformed);
+            }
+            let [場所, やること, 誰から, 見る場所]: [String; 4] =
+                欄たち.try_into().map_err(|_| Error::Malformed)?;
+            急ぎの種::呼ぶ {
+                番号,
+                場所,
+                やること,
+                期限,
+                誰から,
+                見る場所,
+            }
+        }
+        2 => {
+            let 返事の数 = *荷物.get(73).ok_or(Error::Malformed)?;
+            let 中身 = &荷物[74..];
+            let 返事 = match 返事の数 {
+                1..=4 if !中身.is_empty() => return Err(Error::Malformed),
+                1 => 急ぎの返事::鳴らしている,
+                2 => 急ぎの返事::見た,
+                3 => 急ぎの返事::無理,
+                4 => 急ぎの返事::期限切れ,
+                5 if 中身.len() == 8 => 急ぎの返事::居ない(数を読む(74)?),
+                6 => {
+                    let 訳 = String::from_utf8(中身.to_vec()).map_err(|_| Error::Malformed)?;
+                    急ぎの欄を検める(&訳)?;
+                    急ぎの返事::届かない(訳)
+                }
+                _ => return Err(Error::Malformed),
+            };
+            急ぎの種::答える { 番号, 返事 }
+        }
+        _ => return Err(Error::Malformed),
+    };
+    Ok(Notice::急ぎ {
         meeting,
         from,
         宛,

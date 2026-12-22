@@ -41,6 +41,7 @@ mod place;
 mod react;
 mod secret;
 mod talk;
+mod urgent;
 
 pub use face::{
     画像の上限, 画像を欠片にする, 顔の上限, 顔の欠片の大きさ, 顔の欠片の字の上限, 顔の継ぎ,
@@ -75,3 +76,6 @@ pub use react::{
 };
 pub use secret::{エージェントへの断り, 秘密の種類, 秘密らしいもの};
 pub use talk::{口, 書き込みの上限, 返事の上限};
+pub use urgent::{
+    居ないと見る秒, 急ぎの期限の上限秒, 急ぎの欄の上限, 急ぎの用件, 急ぎの答え, 急ぎを検める,
+};

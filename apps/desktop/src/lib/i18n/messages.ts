@@ -603,6 +603,16 @@ export type MessageKey =
   | 'screen.stop'
   | 'screen.sendFailed'
   | 'screen.noAnswer'
+  | 'urgent.title'
+  | 'urgent.task'
+  | 'urgent.deadline'
+  | 'urgent.from'
+  | 'urgent.where'
+  | 'urgent.left'
+  | 'urgent.over'
+  | 'urgent.seen'
+  | 'urgent.cannot'
+  | 'urgent.machine'
   | 'screen.control'
   | 'screen.controlling'
   | 'screen.controlAsking'
@@ -1583,6 +1593,16 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'screen.stop': '止める',
     'screen.sendFailed': '頼みを送れませんでした：{reason}',
     'screen.noAnswer': '相手の割符が古いか、直接つながっていません。',
+    'urgent.title': '急ぎ　{place}を見てください',
+    'urgent.task': 'やること',
+    'urgent.deadline': '期限',
+    'urgent.from': '誰から',
+    'urgent.where': '見る場所',
+    'urgent.left': 'あと {min} 分（{time} まで）',
+    'urgent.over': '期限を過ぎました（{time}）',
+    'urgent.seen': '見た・いまやる',
+    'urgent.cannot': 'いまは無理',
+    'urgent.machine': '{machine} から届きました',
     'screen.control': '操作する',
     'screen.controlling': '操作中',
     'screen.controlAsking': '操作の返事を待っています',
@@ -2468,6 +2488,16 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'screen.stop': 'Stop',
     'screen.sendFailed': 'Could not send the request: {reason}',
     'screen.noAnswer': 'Their warifu is too old, or you are not connected to it directly.',
+    'urgent.title': 'Urgent: look at {place}',
+    'urgent.task': 'What to do',
+    'urgent.deadline': 'Deadline',
+    'urgent.from': 'Who asks',
+    'urgent.where': 'Where to look',
+    'urgent.left': '{min} min left (until {time})',
+    'urgent.over': 'Deadline passed ({time})',
+    'urgent.seen': 'Seen, on it',
+    'urgent.cannot': 'Not right now',
+    'urgent.machine': 'Sent from {machine}',
     'screen.control': 'Control',
     'screen.controlling': 'Controlling',
     'screen.controlAsking': 'Waiting for them to allow control',
@@ -3350,6 +3380,16 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'screen.stop': '停止',
     'screen.sendFailed': '无法发送请求：{reason}',
     'screen.noAnswer': '对方的割符版本太旧，或者没有直接连接。',
+    'urgent.title': '紧急：请查看{place}',
+    'urgent.task': '要做的事',
+    'urgent.deadline': '期限',
+    'urgent.from': '谁的请求',
+    'urgent.where': '查看位置',
+    'urgent.left': '还剩 {min} 分钟（{time} 前）',
+    'urgent.over': '已过期限（{time}）',
+    'urgent.seen': '已看到，马上做',
+    'urgent.cannot': '现在不行',
+    'urgent.machine': '来自 {machine}',
     'screen.control': '操作',
     'screen.controlling': '正在操作',
     'screen.controlAsking': '正在等待对方允许操作',
@@ -4236,6 +4276,16 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'screen.stop': '멈추기',
     'screen.sendFailed': '요청을 보내지 못했습니다: {reason}',
     'screen.noAnswer': '상대 와리후가 이전 버전이거나 직접 연결되어 있지 않습니다.',
+    'urgent.title': '긴급: {place}을(를) 확인하세요',
+    'urgent.task': '할 일',
+    'urgent.deadline': '기한',
+    'urgent.from': '누가',
+    'urgent.where': '확인할 곳',
+    'urgent.left': '{min}분 남음 ({time}까지)',
+    'urgent.over': '기한이 지났습니다 ({time})',
+    'urgent.seen': '확인함, 지금 할게요',
+    'urgent.cannot': '지금은 어려워요',
+    'urgent.machine': '{machine}에서 보냄',
     'screen.control': '조작하기',
     'screen.controlling': '조작 중',
     'screen.controlAsking': '조작 허가를 기다리고 있습니다',

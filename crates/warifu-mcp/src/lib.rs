@@ -88,8 +88,8 @@ pub use tools::{
     OwedDismissArgs, ProfileArgs, ReactArgs, ReadArgs, RoomCreateArgs, RoomDescribeArgs,
     RoomGroupDeleteArgs, RoomGroupListArgs, RoomGroupSetArgs, RoomKickArgs, RoomLeaveArgs,
     RoomLookArgs, RoomRenameArgs, SaveArgs, SayArgs, ScreenArgs, SecretGetArgs, SecretListArgs,
-    SecretWaitArgs, SentOpenArgs, SlotsArgs, StatusArgs, TakePassArgs, ToolError, VoiceArgs,
-    WaitArgs, WaitPassArgs, 会話の画像を読む, 顔の画像を読む,
+    SecretWaitArgs, SentOpenArgs, SlotsArgs, StatusArgs, TakePassArgs, ToolError, UrgentArgs,
+    VoiceArgs, WaitArgs, WaitPassArgs, 会話の画像を読む, 顔の画像を読む,
 };
 
 #[cfg(test)]

@@ -65,6 +65,9 @@
   --neutral-fg: #6b5c4c;
   --danger-bg: #f9e9e4;
   --danger-fg: #a83a2c;
+  /* 急ぎ（汽笛・0.1.77）。窓いっぱいに出す地。いつもの画面と見分けがつくよう、明暗どちらでも濃い赤に白 */
+  --urgent-bg: #b3261e;
+  --urgent-fg: #ffffff;
   --info-bg: #eaf0f2;
   --info-fg: #3a6274;
 
@@ -187,6 +190,9 @@
   --neutral-fg: #b3a493;
   --danger-bg: #2a1512;
   --danger-fg: #e8998a;
+  /* 急ぎ（汽笛・0.1.77）。窓いっぱいに出す地。いつもの画面と見分けがつくよう、明暗どちらでも濃い赤に白 */
+  --urgent-bg: #b3261e;
+  --urgent-fg: #ffffff;
   --info-bg: #14212a;
   --info-fg: #8fb4c4;
 

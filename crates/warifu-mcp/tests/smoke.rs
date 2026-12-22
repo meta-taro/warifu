@@ -31,7 +31,7 @@ use warifu_capability::{Action, Gate, Grant};
 use warifu_desk::{FromDesk, ToDesk, 受け口, 口 as 行の口};
 use warifu_mcp::{
     AskArgs, CallArgs, ChangesArgs, ContactAddArgs, InviteArgs, JoinArgs, KeyGiveArgs, ProfileArgs,
-    SayArgs, StatusArgs, VoiceArgs, WaitArgs, WaitPassArgs, Warifu, subject,
+    SayArgs, StatusArgs, UrgentArgs, VoiceArgs, WaitArgs, WaitPassArgs, Warifu, subject,
 };
 use warifu_read::{Body, Received, RuleStore, SenderId, Source};
 
@@ -302,6 +302,9 @@ fn 机を立てる(mut 待ち: 受け口) -> tokio::task::JoinHandle<Vec<String>
                         相手,
                         いつまで: "10-21 03:42 UTC".to_owned(),
                     },
+                }),
+                ToDesk::急ぎ { .. } => Some(FromDesk::急ぎ {
+                    結果: warifu_desk::急ぎの答え::見た,
                 }),
                 ToDesk::連絡先を足す { 名前, .. } => Some(FromDesk::足した { 名前 }),
                 ToDesk::画面の写し => Some(FromDesk::写し {
@@ -896,6 +899,23 @@ async fn 口を全部_1回ずつ呼ぶ() {
         format!("{二度目:?}").contains("contacts.add"),
         "2 回目の contact_add が通った: {二度目:?}"
     );
+
+    結果.push((
+        "urgent_call",
+        format!(
+            "{:?}",
+            口.urgent_call(Parameters(UrgentArgs {
+                to: "試験の相手".to_owned(),
+                look_at: "ターミナル".to_owned(),
+                task: "煙の確かめ".to_owned(),
+                minutes: 5,
+                from: "試験".to_owned(),
+                where_to_look: "ターミナルの最後の行".to_owned(),
+                seconds: Some(1),
+            }))
+            .await
+        ),
+    ));
 
     結果.push((
         "room_key_give",
