@@ -35,6 +35,21 @@ const 打つ = async (文: string) => {
 };
 
 describe('ChatPanel', () => {
+  it('見ているルームの印を渡すと、見出しに一覧と同じ番号と色を出し、渡さなければ吹き出しのまま', () => {
+    // 0.1.76：左の一覧で「青の 3 番」と呼べても、開いた先の見出しで確かめられなかった
+    const { container } = render(ChatPanel, {
+      ...素,
+      見出しの形: { アイコン: 'star', 色: 'blue', 番号: '3' },
+    });
+    const 形 = container.querySelector('h2 .見出しの形') as HTMLElement;
+    expect(形).not.toBeNull();
+    expect(形.textContent).toContain('3');
+    expect(形.getAttribute('style') ?? '').toContain('color');
+    cleanup();
+    const 素のまま = render(ChatPanel, 素);
+    expect(素のまま.container.querySelector('h2 .見出しの形')).toBeNull();
+  });
+
   it('5,000 行あっても新しい 300 行だけ描き、［前を読む］で 300 行ずつ足す', async () => {
     // 11-13、人数の多いルームでは数日で 5,000 行になり、全部を吹き出しにしていた
     const 多い: 会話行[] = Array.from({ length: 5000 }, (_, n) => ({

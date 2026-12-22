@@ -19,6 +19,7 @@
   import type { Locale } from '$lib/i18n/locales';
   import { MESSAGES, format, type MessageKey } from '$lib/i18n/messages';
   import Icon from '$lib/ui/Icon.svelte';
+  import { 色の値, type 見える形 } from '$lib/contacts/room-look';
   import { tick, untrack, type Snippet } from 'svelte';
   import { 画像を拾う } from './image';
   import { 時刻の札 } from './history';
@@ -172,6 +173,11 @@
      */
     見出しの印?: Snippet;
     /**
+     * **見ているルームの印**（0.1.76）。渡されれば、見出しの吹き出しの代わりに、
+     * 左の一覧と同じアイコン・色・番号を出す
+     */
+    見出しの形?: 見える形 | null;
+    /**
      * **この端末の人が `@` で呼ばれる名前**（0.1.35・メンション）。
      * 呼ばれた行に印を付ける。渡されなければ印は付かない
      */
@@ -219,6 +225,7 @@
     届く先を出す = true,
     見出しの右,
     見出しの印,
+    見出しの形 = null,
     受ける,
     反応する,
   }: Props = $props();
@@ -1126,7 +1133,16 @@
        **誰に届くか**を言っていない —— 人が迷っていたのはそこである。 -->
   <div class="見出しの行">
     <div class="見出しの左">
-      <h2><Icon name="chat" size={18} />{見出しの文}</h2>
+      <h2>
+        {#if 見出しの形}
+          <span class="見出しの形" style={色の値(見出しの形.色) ? `color: ${色の値(見出しの形.色)}` : ''}>
+            <Icon name={見出しの形.アイコン} size={18} />
+            {#if 見出しの形.番号}<span class="見出しの番号">{見出しの形.番号}</span>{/if}
+          </span>
+        {:else}
+          <Icon name="chat" size={18} />
+        {/if}{見出しの文}
+      </h2>
       {#if 見出しの印}{@render 見出しの印()}{/if}
     </div>
     {#if 見出しの右}<div class="見出しの右">{@render 見出しの右()}</div>{/if}
@@ -2513,5 +2529,17 @@
     align-items: center;
     gap: var(--space-2);
     padding: var(--space-3);
+  }
+  /* 見ているルームの印（0.1.76）。左の一覧の .room-mark と同じ形 */
+  .見出しの形 {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    flex: none;
+  }
+  .見出しの番号 {
+    font-size: var(--text-xs-size);
+    line-height: 1;
+    font-weight: 700;
   }
 </style>

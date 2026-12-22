@@ -42,7 +42,7 @@
   import ContactsPane from '$lib/contacts/ContactsPane.svelte';
   import CropDialog from '$lib/contacts/CropDialog.svelte';
   import { この機械の印, ルームのid, type 行 as 連絡帳の行 } from '$lib/contacts/list';
-  import { 届いた印を読む, 送る形, type ルームの印, type 印たち } from '$lib/contacts/room-look';
+  import { 届いた印を読む, 送る形, 見える印, 重ねる, 覚えを読む, type ルームの印, type 印たち, type 見える形 } from '$lib/contacts/room-look';
   import { CLIの知らせ } from '$lib/update/cli';
   import { 溜める, 取り出す, 忘れる, type 溜め } from '$lib/webrtc/pending';
   import { 戻る口を出すか } from '$lib/contacts/rejoin';
@@ -1150,6 +1150,15 @@
 
   /** いま見ているルーム。**同じ PC の AI を選んでいればこの機械のルーム。** */
   const 見ている = $derived(見るルーム(選んだ相手, いまのルーム, 選んだ人はルームに居る));
+  /**
+   * **見ているルームの印**（0.1.76）。会話の見出しにも、左の一覧と同じアイコン・色・番号を出す。
+   * 一覧と見出しで違う形だと、「青の 3 番」と呼ばれたルームを開いても、開いた先で確かめられない
+   */
+  const 見ている部屋の形 = $derived<見える形 | null>(
+    見ている && ルームたち.some((r) => r.id === 見ている)
+      ? 見える印(重ねる(みんなの印, 覚えを読む()), 見ている)
+      : null,
+  );
   /** 見ている部屋の組（0.1.67・無ければ空）。 */
   const 見ている部屋の組 = $derived(見ている ? (ルームの組たち[見ている] ?? []) : []);
   /**
@@ -4493,6 +4502,7 @@
       反応する={見ている ? (印, 種, 付ける) => void 反応を送る(見ている, 印, 種, 付ける) : undefined}
       見出しの右={見ている ? 映像の押し所 : undefined}
       見出しの印={見ている ? 使い道の印 : undefined}
+      見出しの形={見ている部屋の形}
       {locale}
       {会話}
       {届く先がある}
@@ -5134,6 +5144,7 @@
           届く先を出す={false}
           見出しの右={送り方.種類 === 'ルーム' ? 映像の押し所 : undefined}
           見出しの印={送り方.種類 === 'ルーム' && 見ている ? 使い道の印 : undefined}
+          見出しの形={送り方.種類 === 'ルーム' ? 見ている部屋の形 : null}
         />
       {/if}
     </div>
