@@ -235,6 +235,8 @@
     noteView,
     relaySetting,
     setRelay,
+    autostartGet,
+    autostartSet,
     roomNames,
     roomGroups,
     EVENT_ROOM_GROUPS,
@@ -1056,6 +1058,8 @@
    */
   /** **中継を使う設定**（**#5**）。**いま効いている値ではなく、控えてある値。** */
   let 中継を使う = $state(false);
+  /** **PC を立ち上げたら割符も起動するか**（0.1.77）。読めなかったら null（札を出さない）。 */
+  let 自動で起動する = $state<boolean | null>(null);
   let 映像がある部屋 = $state<string | null>(null);
   /** **別の部屋へ映像を移すか**、人に尋ねている最中（**D112**）。 */
   let 映像を移すか = $state<string | null>(null);
@@ -2046,6 +2050,7 @@
       // 更新は再起動を伴うので、**鍵をもらい直さずに戻れる**ようにする
       帰り道 = (await rejoinKey().catch(() => null)) ?? null;
       中継を使う = (await relaySetting().catch(() => false)) ?? false;
+      自動で起動する = (await autostartGet().catch(() => null)) ?? null;
     })();
   });
 
@@ -4840,6 +4845,27 @@
         <!-- **黙って効かないのが、いちばん悪い。**いつから効くかを言う -->
         <p class="hint">{t('relay.next')}</p>
       </div>
+      {#if 自動で起動する !== null}
+        <div class="card">
+          <h2><Icon name="desk" size={18} />{t('autostart.title')}</h2>
+          <p class="hint">{t('autostart.what')}</p>
+          <label class="row">
+            <input
+              type="checkbox"
+              checked={自動で起動する}
+              onchange={(e) => {
+                const 入れる = e.currentTarget.checked;
+                自動で起動する = 入れる;
+                void autostartSet(入れる).catch((err) => {
+                  自動で起動する = !入れる;
+                  notice = 読める(err);
+                });
+              }}
+            />
+            {t('autostart.use')}
+          </label>
+        </div>
+      {/if}
 
       <div class="card">
         <h2><Icon name="postbox" size={18} />{t('postbox.title')}</h2>

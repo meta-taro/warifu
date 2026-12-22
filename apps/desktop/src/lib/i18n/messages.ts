@@ -763,6 +763,9 @@ export type MessageKey =
   | 'relay.what'
   | 'relay.use'
   | 'relay.next'
+  | 'autostart.title'
+  | 'autostart.what'
+  | 'autostart.use'
   | 'video.noroom'
   | 'video.move.ask'
   | 'video.move.yes'
@@ -1752,6 +1755,9 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'relay.what': '別の網の相手とつなぐには、中継が要ります。中継を使うと、誰といつつながったかが中継の運用者から見えます（中身は見えません）。同じ網の相手には要りません。',
     'relay.use': '中継を使う',
     'relay.next': 'この設定は次の起動から効きます。',
+    'autostart.title': 'PC を立ち上げたら割符も起動する',
+    'autostart.what': '窓を閉じても、割符は後ろで動き続けます（メニューバーか通知領域の印から開けます）。割符が動いていないと、急ぎの呼び出しも会話も、この PC には届きません。',
+    'autostart.use': 'PC を立ち上げたら割符も起動する',
     'video.noroom': 'どのルームに足すかが決まっていません。先にルームを選んでください。',
     'video.move.ask': 'いま別のルームに映像と音が付いています。カメラもマイクも 1 つずつなので、同時に 2 つのルームへは出られません。こちらへ移しますか？',
     'video.move.yes': 'こちらへ移す',
@@ -2647,6 +2653,9 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'relay.what': 'Reaching someone on a different network needs a relay. With a relay on, whoever runs it can see who connected and when (not what you say). You do not need it for someone on the same network.',
     'relay.use': 'Use a relay',
     'relay.next': 'This takes effect the next time you start warifu.',
+    'autostart.title': 'Start warifu when you log in',
+    'autostart.what': 'Closing the window keeps warifu running in the background (open it again from the menu bar or tray icon). If warifu isn\'t running, nothing reaches this PC, not even urgent calls.',
+    'autostart.use': 'Start warifu when you log in',
     'video.noroom': 'No room is selected to add video to. Pick a room first.',
     'video.move.ask': 'Video and sound are on another room. You have one camera and one microphone, so you cannot be in two rooms at once. Move them here?',
     'video.move.yes': 'Move them here',
@@ -3539,6 +3548,9 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'relay.what': '要连到别的网络里的人，需要中继。开了中继，运营中继的人能看到谁在什么时候连上（看不到内容）。同一个网络里的人不需要。',
     'relay.use': '使用中继',
     'relay.next': '这个设置从下次启动开始生效。',
+    'autostart.title': '登录时启动 warifu',
+    'autostart.what': '关闭窗口后，warifu 仍在后台运行（可从菜单栏或托盘图标重新打开）。warifu 未运行时，任何消息（包括紧急呼叫）都无法送达这台电脑。',
+    'autostart.use': '登录时启动 warifu',
     'video.noroom': '还没有决定加到哪个房间。请先选一个房间。',
     'video.move.ask': '影像和声音正加在另一个房间。摄像头和麦克风各只有一个，不能同时出现在两个房间。要把它们移过来吗？',
     'video.move.yes': '移到这里',
@@ -4434,6 +4446,9 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'settings.hint': '한 번 정하면 대개 그대로입니다. 누르면 열립니다.',
     'relay.what': '다른 망에 있는 상대와 연결하려면 중계가 필요합니다. 중계를 쓰면 누가 언제 연결했는지가 중계 운영자에게 보입니다（내용은 보이지 않습니다）. 같은 망의 상대에게는 필요 없습니다.',
     'relay.next': '이 설정은 다음 실행부터 적용됩니다.',
+    'autostart.title': '로그인할 때 warifu 시작',
+    'autostart.what': '창을 닫아도 warifu는 백그라운드에서 계속 실행됩니다(메뉴 막대나 트레이 아이콘에서 다시 열 수 있습니다). warifu가 실행 중이 아니면 긴급 호출을 포함해 어떤 것도 이 PC에 도착하지 않습니다.',
+    'autostart.use': '로그인할 때 warifu 시작',
     'relay.use': '중계를 사용',
     'video.noroom': '어느 룸에 더할지 정해지지 않았습니다. 먼저 룸을 선택해 주세요.',
     'video.move.ask': '지금 다른 룸에 영상과 소리가 붙어 있습니다. 카메라도 마이크도 하나씩이라 두 룸에 동시에 나갈 수 없습니다. 이쪽으로 옮길까요?',

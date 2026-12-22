@@ -158,6 +158,7 @@ mod catch_up;
 mod save_image;
 mod schedule;
 mod self_check;
+mod resident;
 mod snapshot;
 mod voice;
 mod window_place;
@@ -1441,14 +1442,17 @@ fn set_menu_locale(app: AppHandle, locale: String, theme: Option<String>) -> Ans
     // （Rust からは `localStorage` を読めない）
     let theme = theme.unwrap_or_else(|| "auto".to_owned());
     let handle = app.clone();
-    app.run_on_main_thread(move || match menu::build(&handle, &locale, &theme) {
-        Ok(m) => {
-            if let Err(e) = handle.set_menu(m) {
-                // **握り潰さない。**差し替えに失敗したこと自体が読めないと、原因を追えない
-                記録!("メニューを差し替えられませんでした: {e}");
+    app.run_on_main_thread(move || {
+        match menu::build(&handle, &locale, &theme) {
+            Ok(m) => {
+                if let Err(e) = handle.set_menu(m) {
+                    // **握り潰さない。**差し替えに失敗したこと自体が読めないと、原因を追えない
+                    記録!("メニューを差し替えられませんでした: {e}");
+                }
             }
+            Err(e) => 記録!("メニューを組めませんでした: {e}"),
         }
-        Err(e) => 記録!("メニューを組めませんでした: {e}"),
+        resident::帯の言葉を替える(&handle, &locale);
     })?;
     Ok(())
 }
@@ -5950,6 +5954,23 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         // 入れ替えたあとに立て直す（`relaunch`）
         .plugin(tauri_plugin_process::init())
+        // **PC を立ち上げたら割符も起動する**（0.1.77・`resident`）。
+        // mac はログイン項目ではなく LaunchAgent で入れる（アプリの束を動かしても追える）
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            None,
+        ))
+        // **窓を閉じても終わらない**（0.1.77・`resident`）。隠すだけにする。
+        // 終わると、この機械には何も届かなくなる（エージェントの口もこのアプリに話しかけているだけ）
+        .on_window_event(|窓, 出来事| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = 出来事 {
+                if 窓.label() == "main" {
+                    api.prevent_close();
+                    let _ = 窓.hide();
+                    記録!("窓を閉じる操作を、隠すだけにしました（割符は後ろで動き続けます）");
+                }
+            }
+        })
         // **メニューから来た操作を、画面へ渡す。**
         // メニューは OS の側に居るので、画面の状態（いま何を選んでいるか）は知らない
         .on_menu_event(|app, event| {
@@ -5990,6 +6011,13 @@ pub fn run() {
                     ),
                     Err(e) => 記録!("置き場所が決まりません（{出どころ}）: {e}"),
                 }
+            }
+            // **帯の印**（0.1.77）。閉じた窓をまた出す口と、終わる口
+            if let Err(e) = resident::帯を立てる(app.handle()) {
+                記録!("帯の印を立てられませんでした: {e}");
+            }
+            if let Ok(v) = warifu_vault::Vault::default_location() {
+                resident::初めてなら自動で起動を入れる(app.handle(), v.dir());
             }
             app.manage(Bridge::new());
             let _ = 網の知らせ先.set(app.handle().clone());
@@ -6064,6 +6092,8 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            resident::autostart_get,
+            resident::autostart_set,
             link_card::link_cards,
             screen_share::screen_view,
             urgent::urgent_current,
@@ -6218,6 +6248,11 @@ pub fn run() {
             } = &出来事
             {
                 notify::前に出たら部屋を開く(app);
+            }
+            // **Dock の印を押したら、隠した窓を出す**（mac・0.1.77）
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = &出来事 {
+                resident::窓を出す(app);
             }
             終わり方を書く(&出来事);
         });

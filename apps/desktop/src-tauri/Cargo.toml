@@ -18,7 +18,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["tray-icon"] }
 # 画像をエージェントへ渡す 1 行に詰める（0.1.43・`desk::画像を見る`）。rmcp が既に使っている版
 base64 = "0.22"
 # 部屋の預け物の id（0.1.68）。木にもうある版
@@ -61,6 +61,8 @@ tauri-plugin-deep-link = "2.4.10"
 # `process` は入れ替えたあとの立て直し（`relaunch`）に要る。
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
+# **PC を立ち上げたら割符も起動する**（0.1.77・docs/decisions.md「窓を閉じても動き続ける」）。Tauri 公式のプラグイン
+tauri-plugin-autostart = "2"
 # **QR を作る**（D79）。目の前の相手に読ませる用
 fast_qr = { version = "0.14", default-features = false, features = ["svg"] }
 # **リンクの札**（0.1.75・`link_card`）。発言に書いた URL の先を、送った機械だけが読む。

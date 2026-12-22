@@ -851,6 +851,9 @@ export const relaySetting = () => invoke<boolean>('relay_setting');
  * **既定は使わない**（**D13**）——**入れるのは人が決めること。**
  */
 export const setRelay = (on: boolean) => invoke<void>('set_relay', { on });
+/** PC を立ち上げたら割符も起動するか（0.1.77）。人が選んだら、次の起動で勝手に戻さない。 */
+export const autostartGet = () => invoke<boolean>('autostart_get');
+export const autostartSet = (on: boolean) => invoke<void>('autostart_set', { on });
 
 export const noteScreen = (
   sending: boolean,
