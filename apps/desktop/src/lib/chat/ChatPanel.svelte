@@ -8,6 +8,7 @@
   // **判断はここに置かない。**押せるかどうかは `$lib/meeting/stage` の
   // `届く先がある` が決める。ここは出すだけ。
 
+  import { 送り方 } from '$lib/ui/motion';
   import { 閉じ込める } from '$lib/ui/trap';
   import { 送ってよい, 差出人の顔, type 会話行 } from '$lib/meeting/announce';
   import { 人の名を言い換える, エージェントの名を言い換える, エージェントの札, 行の差出人名, 今のエージェントの札 } from './name';
@@ -622,17 +623,12 @@
     if (欄) 欄.scrollTop = 前の上 + (欄.scrollHeight - 前の高さ);
   }
 
-  /** **動きを控える設定なら、跳ばす。**（`prefers-reduced-motion`・DESIGN §6） */
-  function なめらかにできるか(): boolean {
-    if (typeof window === 'undefined' || !window.matchMedia) return false;
-    return !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
-
+  /** **動きを控える設定なら、跳ばす**（`送り方()`・DESIGN §6）。 */
   function 下へ送る(なめらか = true) {
     if (!欄) return;
     欄.scrollTo({
       top: 欄.scrollHeight,
-      behavior: なめらか && なめらかにできるか() ? 'smooth' : 'auto'
+      behavior: なめらか ? 送り方() : 'auto'
     });
     新着 = 0;
   }
@@ -786,7 +782,7 @@
       await tick();
     }
     const 先 = 欄?.querySelector<HTMLElement>(`[data-mark="${CSS.escape(印)}"]`);
-    先?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+    先?.scrollIntoView?.({ block: 'center', behavior: 送り方() });
     先?.classList.add('flash');
     setTimeout(() => 先?.classList.remove('flash'), 1200);
   }

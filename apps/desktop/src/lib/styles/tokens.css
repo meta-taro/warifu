@@ -209,4 +209,13 @@
     --dur-base: 1ms;
     --dur-slow: 1ms;
   }
+  /* **長さを決め打ちした動きも止める。**部品ごとに書くと漏れる（12-23 に 120ms の仕切りが動いていた） */
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
 }

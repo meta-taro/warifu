@@ -4,6 +4,7 @@
   // - 一覧に値は載らない。［見る］を押したときだけ本体から受け取り、30 秒で伏せ字に戻す（見た記録が残る）
   // - ［自分が預けたもの］は部屋をまたいで 1 か所。直す・取り消すは預けた人だけ
   // - **人だけが押す。**エージェントのカーソルでは押させない（`data-agent-hands-off`）
+  import { 送り方 } from '$lib/ui/motion';
   import { tick } from 'svelte';
   import Icon from '../ui/Icon.svelte';
   import { MESSAGES, format, type MessageKey } from '../i18n/messages';
@@ -144,7 +145,7 @@
     await 候補を読む(部屋);
     // 欄の下まで見える所へ巻く（宛先と［預ける］が窓の外に出ていた）
     await tick();
-    フォーム?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    フォーム?.scrollIntoView({ block: 'nearest', behavior: 送り方() });
   }
 
   async function 直し始める(s: 預け物) {
@@ -157,7 +158,7 @@
     await 候補を読む(s.部屋);
     // 直す欄も、宛先と［直す］まで見える所へ巻く
     await tick();
-    直す欄?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    直す欄?.scrollIntoView({ block: 'nearest', behavior: 送り方() });
   }
 
   function やめる() {
