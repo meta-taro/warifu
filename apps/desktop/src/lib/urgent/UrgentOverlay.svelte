@@ -3,6 +3,7 @@
   //
   // 窓を全画面でいちばん前に出すのと、鳴らし続けるのは本体（`urgent.rs`）。ここは描いて、押されたら返すだけ。
   // 地の色を変えて、いつもの画面と見分けがつくようにする。押すまで消えない。
+  import { 閉じ込める } from '$lib/ui/trap';
   import { onMount } from 'svelte';
   import { EVENT_URGENT, answerUrgent, onEvent, urgentCurrent } from '$lib/bridge';
   import type { Locale } from '$lib/i18n/locales';
@@ -57,7 +58,7 @@
 </script>
 
 {#if 出ている}
-  <div class="urgent" role="alertdialog" aria-modal="true" aria-labelledby="urgent-title">
+  <div class="urgent" role="alertdialog" aria-modal="true" use:閉じ込める aria-labelledby="urgent-title">
     <h1 id="urgent-title">{format(t('urgent.title'), { place: 出ている.場所 })}</h1>
     <dl>
       <dt>{t('urgent.task')}</dt>

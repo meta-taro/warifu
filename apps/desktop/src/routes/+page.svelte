@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { 閉じ込める } from '$lib/ui/trap';
   import { 話し手の場所, 場所を控える } from '$lib/chat/speaker-place.svelte';
   import { 相手の顔の鍵 } from '$lib/chat/peer-face';
   import { tick, untrack } from 'svelte';
@@ -4191,7 +4192,7 @@
 
 <!-- **閉じた知らせも、ここで見られる**（0.1.36）。新しいものが上 -->
 {#if 知らせを見ている}
-  <div class="幕" role="dialog" aria-modal="true" aria-label={t('notices.title')}>
+  <div class="幕" role="dialog" aria-modal="true" use:閉じ込める aria-label={t('notices.title')}>
     <div class="箱">
       <p class="what">{t('notices.title')}</p>
       {#if 知らせの記録.length === 0}
@@ -5155,7 +5156,7 @@
     幕はほかと同じ（まんなか・透過の黒）
   -->
   {#if 渡す一本}
-    <div class="幕" role="dialog" aria-modal="true" aria-label={t('key.hand')}>
+    <div class="幕" role="dialog" aria-modal="true" use:閉じ込める aria-label={t('key.hand')}>
       <div class="箱">
         <!-- **宛先を書いて出した 1 本か、ルームへ呼ぶ 1 本か**で言い方を変える -->
         <p class="what">
@@ -5300,7 +5301,7 @@
 
     <!-- **消す前に確かめる。**覚え書きも一緒に消える -->
     {#if 消す予定}
-      <div class="幕" role="dialog" aria-modal="true" aria-label={t('schedule.remove.confirm')}>
+      <div class="幕" role="dialog" aria-modal="true" use:閉じ込める aria-label={t('schedule.remove.confirm')}>
         <div class="箱">
           <p class="what">{t('schedule.remove.confirm')}</p>
           <p class="hint">{t('schedule.remove.hint')}</p>

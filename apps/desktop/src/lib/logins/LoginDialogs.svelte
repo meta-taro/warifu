@@ -5,6 +5,7 @@
   // - エージェントが使いたい：「○○（エージェント）が『…』を使いたいと言っています（訳）」［渡す］［渡さない］
   //   ［このエージェントにはずっと渡す］（0.1.74）：同じエージェントが同じログインを何度も使う作業で、毎回人を呼ばない
   // - 1 つずつ出す（届いたものが先）。どのボタンもエージェントのカーソルでは押せない（`data-agent-hands-off`）
+  import { 閉じ込める } from '$lib/ui/trap';
   import type { Locale } from '../i18n/locales';
   import { MESSAGES, format, type MessageKey } from '../i18n/messages';
   import type { ログインの頼み, 届いたログイン } from '../bridge';
@@ -30,7 +31,7 @@
 
 {#if 届いた}
   <div class="幕" role="presentation">
-    <div class="箱 login-ask" role="alertdialog" aria-modal="true" aria-labelledby="login-offer-title" data-agent-hands-off>
+    <div class="箱 login-ask" role="alertdialog" aria-modal="true" use:閉じ込める aria-labelledby="login-offer-title" data-agent-hands-off>
       <p class="icon"><Icon name="key" size={28} /></p>
       <p class="what big" id="login-offer-title">
         {format(t('logins.offer.title'), { who: 届いた.渡した人, name: 届いた.title, id: 届いた.username })}
@@ -50,7 +51,7 @@
   </div>
 {:else if 頼み}
   <div class="幕" role="presentation">
-    <div class="箱 login-ask" role="alertdialog" aria-modal="true" aria-labelledby="login-use-title" data-agent-hands-off>
+    <div class="箱 login-ask" role="alertdialog" aria-modal="true" use:閉じ込める aria-labelledby="login-use-title" data-agent-hands-off>
       <p class="icon"><Icon name="key" size={28} /></p>
       <p class="what big" id="login-use-title">
         {format(t(名乗りに入っているか(頼み.エージェント) ? 'logins.use.titleBare' : 'logins.use.title'), { agent: 頼み.エージェント, name: 頼み.title })}

@@ -1,6 +1,7 @@
 <script lang="ts">
   // **発言のマークダウンを絵にする**（0.1.44）。読むのは `./markdown`（HTML にはしない）。
   // `{@html}` を使わない —— 届いた文は、どの切れも字として出る。
+  import { 閉じ込める } from '$lib/ui/trap';
   import Self from './Markdown.svelte';
   import Chart from './Chart.svelte';
   import { 塊に分ける, type 塊, type 字 } from './markdown';
@@ -142,6 +143,7 @@
       class="qr-card"
       role="dialog"
       aria-modal="true"
+      use:閉じ込める
       aria-label={QRの字.説明}
       tabindex="-1"
       onclick={(e) => e.stopPropagation()}

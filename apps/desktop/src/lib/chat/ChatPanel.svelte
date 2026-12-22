@@ -8,6 +8,7 @@
   // **判断はここに置かない。**押せるかどうかは `$lib/meeting/stage` の
   // `届く先がある` が決める。ここは出すだけ。
 
+  import { 閉じ込める } from '$lib/ui/trap';
   import { 送ってよい, 差出人の顔, type 会話行 } from '$lib/meeting/announce';
   import { 人の名を言い換える, エージェントの名を言い換える, エージェントの札, 行の差出人名, 今のエージェントの札 } from './name';
   import { 話し手の場所 } from './speaker-place.svelte';
@@ -1426,6 +1427,7 @@
     class="lightbox"
     role="dialog"
     aria-modal="true"
+    use:閉じ込める
     tabindex="-1"
     onclick={地を押した}
     onkeydown={() => {}}

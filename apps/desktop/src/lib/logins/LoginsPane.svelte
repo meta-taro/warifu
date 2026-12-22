@@ -5,6 +5,7 @@
   // - ［渡す］は相手を 1 人選ぶだけ（ルームは選ばせない）。受け取るかは相手が決める
   // - ［…］から 直す・消す・記録・「このエージェントには毎回聞かずに渡す」
   // - **人だけが押す。**エージェントのカーソルでは押させない（`data-agent-hands-off`）
+  import { 閉じ込める } from '$lib/ui/trap';
   import Icon from '../ui/Icon.svelte';
   import { MESSAGES, format, type MessageKey } from '../i18n/messages';
   import type { Locale } from '../i18n/locales';
@@ -308,7 +309,7 @@
 
 {#if 書いている}
   <div class="幕" role="presentation">
-    <div class="箱 login-form" role="dialog" aria-modal="true" aria-labelledby="login-form-title" data-agent-hands-off>
+    <div class="箱 login-form" role="dialog" aria-modal="true" use:閉じ込める aria-labelledby="login-form-title" data-agent-hands-off>
     <form
       onsubmit={(e) => {
         e.preventDefault();
@@ -350,7 +351,7 @@
 
 {#if 渡す先}
   <div class="幕" role="presentation">
-    <div class="箱 give" role="dialog" aria-modal="true" aria-labelledby="login-give-title" data-agent-hands-off>
+    <div class="箱 give" role="dialog" aria-modal="true" use:閉じ込める aria-labelledby="login-give-title" data-agent-hands-off>
       <p class="what" id="login-give-title">{format(t('logins.give.title'), { name: 渡す先.title })}</p>
       {#if 候補.length === 0}
         <p class="hint">{t('logins.give.none')}</p>
@@ -380,7 +381,7 @@
 
 {#if 消すか}
   <div class="幕" role="presentation">
-    <div class="箱" role="alertdialog" aria-modal="true" aria-labelledby="login-remove-title" data-agent-hands-off>
+    <div class="箱" role="alertdialog" aria-modal="true" use:閉じ込める aria-labelledby="login-remove-title" data-agent-hands-off>
       <p class="what" id="login-remove-title">{format(t('logins.remove.confirm'), { name: 消すか.title })}</p>
       <div class="tail">
         <button type="button" class="btn quiet" onclick={() => (消すか = null)}>{t('logins.cancel')}</button>
@@ -392,7 +393,7 @@
 
 {#if 記録を見る}
   <div class="幕" role="presentation" onclick={() => (記録を見る = null)} onkeydown={(e) => e.key === 'Escape' && (記録を見る = null)}>
-    <div class="箱 log" role="dialog" aria-modal="true" aria-labelledby="login-log-title" tabindex="-1">
+    <div class="箱 log" role="dialog" aria-modal="true" use:閉じ込める aria-labelledby="login-log-title" tabindex="-1">
       <p class="what" id="login-log-title">{format(t('logins.log.title'), { name: 記録を見る.title })}</p>
       {#if 記録.length === 0}
         <p class="hint">{t('logins.log.empty')}</p>

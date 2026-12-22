@@ -204,8 +204,9 @@
     background: var(--danger-bg);
     color: var(--danger-fg);
   }
+  /* **キーボードで来たことが見える濃さ**（操作の色・ほかのボタンと同じ）。淡い地の色では見えなかった */
   .ctrls button:focus-visible {
-    outline: 3px solid var(--accent-subtle);
+    outline: 2px solid var(--accent);
     outline-offset: -3px;
   }
 </style>

@@ -4,6 +4,7 @@
   // **落とした瞬間に置かない。**どこが顔になるかを見せてから、人が決める。
   // 出るのは 512×512 の WebP 1 枚だけ（64 KB に収める）。
 
+  import { 閉じ込める } from '$lib/ui/trap';
   import { MESSAGES, type MessageKey } from '../i18n/messages';
   import type { Locale } from '../i18n/locales';
   import { まん中の枠, 寄れる下限, 枠を収める, webpにする, 見せる倍率, type 切り取り } from './crop';
@@ -73,7 +74,7 @@
   }
 </script>
 
-<div class="幕" role="dialog" aria-modal="true" aria-label={t('crop.title')}>
+<div class="幕" role="dialog" aria-modal="true" use:閉じ込める aria-label={t('crop.title')}>
   <div class="箱">
     <p class="what">{t('crop.title')}</p>
     <p class="hint">{t('crop.hint')}</p>

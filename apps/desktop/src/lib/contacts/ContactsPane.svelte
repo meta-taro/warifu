@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { 閉じ込める } from '$lib/ui/trap';
   import type { Snippet } from 'svelte';
   // 連絡帳の面。**割符の入口。**
   //
@@ -1225,7 +1226,7 @@
     **説明はまんなかに出す**（背景は透過の黒・2026-09-10）。**畳んで開く形にしない。**
   -->
   {#if 説明を開いている}
-    <div class="幕" role="dialog" aria-modal="true" aria-label={t('help.this.title')}>
+    <div class="幕" role="dialog" aria-modal="true" use:閉じ込める aria-label={t('help.this.title')}>
       <div class="箱 help">
         <p class="what">{t('help.this.title')}</p>
         <dl>
@@ -1254,7 +1255,7 @@
 
   <!-- **抜ける前に確かめる。**抜けたことは全員に伝わる -->
   {#if 抜けるか確かめている && 相手 && ルームのid(相手.key)}
-    <div class="幕" role="dialog" aria-modal="true" aria-label={t('room.leave.confirm')}>
+    <div class="幕" role="dialog" aria-modal="true" use:閉じ込める aria-label={t('room.leave.confirm')}>
       <div class="箱">
         <p class="what">{t('room.leave.confirm')}</p>
         <p class="hint">{t('room.leave.hint')}</p>
@@ -1279,7 +1280,7 @@
 
   <!-- **つなぎ方。**叩くものを出す（写せる） -->
   {#if つなぎ方を開いている && 相手}
-    <div class="幕" role="dialog" aria-modal="true" aria-label={t('connect.title')}>
+    <div class="幕" role="dialog" aria-modal="true" use:閉じ込める aria-label={t('connect.title')}>
       <div class="箱 つなぎ方">
         <p class="what">{t('connect.title')}</p>
         <p class="hint">{t('connect.lead')}</p>
@@ -1355,7 +1356,7 @@
 
   <!-- **戻す前に確かめる。**差し替えた画像は消える -->
   {#if 戻すか確かめている && 相手}
-    <div class="幕" role="dialog" aria-modal="true" aria-label={t('face.clear.confirm')}>
+    <div class="幕" role="dialog" aria-modal="true" use:閉じ込める aria-label={t('face.clear.confirm')}>
       <div class="箱">
         <p class="what">{t('face.clear.confirm')}</p>
         <p class="hint">{t('face.clear.confirm.hint')}</p>

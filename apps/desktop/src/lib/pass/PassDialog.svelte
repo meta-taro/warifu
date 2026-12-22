@@ -5,6 +5,7 @@
   // - Enter で既定の許し（取り消すまで出せる動作はそれ、ほかは 24 時間）。ほかに［今回だけ］［断る］
   // - 離れていても Claude Code の確認で通すかを、ここで切り替えられる（［メール］の奥から移した）
   // - どのボタンもエージェントのカーソルでは押せない（`data-agent-hands-off`）
+  import { 閉じ込める } from '$lib/ui/trap';
   import type { 待っている札 } from '$lib/bridge';
   import type { Locale } from '$lib/i18n/locales';
   import { MESSAGES, format, type MessageKey } from '$lib/i18n/messages';
@@ -49,6 +50,7 @@
       class="箱 pass-dialog"
       role="alertdialog"
       aria-modal="true"
+      use:閉じ込める
       aria-labelledby="pass-dialog-title"
       data-agent-hands-off
     >

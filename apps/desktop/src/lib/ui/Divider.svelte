@@ -132,9 +132,13 @@
     transition: background 120ms;
   }
   .仕切り:hover::after,
-  .仕切り:focus-visible::after,
   .仕切り.引いている::after {
     background: var(--border);
+  }
+  /* **キーボードで来たら、操作の色で太く出す。**縁の色の 2px では、来たことが見えなかった */
+  .仕切り:focus-visible::after {
+    width: 3px;
+    background: var(--accent);
   }
   .仕切り:focus-visible {
     outline: none;
