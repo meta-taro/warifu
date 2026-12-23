@@ -230,6 +230,11 @@ pub struct SayArgs {
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct メールを送るかの答え {
     /// 送るなら真（上の宛先・件名・本文の全文を読んでから選ぶ）。
+    ///
+    /// **欄の名は英字にし、必須にしない**（12-23）。日本語の名前で必須の欄にしたら、
+    /// 問い合わせの画面で印を入れられず、送るつもりで押しても「必須です」で止まった。
+    /// 印を入れずに［Accept］を押したら、送らない。
+    #[serde(rename = "send", default)]
     #[schemars(
         title = "このメールを送る",
         description = "上の宛先・件名・本文を読んで、送ってよければ選ぶ"
@@ -905,5 +910,37 @@ mod 印の引数の試験 {
             印の引数を検める(&引数(None, None, None, false)).is_err(),
             "何も書かない"
         );
+    }
+}
+
+#[cfg(test)]
+mod メールの問い合わせの欄 {
+    use super::メールを送るかの答え;
+
+    /// **問い合わせの欄は、英字の名前で、必須にしない**（12-23）。
+    ///
+    /// 日本語の名前で必須のチェックの欄を出したら、問い合わせの画面で印を入れられず、
+    /// 送るつもりで押しても「必須です」と止まり、「送らない」に倒れた。
+    #[test]
+    fn 欄の名は英字で_必須にしない() {
+        let 形 = serde_json::to_value(schemars::schema_for!(メールを送るかの答え)).unwrap();
+        let 欄 = 形["properties"].as_object().unwrap();
+        assert_eq!(欄.keys().collect::<Vec<_>>(), ["send"], "{形}");
+        assert_eq!(欄["send"]["type"], "boolean");
+        assert_eq!(欄["send"]["title"], "このメールを送る");
+        let 必須 = 形
+            .get("required")
+            .and_then(|r| r.as_array())
+            .cloned()
+            .unwrap_or_default();
+        assert!(必須.is_empty(), "{形}");
+    }
+
+    #[test]
+    fn 印が無ければ送らない_印があれば送る() {
+        let 無い: メールを送るかの答え = serde_json::from_str("{}").unwrap();
+        assert!(!無い.送る);
+        let ある: メールを送るかの答え = serde_json::from_str(r#"{"send":true}"#).unwrap();
+        assert!(ある.送る);
     }
 }
