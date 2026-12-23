@@ -2801,6 +2801,109 @@ async fn 呼ばれた部屋へ入り直す(app: AppHandle, 相手: PublicKey, �
     }
 }
 
+/// **持っていない部屋あての知らせが届いた**（0.1.77）。帰り道の主催からなら、捨てずに入る。
+///
+/// 主催は名簿に入れているのに、こちらは部屋を持っていない —— この食い違いに、どちらの機械も
+/// 気づかなかった（12-23・7 分）。名簿が届けばその名簿で入り、ほかの知らせなら張られている線で
+/// 「入る」と伝える（主催は入った本人へ名簿を返す）。待っても入れなければ、人と席へ知らせる。
+async fn 居ない部屋へ届いた(
+    app: &AppHandle,
+    channel: &mut Channel,
+    口: &mpsc::Sender<Notice>,
+    peer: PublicKey,
+    notice: &Notice,
+    言った: &mut std::collections::HashSet<MeetingId>,
+) {
+    let 部屋 = notice.meeting();
+    let 主催 = come_back::帰り道の主催(&部屋.to_string());
+    let 名簿 = match notice {
+        Notice::Invite { roster, .. } => Some(roster.clone()),
+        _ => None,
+    };
+    let 頭 = 短く(&部屋.to_string());
+    match come_back::居ない部屋へ届いたとき(
+        主催.as_ref(),
+        &peer,
+        名簿.is_some(),
+        言った.contains(&部屋),
+    ) {
+        come_back::居ない部屋への手::捨てる => {
+            記録!("受信: 知らないルームあてだった。捨てた");
+        }
+        come_back::居ない部屋への手::名簿で入る => {
+            if let Some(名簿) = 名簿 {
+                主催の名簿で入る(app, channel, peer, 部屋, 名簿).await;
+            }
+        }
+        come_back::居ない部屋への手::入りたいと言う => {
+            言った.insert(部屋);
+            記録!(
+                "戻る: 部屋 {頭} の主催は、この機械が居るつもりで送ってくるが、この機械はその部屋を持っていない。張られている線で入ると伝えます"
+            );
+            if let Ok(intent) = (Notice::Join { meeting: 部屋 }).to_intent()
+                && let Err(e) = channel.send(&intent).await
+            {
+                記録!("戻る: 入ると伝えられませんでした: {e}");
+            }
+            let app = app.clone();
+            let 口 = 口.clone();
+            tokio::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_secs(
+                    come_back::入れないと知らせるまでの秒,
+                ))
+                .await;
+                let bridge = app.state::<Bridge>();
+                let 入れた = bridge.conferences.lock().await.contains_key(&部屋);
+                if come_back::入れないと知らせるか(入れた, !口.is_closed()) {
+                    let 文 = format!(
+                        "食い違い: 主催は部屋 {頭} の名簿にこの機械を入れていますが、この機械はその部屋に入れていません（読めても書けません）。割符を閉じて開き直すと戻ります"
+                    );
+                    記録!("戻る: {文}");
+                    desk::配る(&bridge, desk::聞いた("割符", &文));
+                }
+            });
+        }
+    }
+}
+
+/// **主催から届いた名簿で、張られている線のまま部屋に入る**（0.1.77）。入る道は `call::住所へ呼ぶ` と同じ。
+async fn 主催の名簿で入る(
+    app: &AppHandle,
+    channel: &mut Channel,
+    主催: PublicKey,
+    部屋: MeetingId,
+    名簿: warifu_meeting::Roster,
+) {
+    let bridge = app.state::<Bridge>();
+    let me = bridge.device.public_key();
+    let 名簿 = call::自分を名簿に足す(名簿, me);
+    let (影の名簿, 影の定員) = (名簿.members().to_vec(), 名簿.capacity());
+    let c = Conference::joined(me, 部屋, 名簿);
+    ルームを足す_見るのは奪わない(&bridge.conferences, &bridge.いまのルーム, c).await;
+    bridge.主催たち.lock().await.insert(部屋, 主催);
+    影へ(
+        &bridge,
+        warifu_app::room::入り口::入った {
+            部屋,
+            主催,
+            名簿: 影の名簿,
+            定員: 影の定員,
+            見る: false,
+        },
+    )
+    .await;
+    emit_events(app, 部屋, &[warifu_app::Event::Joined(主催)]);
+    持っている所を言う(&bridge, channel, 部屋).await;
+    if let Ok(intent) = (Notice::Join { meeting: 部屋 }).to_intent() {
+        let _ = channel.send(&intent).await;
+    }
+    let _ = app.emit(EVENT_LOOK, ());
+    記録!(
+        "戻る: 部屋 {} の主催から名簿が届いたので、張られている線のままその部屋に入りました",
+        短く(&部屋.to_string())
+    );
+}
+
 /// **鍵なしで来た相手を招く部屋を用意する**（0.1.35）。主催している部屋が無ければ建てる。
 /// 鍵を出すときも同じ部屋を選ぶ（0.1.37・`鍵を出す`）。
 ///
@@ -3140,6 +3243,9 @@ fn 汲む(
             std::collections::HashSet::new();
         // **この経路で、どの部屋について「外した」と告げたか**（0.1.67）。1 部屋 1 度だけ
         let mut 外したと告げた: std::collections::HashSet<MeetingId> =
+            std::collections::HashSet::new();
+        // **この経路で、どの部屋について「入る」と伝え直したか**（0.1.77）。1 部屋 1 度だけ
+        let mut 入りたいと言った: std::collections::HashSet<MeetingId> =
             std::collections::HashSet::new();
         let 訳 = loop {
             tokio::select! {
@@ -4031,7 +4137,10 @@ fn 汲む(
                     }
                     let mut 棚 = conferences.lock().await;
                     let Some(c) = 棚.get_mut(&notice.meeting()) else {
-                        記録!("受信: 知らないルームあてだった。捨てた");
+                        // **主催が居るつもりで送ってくる部屋なら、捨てずに入る**（0.1.77・`come_back::居ない部屋へ届いたとき`）
+                        drop(棚);
+                        居ない部屋へ届いた(&app, &mut channel, &私の口, peer, &notice, &mut 入りたいと言った)
+                            .await;
                         continue;
                     };
                     match c.on_notice(peer, &notice) {
@@ -4401,6 +4510,24 @@ pub(crate) async fn 戻ってきた一員を通す(
         短く(&部屋.to_string())
     );
     emit_events(app, 部屋, &出来事);
+    // **戻した本人にも名簿を返す**（0.1.77）。黙って戻すだけだと、上げ直した客は部屋を持たないまま、
+    // 主催だけが「戻った」と思い込む（12-23・7 分）。客は届いた名簿で、張られている線のまま入る
+    let 本人への口 = bridge.outbound.lock().await.get(&相手.to_bytes()).cloned();
+    if let Some(口) = 本人への口 {
+        let 送れた = 口
+            .send(Notice::Invite {
+                meeting: 部屋,
+                roster: 名簿.clone(),
+            })
+            .await
+            .is_ok();
+        記録!(
+            "名簿: 戻した {} へも名簿を返しました（部屋 {}・{}）",
+            短く(&key_to_string(相手)),
+            短く(&部屋.to_string()),
+            if 送れた { "送れた" } else { "送れなかった" }
+        );
+    }
     名簿を配る(&bridge.outbound, 相手, me, 部屋, 名簿, &面々).await;
     true
 }

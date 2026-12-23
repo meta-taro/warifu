@@ -165,6 +165,11 @@ struct 網 {
     /// 客が、主催の配った名簿に合わせて「退室」と見た相手（客の番号・出た相手）。
     /// 主催の立ち上がり直しで、戻る途中の人を出たと見せていた（12-16）
     退室と見えた: Vec<(usize, PublicKey)>,
+    /// **片向きだけ届かない叩き**（叩く側・叩かれる側）。12-23、客から主催への叩きだけが 7 分届かず、
+    /// 主催から客への線は張れた
+    届かない: HashSet<(usize, usize)>,
+    /// 主催が控えから名簿へ戻したとき、戻した本人へも名簿を返すか（0.1.77。偽は 0.1.76 までの主催）
+    戻した本人へ名簿を返す: bool,
 }
 
 fn 組(a: usize, b: usize) -> (usize, usize) {
@@ -178,6 +183,8 @@ impl 網 {
             線: HashSet::new(),
             告げた: 0,
             退室と見えた: Vec::new(),
+            届かない: HashSet::new(),
+            戻した本人へ名簿を返す: true,
         }
     }
 
@@ -272,7 +279,10 @@ impl 網 {
         主催: usize,
         望み: Option<MeetingId>,
     ) -> Option<MeetingId> {
-        if !self.機械たち[客].起きている || !self.機械たち[主催].起きている {
+        if !self.機械たち[客].起きている
+            || !self.機械たち[主催].起きている
+            || self.届かない.contains(&(客, 主催))
+        {
             return None;
         }
         let 客の鍵 = self.機械たち[客].鍵;
@@ -281,6 +291,8 @@ impl 網 {
             return None;
         }
         self.線.insert(組(客, 主催));
+        // 線がついたら、叩いた側も、主催している部屋の名簿を確かめる（lib.rs の `汲む`・0.1.61）
+        self.線がついて主催が確かめる(客, 主催);
         // 主催：招く部屋を選ぶ。主催している部屋が無ければ建てる（見る部屋は奪わない）
         let 部屋 = {
             let h = &mut self.機械たち[主催];
@@ -554,6 +566,113 @@ impl 網 {
         self.名簿を控える(主催, 部屋, &events);
         if crate::roster_sync::名簿を配るか(true, &events) {
             self.名簿を配る(主催, 部屋, Some(客の鍵));
+        }
+    }
+
+    /// **線がついたあと、主催している部屋の名簿を確かめる**（lib.rs の `汲む` の 10 秒後・0.1.61／0.1.67）。
+    /// 名簿に居ない相手が控えに居れば、告げずに名簿へ戻す（`戻ってきた一員を通す`）。
+    fn 線がついて主催が確かめる(&mut self, 主催: usize, 相手: usize) {
+        let 相手の鍵 = self.機械たち[相手].鍵;
+        for 部屋 in self.機械たち[主催].主催している部屋() {
+            let 戻す = {
+                let h = &self.機械たち[主催];
+                戻ってきた一員か(
+                    true,
+                    h.居ると思っている(部屋, 相手の鍵),
+                    h.控えた名簿.get(&部屋).is_some_and(|面々| 面々.contains(&相手の鍵)),
+                    h.締め出し.get(&部屋).is_some_and(|面々| 面々.contains(&相手の鍵)),
+                )
+            };
+            if !戻す {
+                continue;
+            }
+            let events = self.機械たち[主催]
+                .棚
+                .get_mut(&部屋)
+                .unwrap()
+                .on_notice(相手の鍵, &Notice::Join { meeting: 部屋 })
+                .unwrap_or_default();
+            self.名簿を控える(主催, 部屋, &events);
+            if crate::roster_sync::名簿を配るか(true, &events) {
+                self.名簿を配る(主催, 部屋, Some(相手の鍵));
+            }
+            // 0.1.77：戻した本人にも名簿を返す
+            if self.戻した本人へ名簿を返す {
+                self.主催の名簿が届く(相手, 主催, 部屋);
+            }
+        }
+    }
+
+    /// 主催のいまの名簿（主催が先頭）。
+    fn 主催の名簿(&self, 主催: usize, 部屋: MeetingId) -> Option<Roster> {
+        let c = self.機械たち[主催].棚.get(&部屋)?;
+        let mut r = Roster::with_capacity(c.me(), c.capacity()).unwrap();
+        for k in c.members() {
+            if *k != c.me() {
+                let _ = r.add(*k);
+            }
+        }
+        Some(r)
+    }
+
+    /// **主催の名簿が、張られている線で客に届く**（`Notice::Invite`・lib.rs の受け）。
+    /// 客がその部屋を持っていなければ、`居ない部屋へ届いた` の手に従う（0.1.77）。
+    fn 主催の名簿が届く(&mut self, 客: usize, 主催: usize, 部屋: MeetingId) {
+        if !self.繋がっている(客, 主催) || !self.機械たち[客].起きている {
+            return;
+        }
+        if self.機械たち[客].棚.contains_key(&部屋) {
+            return; // 持っている部屋の名簿合わせは `名簿を配る` が写している
+        }
+        let 主催の鍵 = self.機械たち[主催].鍵;
+        let 手 = {
+            let g = &self.機械たち[客];
+            let 帰り道の主催 = g.帰り道.iter().find(|(id, _)| *id == 部屋).map(|(_, k)| *k);
+            crate::come_back::居ない部屋へ届いたとき(帰り道の主催.as_ref(), &主催の鍵, true, false)
+        };
+        if 手 != crate::come_back::居ない部屋への手::名簿で入る {
+            return;
+        }
+        let Some(名簿) = self.主催の名簿(主催, 部屋) else {
+            return;
+        };
+        let g = &mut self.機械たち[客];
+        let 名簿 = 自分を名簿に足す(名簿, g.鍵);
+        g.棚.insert(部屋, Conference::joined(g.鍵, 部屋, 名簿));
+        g.主催たち.insert(部屋, 主催の鍵);
+        g.見ている.get_or_insert(部屋);
+        let 客の鍵 = g.鍵;
+        // 客 → 主催：Join（名簿に居るので何も動かない）
+        if let Some(c) = self.機械たち[主催].棚.get_mut(&部屋) {
+            let _ = c.on_notice(客の鍵, &Notice::Join { meeting: 部屋 });
+        }
+    }
+
+    /// **主催が部屋で話す**（発言・下ごしらえを、名簿の面々へ送る）。客がその部屋を持っていなければ、
+    /// 0.1.77 の客は張られている線で「入る」と伝え、主催は入った本人へ名簿を返す（0.1.60）。
+    fn 主催が話す(&mut self, 主催: usize, 部屋: MeetingId) {
+        let 主催の鍵 = self.機械たち[主催].鍵;
+        let Some(c) = self.機械たち[主催].棚.get(&部屋) else {
+            return;
+        };
+        let 面々: Vec<PublicKey> = c.members().iter().copied().filter(|k| *k != 主催の鍵).collect();
+        for k in 面々 {
+            let g = self.番号(k);
+            if !self.繋がっている(主催, g)
+                || !self.機械たち[g].起きている
+                || self.機械たち[g].棚.contains_key(&部屋)
+            {
+                continue;
+            }
+            let 手 = {
+                let gm = &self.機械たち[g];
+                let 帰り道の主催 = gm.帰り道.iter().find(|(id, _)| *id == 部屋).map(|(_, k)| *k);
+                crate::come_back::居ない部屋へ届いたとき(帰り道の主催.as_ref(), &主催の鍵, false, false)
+            };
+            if 手 == crate::come_back::居ない部屋への手::入りたいと言う {
+                // 主催：入った本人へ、先にいまの名簿を渡す（0.1.60）
+                self.主催の名簿が届く(g, 主催, 部屋);
+            }
         }
     }
 
@@ -887,6 +1006,29 @@ impl 網 {
                     && !h.居ると思っている(*部屋, g.鍵)
                 {
                     並び.push(format!("{} は部屋 {} に戻れていない", 名(g), 頭(*部屋)));
+                }
+            }
+        }
+        並び.extend(self.主催だけが居ると思う());
+        並び
+    }
+
+    /// **主催は名簿に入れているのに、客はその部屋を持っていない**（12-23・主催の側からは見えなかった）。
+    fn 主催だけが居ると思う(&self) -> Vec<String> {
+        let mut 並び = Vec::new();
+        for h in self.機械たち.iter().filter(|m| m.起きている) {
+            for 部屋 in h.主催している部屋() {
+                for k in h.棚[&部屋].members() {
+                    let g = &self.機械たち[self.番号(*k)];
+                    if *k != h.鍵 && g.起きている && !g.棚.contains_key(&部屋) {
+                        並び.push(format!(
+                            "主催 {} は {} を部屋 {} の名簿に入れているが、{} はその部屋に居ない",
+                            名(h),
+                            名(g),
+                            頭(部屋),
+                            名(g)
+                        ));
+                    }
                 }
             }
         }
@@ -1341,3 +1483,38 @@ fn あとから入った客にも_主催がいまの使い道を渡し_畳むと
     増えた.畳む(2, 部屋);
     assert_eq!(増えた.機械たち[2].使い道.get(&部屋), None, "抜けた部屋の使い道を持ち続けない");
 }
+
+/// 12-23 の形：主催（0）の部屋に客（1）が入り、客も部屋を持って主催がそこへ入っている。
+/// 客が上げ直し、主催が客の部屋へ戻るために線を張り直す。客から主催への叩きは届かない。
+fn 客が上げ直し_主催が別の部屋の用事で線を張り直す(主催が名簿を返す: bool) -> (網, MeetingId) {
+    let mut 網 = 主催と客(1);
+    網.戻した本人へ名簿を返す = 主催が名簿を返す;
+    let 主催の部屋 = 網.機械たち[0].自分の部屋.unwrap();
+    網.叩く(0, 1).unwrap(); // 主催は、客の部屋の客でもある
+    網.届かない.insert((1, 0));
+    網.落とす(1, true);
+    網.起動(1);
+    網.落ち着くまで(4);
+    (網, 主催の部屋)
+}
+
+#[test]
+fn 客が上げ直したあと_主催が名簿へ戻したなら_客もその部屋に入る() {
+    let (網, 部屋) = 客が上げ直し_主催が別の部屋の用事で線を張り直す(true);
+    assert!(網.機械たち[1].棚.contains_key(&部屋), "客は主催の名簿で部屋に入る");
+    assert_eq!(網.食い違い(), Vec::<String>::new());
+}
+
+#[test]
+fn 主催が名簿を返さない古い版でも_主催が話せば客は張られた線で入る() {
+    let (mut 網, 部屋) = 客が上げ直し_主催が別の部屋の用事で線を張り直す(false);
+    assert_eq!(
+        網.主催だけが居ると思う().len(),
+        1,
+        "古い主催は戻したつもり、客は居ない（12-23 の食い違い）"
+    );
+    網.主催が話す(0, 部屋);
+    assert!(網.機械たち[1].棚.contains_key(&部屋));
+    assert_eq!(網.食い違い(), Vec::<String>::new());
+}
+
