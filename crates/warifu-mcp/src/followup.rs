@@ -102,6 +102,7 @@ pub fn 読んでいない相手(
     届いた
         .iter()
         .filter(|名| !読んだ.contains(名))
+        .filter(|名| !ルームの相手の機械か(名))
         .filter(|名| {
             warifu_desk::名指しで宛てられたか(
                 本文,
@@ -110,6 +111,26 @@ pub fn 読んでいない相手(
         })
         .cloned()
         .collect()
+}
+
+/// **ルームの相手の機械の行か**（`名（鍵の頭…）`・主催に預けた分は後ろに `（主催ごし）`）。
+///
+/// 届いた先には、席とは別に、ルームの相手の機械が連絡先の名で並ぶ。機械は［受けました］を返さない
+/// （返すのは席）ので、名指しに当たっても「読んだか」は数えない。数えると、席が読んで返事をしても
+/// 機械の行が「読んでいない」に残る（12-23）。
+#[must_use]
+pub fn ルームの相手の機械か(名: &str) -> bool {
+    let 名 = 名.strip_suffix("（主催ごし）").unwrap_or(名);
+    let Some(前) = 名.strip_suffix("…）") else {
+        return false;
+    };
+    let Some((_, 頭)) = 前.rsplit_once('（') else {
+        return false;
+    };
+    頭.chars().count() == 12
+        && 頭
+            .chars()
+            .all(|c| c.is_ascii_uppercase() || ('2'..='7').contains(&c))
 }
 
 /// **まだ読んでいなければ、呼んだ側へ言う 1 行**。読んでいれば `None`。
@@ -231,6 +252,35 @@ mod tests {
             呼んだ側への一言(12, &["見積くん（PC-A）".to_owned()]),
             "#12 で呼んだ @見積くん（PC-A） は、10 分たっても読んでいません（送り直すか、人に知らせてください）。"
         );
+    }
+
+    #[test]
+    fn ルームの相手の機械は_名指しに当たっても数えない() {
+        // 返事をくれた席にも「読んでいません」が出た。届いた先には、席とは別に
+        // ルームの相手の機械が連絡先の名（`名（鍵の頭…）`）で並ぶ。機械は［受けました］を返さないので、
+        // 数えると必ず「読んでいない」になる
+        let 届いた = vec![
+            "画面".to_owned(),
+            "進行役（事務所）（AAAAAAAAAAAA…）".to_owned(),
+            "見積くん（PC-A）（BBBBBBBBBBBB…）".to_owned(),
+            "請求くん（PC-B）（CCCCCCCCCCCC…）（主催ごし）".to_owned(),
+            "見積くん（PC-A）（mitsumori）".to_owned(),
+        ];
+        let 本文 = "@見積くん（PC-A） @進行役（事務所） @請求くん（PC-B） 見てください";
+        assert_eq!(
+            読んでいない相手(本文, &届いた, &[]),
+            vec!["見積くん（PC-A）（mitsumori）".to_owned()],
+            "数えるのは席だけ"
+        );
+        assert!(
+            読んでいない相手(本文, &届いた, &["見積くん（PC-A）（mitsumori）".to_owned()])
+                .is_empty()
+        );
+        assert!(ルームの相手の機械か(
+            "進行役（事務所）（AAAAAAAAAAAA…）"
+        ));
+        assert!(!ルームの相手の機械か("dbboard（mac mini）"));
+        assert!(!ルームの相手の機械か("見積くん（PC-A）"));
     }
 
     #[test]
