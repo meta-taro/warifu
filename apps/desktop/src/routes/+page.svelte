@@ -185,6 +185,7 @@
     linkCards,
     EVENT_DESK,
     EVENT_IMAGE,
+    EVENT_FILE,
     EVENT_DESK_SEATS,
     EVENT_DESK_IMAGE,
     EVENT_THEME,
@@ -299,6 +300,10 @@
     remember,
     sendText,
     sendImage,
+    sendFile,
+    fileOutsiders,
+    saveReceivedFile,
+    type 届いたファイルの行,
     saveImage,
     chatKeep,
     chatRestore,
@@ -2428,6 +2433,26 @@
       // 画面を開き直したときは、本体が控えている札を当て直す
       void linkCards().then((札たち) => (札たち ?? []).forEach(リンクの札を当てる));
       unsubs.push(
+        // **相手からファイルが届いた**（M8・12-25）。行に［保存］を出す。置くのは人が押したときだけ
+        await onEvent<届いたファイルの行>(EVENT_FILE, (f) => {
+          log(`受信: ファイル（${f.size} バイト・指紋 ${f.fingerprint}）from ${短く(f.from)}`);
+          ルームの会話たち = この機械とルームへ足す(ルームの会話たち, f.room ?? いまのルーム, {
+            who: f.seat ? エージェントの名札(f.seat, エージェントの名前たち[f.seat]) : 画面での名(f.from),
+            顔の種: f.from,
+            body: '',
+            mine: false,
+            at: いま時刻(),
+            ファイル: {
+              id: f.id,
+              name: f.name,
+              size: f.size,
+              fingerprint: f.fingerprint,
+              executable: f.executable,
+            },
+          });
+        }),
+      );
+      unsubs.push(
         // **相手から画像が届いた。**文字と同じ所へ積む（閉じれば消える）
         await onEvent<[string, string, number[], string?, (string | null)?]>(EVENT_IMAGE, ([key, 型, 中身, ルーム, 印]) => {
           log(`受信: 画像（${中身.length} バイト）from ${短く(key)}`);
@@ -3160,6 +3185,51 @@
     } catch (e) {
       notice = 読める(e);
     }
+  }
+
+  /**
+   * **ファイルを送る**（M8・12-25）。選ばれたファイルを読み、本体が欠片に割って送る。
+   * 送った行には、受け手の画面と同じ指紋を出す
+   */
+  async function ファイルを話す(ファイル: File) {
+    if (!画像を送れる) {
+      notice = t('chat.file.nobody');
+      return;
+    }
+    try {
+      const 中身 = new Uint8Array(await ファイル.arrayBuffer());
+      const 部屋 = 送るルーム;
+      const 送った = await sendFile(ファイル.name, 中身, null, 部屋);
+      if (!送った) return;
+      log(`送信: ファイル（${中身.length} バイト・指紋 ${送った.fingerprint}）を ${送った.to} 本の線へ`);
+      ルームの会話たち = この機械とルームへ足す(ルームの会話たち, 部屋 ?? いまのルーム, {
+        who: t('tile.me'),
+        body: '',
+        mine: true,
+        at: いま時刻(),
+        ファイル: {
+          name: ファイル.name,
+          size: 中身.length,
+          fingerprint: 送った.fingerprint,
+          executable: false,
+          to: 送った.to,
+        },
+      });
+    } catch (e) {
+      notice = 読める(e);
+    }
+  }
+
+  /** 部屋ぜんたいへ送る前に見る、連絡先で呼び名を付けていない人（名乗りか「名無しさん」で出す）。 */
+  async function 外の人を見る(): Promise<string[]> {
+    return ((await fileOutsiders(送るルーム)) ?? []).map((key) => 画面での名(key));
+  }
+
+  /** **届いたファイルを保存する**（人が［保存］を押した）。 */
+  async function ファイルを保存する(id: number): Promise<string> {
+    const 道 = await saveReceivedFile(id);
+    if (!道) throw new Error(t('chat.file.save'));
+    return 道;
   }
 
   /** **リンクの札を行に当てる**（0.1.75）。この機械の会話（同じ PC の席の行）にも当てる */
@@ -4545,6 +4615,9 @@
       画像を送る={画像の口を出す ? (f) => 画像を話す(f) : undefined}
       画像の届く先がある={画像を送れる}
       画像を保存={画像を保存する}
+      ファイルを送る={画像の口を出す ? (f) => ファイルを話す(f) : undefined}
+      外の人を見る={() => 外の人を見る()}
+      ファイルを保存={(id) => ファイルを保存する(id)}
       {届く先}
       {届く先の顔}
       顔の画={顔の画たち}
@@ -5160,6 +5233,9 @@
           画像を送る={画像の口を出す ? (f) => 画像を話す(f) : undefined}
       画像の届く先がある={画像を送れる}
       画像を保存={画像を保存する}
+      ファイルを送る={画像の口を出す ? (f) => ファイルを話す(f) : undefined}
+      外の人を見る={() => 外の人を見る()}
+      ファイルを保存={(id) => ファイルを保存する(id)}
           相手ごとではない={送り方.種類 === 'ルーム'}
           打てない訳={打てない訳(送り方, {
             エージェントがつながっている: 選んだエージェントがつながっているか,

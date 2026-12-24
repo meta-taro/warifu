@@ -281,7 +281,13 @@ struct 途中 {
 #[derive(Debug, Default)]
 pub struct 組み直しの棚 {
     束たち: HashMap<(PublicKey, [u8; 16]), 途中>,
+    /// **組み終えた束**（新しい順に [`済んだ束の数`] まで）。直接の線と主催の配り直しの両方で
+    /// 届いた 2 本目の欠片で、組み終えた束をもう一度組み始めない
+    済んだ: std::collections::VecDeque<(PublicKey, [u8; 16])>,
 }
+
+/// 組み終えた束を覚えておく数。
+const 済んだ束の数: usize = 64;
 
 /// 欠片を足した結果。
 #[derive(Debug, PartialEq, Eq)]
@@ -290,6 +296,8 @@ pub enum 足した結果 {
     途中(u32, u32),
     /// そろって、指紋が合った。
     そろった(届いたファイル),
+    /// もう組み終えた束の欠片（2 本目の道で届いた分）。何もしない。
+    もう届いた,
 }
 
 impl 組み直しの棚 {
@@ -298,6 +306,9 @@ impl 組み直しの棚 {
     pub fn 足す(&mut self, 欠片: ファイルの欠片) -> Result<足した結果, Error> {
         検める(&欠片)?;
         let 鍵 = (欠片.from, 欠片.束);
+        if self.済んだ.contains(&鍵) {
+            return Ok(足した結果::もう届いた);
+        }
         if !self.束たち.contains_key(&鍵) && self.束たち.len() >= FILE_ASSEMBLING_MAX {
             return Err(Error::Malformed);
         }
@@ -327,6 +338,8 @@ impl 組み直しの棚 {
             return Ok(足した結果::途中(そろった数, 総数));
         }
         let 途中 = self.束たち.remove(&鍵).ok_or(Error::Malformed)?;
+        self.済んだ.push_front(鍵);
+        self.済んだ.truncate(済んだ束の数);
         let mut 中身 = Vec::with_capacity(usize::try_from(途中.頭.大きさ).unwrap_or(0));
         for 番号 in 0..総数 {
             中身.extend_from_slice(途中.欠片たち.get(&番号).ok_or(Error::Malformed)?);
@@ -394,6 +407,12 @@ mod tests {
         assert_eq!(届いた.中身, 中身);
         assert_eq!(届いた.名前, "見積.md");
         assert_eq!(届いた.話し手.as_deref(), Some("見積くん"));
+        assert_eq!(棚.途中の数(), 0);
+        // 2 本目の道で届いた同じ欠片で、組み終えた束を組み始めない
+        assert!(matches!(
+            棚.足す(欠片たち[0].clone()),
+            Ok(足した結果::もう届いた)
+        ));
         assert_eq!(棚.途中の数(), 0);
         let 頭 = 指紋の頭(&届いた.印);
         assert_eq!(頭.len(), 9);

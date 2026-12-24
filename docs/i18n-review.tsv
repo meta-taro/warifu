@@ -69,6 +69,17 @@ chat.copy	Copy text	本文をコピー	复制正文	본문 복사		発言ごと�
 chat.desk	An agent on this computer is connected. You can talk to it even with nobody else in the room.	この PC のエージェントがつながっています。ルームに人が入っていなくても話しかけられます。	这台电脑的智能体已连上。即使 room 里没有其他人，也可以对它说话。	이 PC의 에이전트가 연결되어 있습니다. 룸에 사람이 없어도 말을 걸 수 있습니다.				
 chat.earlier	Load {n} earlier messages	前の {n} 件を読む	加载前 {n} 条	이전 {n}개 불러오기				
 chat.empty	Nothing yet	まだ何もありません	还没有内容	아직 아무것도 없습니다				
+chat.file.attach	Send a file (up to 10 MB. It is placed on the other PC only when they press Save)	ファイルを送る（1 本 10 MB まで。相手が［保存］を押したときだけ、相手の PC に置かれます）	发送文件（每个最多 10 MB。只有对方按下［保存］时，才会放到对方的电脑上）	파일 보내기 (한 개 10 MB까지. 상대가 [저장]을 누를 때만 상대 PC에 놓입니다)				
+chat.file.check	You can ask the sender whether the fingerprint is {fp}	送った人に「指紋は {fp} で合っていますか」と聞き返せます	可以向发送人确认指纹是否为 {fp}	보낸 사람에게 지문이 {fp} 인지 되물을 수 있습니다				
+chat.file.exec	This file can run programs. Check with the sender before opening it	実行できるファイルです。開く前に、送った人に確かめてください	这是可以执行的文件。打开前请先向发送人确认	실행할 수 있는 파일입니다. 열기 전에 보낸 사람에게 확인하세요				
+chat.file.fingerprint	Fingerprint {fp}	指紋 {fp}	指纹 {fp}	지문 {fp}				
+chat.file.nobody	Nobody else is here yet, so files cannot be sent	まだ誰も入っていないので、ファイルは送れません	还没有其他人进来，无法发送文件	아직 아무도 들어오지 않아 파일을 보낼 수 없습니다				
+chat.file.outsiders	It will also reach people who are not in your contacts ({names}). Send anyway?	連絡先に無い人にも届きます（{names}）。それでも送りますか	也会发给不在联系人里的人（{names}）。仍然发送吗	연락처에 없는 사람에게도 갑니다 ({names}). 그래도 보낼까요				
+chat.file.outsiders.cancel	Cancel	やめる	取消	그만두기				
+chat.file.outsiders.send	Send anyway	それでも送る	仍然发送	그래도 보내기				
+chat.file.save	Save	保存	保存	저장				
+chat.file.saved	Saved to Downloads: {path}	Downloads に置きました：{path}	已放到 Downloads：{path}	Downloads에 두었습니다: {path}				
+chat.file.sent	Sent (to {n} PCs, fingerprint {fp})	送りました（{n} 台へ・指紋 {fp}）	已发送（发给 {n} 台・指纹 {fp}）	보냈습니다 ({n}대에게・지문 {fp})				
 chat.hint	It reaches everyone in the room. Nothing is kept — it goes when you close.	同じルームに入っている人へ届きます。残りません — 閉じると消えます。	会送达房间里的所有人。不会保留 —— 关掉就没了。	같은 방에 있는 사람에게 갑니다. 남지 않습니다 — 닫으면 사라집니다.				
 chat.history.unreadable	Could not open the earlier conversation. It does not seem to have been saved on this machine (set aside; starting empty)	前の会話を開けませんでした。この機械で残したものではないようです（脇へ退けて、空から始めます）	无法打开之前的对话。它似乎不是在本机上保存的（已移到一旁，从空白开始）	이전 대화를 열지 못했습니다. 이 기기에서 저장한 것이 아닌 것 같습니다(옆으로 옮기고 빈 상태로 시작합니다)				
 chat.image.alt	Image from {who}	{who} が送った画像	{who} 发来的图片	{who}이(가) 보낸 이미지				

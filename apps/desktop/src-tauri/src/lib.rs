@@ -120,6 +120,7 @@ mod mention_room;
 mod notify;
 mod open_link;
 mod postbox;
+mod file_pass;
 mod peer_face;
 mod ink;
 /// 届いた画像を手元に残す（0.1.63）。
@@ -3799,6 +3800,20 @@ fn 汲む(
                         peer_face::届いた(&app, peer, &notice, 主催).await;
                         continue;
                     }
+                    // **ファイルの欠片**（M8・12-25・`file_pass`）。差出人の確かめは文字と同じ。主催なら運ぶ
+                    if let Notice::ファイル { meeting, 欠片 } = &notice {
+                        let 部屋の主催 = 主催たち.lock().await.get(meeting).copied();
+                        if !roster_sync::配られた発言を通すか(&欠片.from, &peer, &me, 部屋の主催.as_ref()) {
+                            記録!("受信: ファイルの差出人が経路の相手と違う。捨てた");
+                            continue;
+                        }
+                        if !conferences.lock().await.contains_key(meeting) {
+                            continue;
+                        }
+                        let 主催 = roster_sync::主催か(部屋の主催.as_ref(), &me);
+                        file_pass::欠片が届いた(&app, peer, &notice, 主催).await;
+                        continue;
+                    }
                     // **鍵の手渡し**（2026-10-20）。**名簿は動かさない。入るかは人が決める**
                     if let Notice::Key { from, 鍵, .. } = &notice {
                         if *from != peer {
@@ -6408,6 +6423,10 @@ pub fn run() {
             profile::clear_avatar,
             profile::avatar_bytes,
             peer_face::peer_faces,
+            file_pass::send_file,
+            file_pass::file_outsiders,
+            file_pass::received_files,
+            file_pass::save_received_file,
             claimed::claimed_names,
             send_to_contact,
             voice::agent_voice_set,

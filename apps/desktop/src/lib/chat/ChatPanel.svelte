@@ -31,6 +31,7 @@
   import { 部屋を替える, type 下書きの控え as 下書きの控えの型 } from './draft';
   import { 吹き出しの形, 機械に色を振る, 機械の頭, 畳むか, 図を含むか } from './bubble';
   import Reach from './Reach.svelte';
+  import FileCard from './FileCard.svelte';
   import { 秘密らしいもの, 秘密を言う, type 秘密の種類 } from './secret';
   import { 伏せる, 設定を読む } from './abuse';
   import { 写しか, 写しの名, 呼べる名に広げる, 候補を入れる, 候補を出す, 宛ての名, 宛てられたか, 頭の呼びを外す, 全員の呼び, 組の候補, 組で呼ばれる名, 当たらない呼び, 近い名, type 打ちかけ, type 部屋の組 as 組の型 } from './mention';
@@ -105,6 +106,12 @@
     画像を送る?: (画像: File) => unknown;
     /** **画像を保存する**（0.1.43）。返りは書いた場所。渡されなければ［保存］を出さない */
     画像を保存?: (画像: string) => Promise<string>;
+    /** **ファイルを送る**（M8・12-25）。渡されなければ、ファイルの口を出さない */
+    ファイルを送る?: (ファイル: File) => Promise<void>;
+    /** 部屋ぜんたいへ送る前に見る、連絡先に無い人（居れば送る前に確かめる） */
+    外の人を見る?: () => Promise<string[]>;
+    /** **届いたファイルを保存する**（人が［保存］を押した）。返りは書いた場所 */
+    ファイルを保存?: (id: number) => Promise<string>;
     /**
      * **画像が届く相手がいまいるか**（ルームにほかの機械の人がいるか）。
      *
@@ -210,6 +217,9 @@
     送る,
     画像を送る,
     画像を保存,
+    ファイルを送る,
+    外の人を見る,
+    ファイルを保存,
     画像の届く先がある = true,
     相手ごとではない = false,
     届く先,
@@ -401,6 +411,27 @@
     開いた = 次;
   }
   let 画像の口: HTMLInputElement | undefined = $state();
+  /** **ファイルの口**（M8）。選んだら、外の人が居れば確かめてから送る */
+  let ファイルの口: HTMLInputElement | undefined = $state();
+  /** 外の人に届くと確かめている間のファイルと、その人たち（ブラウザの確かめの窓は使わない） */
+  let 確かめ中 = $state<{ ファイル: File; 名: string[] } | null>(null);
+  async function ファイルを選んだ(e: Event) {
+    const 口 = e.currentTarget as HTMLInputElement;
+    const ファイル = 口.files?.[0];
+    口.value = '';
+    if (!ファイル || !ファイルを送る) return;
+    const 名 = (await 外の人を見る?.().catch(() => [])) ?? [];
+    if (名.length > 0) {
+      確かめ中 = { ファイル, 名 };
+      return;
+    }
+    await ファイルを送る(ファイル);
+  }
+  async function それでも送る() {
+    const 今 = 確かめ中;
+    確かめ中 = null;
+    if (今 && ファイルを送る) await ファイルを送る(今.ファイル);
+  }
 
   /**
    * **添えた画像**（0.1.62）。選んだ・貼った画像はすぐ送らず、打つ欄の上に小さく並べ、
@@ -1013,7 +1044,7 @@
                   src={line.画像}
                   alt={format(t('chat.image.alt'), { who: 見せる名(行の差出人名(line, 画面での名簿, t('contacts.noname'))) })}
                 /></button
-              >{/if}{#if line.画像は残していない}<span class="gone">{t('chat.image.notKept')}</span>{/if}</div>{/if}
+              >{/if}{#if line.画像は残していない}<span class="gone">{t('chat.image.notKept')}</span>{/if}{#if line.ファイル}<FileCard {locale} ファイル={line.ファイル} 送った={line.mine} 保存する={ファイルを保存} />{/if}</div>{/if}
           {#if 長い}
             <button type="button" class="more" aria-expanded={開いた.has(i)} onclick={() => 開け閉め(i)}
               >{t(開いた.has(i) ? 'chat.less' : 'chat.more')}</button
@@ -1406,11 +1437,35 @@
         <Icon name="image" size={18} />
       </button>
     {/if}
+    {#if ファイルを送る}
+      <!-- **ファイルの口**（M8）。1 本 10 MB まで。相手が［保存］を押したときだけ、相手の PC に置かれる -->
+      <input bind:this={ファイルの口} type="file" hidden onchange={ファイルを選んだ} />
+      <button
+        type="button"
+        class="quiet attach"
+        title={画像の届く先がある ? t('chat.file.attach') : t('chat.file.nobody')}
+        aria-label={画像の届く先がある ? t('chat.file.attach') : t('chat.file.nobody')}
+        disabled={!画像の届く先がある}
+        onclick={() => ファイルの口?.click()}
+      >
+        <Icon name="file" size={18} />
+      </button>
+    {/if}
     <!-- **送るのは人**（11-12）。エージェントのカーソルは欄に打てても、送らせない（エージェントは chat_send で流す） -->
     <button type="button" onclick={() => 出す()} disabled={!届く先がある || (!下書き.trim() && 添えた.length === 0)} data-agent-hands-off>
       {t('chat.send')}
     </button>
   </div>
+  {#if 確かめ中}
+    <!-- **外の人にも届く**（M8）。社内のファイルが、気づかないまま外へ出ないように、送る前に一度だけ聞く -->
+    <div class="outsiders" role="alertdialog" aria-live="assertive">
+      <p>{format(t('chat.file.outsiders'), { names: 確かめ中.名.join('・') })}</p>
+      <div class="outsiders-acts">
+        <button type="button" class="quiet" onclick={() => (確かめ中 = null)}>{t('chat.file.outsiders.cancel')}</button>
+        <button type="button" onclick={() => void それでも送る()}>{t('chat.file.outsiders.send')}</button>
+      </div>
+    </div>
+  {/if}
 </div>
 
 <svelte:window onkeydown={絵のキー} />
@@ -2539,5 +2594,22 @@
     font-size: var(--text-xs-size);
     line-height: 1;
     font-weight: 700;
+  }
+  .outsiders {
+    margin: 6px 8px 0;
+    padding: 8px 10px;
+    border: 1px solid var(--danger-fg);
+    border-radius: var(--radius-md);
+    background: var(--danger-bg);
+    color: var(--danger-fg);
+  }
+  .outsiders p {
+    margin: 0 0 6px;
+    overflow-wrap: anywhere;
+  }
+  .outsiders-acts {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
   }
 </style>

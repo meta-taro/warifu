@@ -93,6 +93,8 @@ export const EVENT_CHECK_UPDATE = 'warifu://check-update';
  * こちらが付けた呼び名があれば、**そちらが勝つ**（**D46**）。
  */
 export const EVENT_CLAIMED = 'warifu://claimed';
+/** ファイルが届いた（M8・12-25）。中身は `届いたファイルの行`。 */
+export const EVENT_FILE = 'warifu://file';
 
 /**
  * **ルームの名前が届いた**（0.1.28）。`[ルーム id, 名前]`。空なら名前を外した。
@@ -1088,3 +1090,25 @@ export const loginOfferAnswer = (番号: string, 受ける: boolean) => invoke<v
 export const loginUseAsks = () => invoke<ログインの頼み[]>('login_use_asks');
 /** **人がエージェントの頼みに答えた。**渡すなら、ここで初めてエージェントへパスワードが渡る（その 1 回だけ）。 */
 export const loginUseAnswer = (番号: number, 渡す: boolean) => invoke<void>('login_use_answer', { 番号, 渡す });
+
+/** 届いたファイルの 1 行（本体の `file_pass::届いたファイルの行`）。 */
+export type 届いたファイルの行 = {
+  id: number;
+  room: string;
+  from: string;
+  seat: string;
+  name: string;
+  size: number;
+  fingerprint: string;
+  executable: boolean;
+  to_me: boolean;
+};
+/** ファイルを送る（M8）。`to` は名指しの機械の鍵（無ければ部屋ぜんたい）。 */
+export const sendFile = (name: string, bytes: Uint8Array, to: string | null = null, room: string | null = null) =>
+  invoke<{ fingerprint: string; to: number; pieces: number }>('send_file', { name, bytes: Array.from(bytes), to, room });
+/** 部屋ぜんたいへ送る前に見る、連絡先に無い人。 */
+export const fileOutsiders = (room: string | null = null) => invoke<string[]>('file_outsiders', { room });
+/** 届いているファイル（画面を読み直したとき）。 */
+export const receivedFiles = () => invoke<届いたファイルの行[]>('received_files');
+/** 人が［保存］を押した。書いた道を返す。 */
+export const saveReceivedFile = (id: number) => invoke<string>('save_received_file', { id });

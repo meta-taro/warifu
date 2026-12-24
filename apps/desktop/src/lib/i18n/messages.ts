@@ -65,6 +65,17 @@ export type MessageKey =
   | 'chat.placeholder'
   | 'pane.divider'
   | 'chat.image.attach'
+  | 'chat.file.attach'
+  | 'chat.file.nobody'
+  | 'chat.file.sent'
+  | 'chat.file.save'
+  | 'chat.file.saved'
+  | 'chat.file.fingerprint'
+  | 'chat.file.exec'
+  | 'chat.file.outsiders'
+  | 'chat.file.outsiders.send'
+  | 'chat.file.outsiders.cancel'
+  | 'chat.file.check'
   | 'chat.image.attached'
   | 'chat.image.remove'
   | 'chat.image.alt'
@@ -1060,6 +1071,17 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.hint': '同じルームに入っている人へ届きます。残りません — 閉じると消えます。',
     'chat.placeholder': '書いて Enter（改行は Shift+Enter）',
     'pane.divider': '仕切り（左右にドラッグで幅を変える・ダブルクリックで元の幅）',
+    'chat.file.attach': 'ファイルを送る（1 本 10 MB まで。相手が［保存］を押したときだけ、相手の PC に置かれます）',
+    'chat.file.nobody': 'まだ誰も入っていないので、ファイルは送れません',
+    'chat.file.sent': '送りました（{n} 台へ・指紋 {fp}）',
+    'chat.file.save': '保存',
+    'chat.file.saved': 'Downloads に置きました：{path}',
+    'chat.file.fingerprint': '指紋 {fp}',
+    'chat.file.exec': '実行できるファイルです。開く前に、送った人に確かめてください',
+    'chat.file.outsiders': '連絡先に無い人にも届きます（{names}）。それでも送りますか',
+    'chat.file.outsiders.send': 'それでも送る',
+    'chat.file.outsiders.cancel': 'やめる',
+    'chat.file.check': '送った人に「指紋は {fp} で合っていますか」と聞き返せます',
     'chat.image.attach': '画像を添える（何枚でも。貼り付けでも添えられます。［送る］で文字と一緒に送ります。ドラッグした画像はすぐ送ります。大きい画像は縮めて送ります）',
     'chat.image.attached': '添えた画像',
     'chat.image.remove': 'この画像を外す',
@@ -1961,6 +1983,17 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.hint': 'It reaches everyone in the room. Nothing is kept — it goes when you close.',
     'chat.placeholder': 'Type and press Enter (Shift+Enter for a new line)',
     'pane.divider': 'Divider (drag left or right to resize; double-click to reset)',
+    'chat.file.attach': 'Send a file (up to 10 MB. It is placed on the other PC only when they press Save)',
+    'chat.file.nobody': 'Nobody else is here yet, so files cannot be sent',
+    'chat.file.sent': 'Sent (to {n} PCs, fingerprint {fp})',
+    'chat.file.save': 'Save',
+    'chat.file.saved': 'Saved to Downloads: {path}',
+    'chat.file.fingerprint': 'Fingerprint {fp}',
+    'chat.file.exec': 'This file can run programs. Check with the sender before opening it',
+    'chat.file.outsiders': 'It will also reach people who are not in your contacts ({names}). Send anyway?',
+    'chat.file.outsiders.send': 'Send anyway',
+    'chat.file.outsiders.cancel': 'Cancel',
+    'chat.file.check': 'You can ask the sender whether the fingerprint is {fp}',
     'chat.image.attach': 'Attach images (as many as you like; pasting works too. They go out with your text when you press Send. Dragged-in images are sent right away. Large images are shrunk before sending)',
     'chat.image.attached': 'Attached images',
     'chat.image.remove': 'Remove this image',
@@ -2860,6 +2893,17 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.hint': '会送达房间里的所有人。不会保留 —— 关掉就没了。',
     'chat.placeholder': '输入后按 Enter（换行用 Shift+Enter）',
     'pane.divider': '分隔线（左右拖动调整宽度，双击恢复原宽度）',
+    'chat.file.attach': '发送文件（每个最多 10 MB。只有对方按下［保存］时，才会放到对方的电脑上）',
+    'chat.file.nobody': '还没有其他人进来，无法发送文件',
+    'chat.file.sent': '已发送（发给 {n} 台・指纹 {fp}）',
+    'chat.file.save': '保存',
+    'chat.file.saved': '已放到 Downloads：{path}',
+    'chat.file.fingerprint': '指纹 {fp}',
+    'chat.file.exec': '这是可以执行的文件。打开前请先向发送人确认',
+    'chat.file.outsiders': '也会发给不在联系人里的人（{names}）。仍然发送吗',
+    'chat.file.outsiders.send': '仍然发送',
+    'chat.file.outsiders.cancel': '取消',
+    'chat.file.check': '可以向发送人确认指纹是否为 {fp}',
     'chat.image.attach': '添加图片（可多张；也可以粘贴。按［发送］时与文字一起发出。拖进来的图片会立即发送。大图会先缩小再发送）',
     'chat.image.attached': '已添加的图片',
     'chat.image.remove': '移除这张图片',
@@ -3762,6 +3806,17 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.hint': '같은 방에 있는 사람에게 갑니다. 남지 않습니다 — 닫으면 사라집니다.',
     'chat.placeholder': '입력 후 Enter (줄바꿈은 Shift+Enter)',
     'pane.divider': '구분선 (좌우로 끌어 너비 조절, 더블클릭하면 원래 너비)',
+    'chat.file.attach': '파일 보내기 (한 개 10 MB까지. 상대가 [저장]을 누를 때만 상대 PC에 놓입니다)',
+    'chat.file.nobody': '아직 아무도 들어오지 않아 파일을 보낼 수 없습니다',
+    'chat.file.sent': '보냈습니다 ({n}대에게・지문 {fp})',
+    'chat.file.save': '저장',
+    'chat.file.saved': 'Downloads에 두었습니다: {path}',
+    'chat.file.fingerprint': '지문 {fp}',
+    'chat.file.exec': '실행할 수 있는 파일입니다. 열기 전에 보낸 사람에게 확인하세요',
+    'chat.file.outsiders': '연락처에 없는 사람에게도 갑니다 ({names}). 그래도 보낼까요',
+    'chat.file.outsiders.send': '그래도 보내기',
+    'chat.file.outsiders.cancel': '그만두기',
+    'chat.file.check': '보낸 사람에게 지문이 {fp} 인지 되물을 수 있습니다',
     'chat.image.attach': '이미지 첨부 (여러 장 가능. 붙여넣기로도 첨부됩니다. [보내기]를 누르면 글과 함께 보냅니다. 끌어다 놓은 이미지는 바로 보냅니다. 큰 이미지는 줄여서 보냅니다)',
     'chat.image.attached': '첨부한 이미지',
     'chat.image.remove': '이 이미지 빼기',
