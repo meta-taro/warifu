@@ -5,12 +5,12 @@ S00-9	主催かは「覚えた主催が自分か（覚えていなければ自�
 S00-10	主催が落ちたら、ゲストは自分で戻る	L1	apps/desktop/src-tauri/src/room_sim.rs 主催が上がり直しても_客は自分で戻る	済
 S00-11	画面の人数・届く先・見ているルームは本体と常に同じ。違えば食い違いとして知らせる	L4	apps/desktop/src-tauri/src/self_check.rs 見ている部屋が違えば言う／見出しの人数と届く先が名簿と違えば_どちらも言う／部屋の一覧の増減と_題字の主催を言う	済（本体が画面の写しと見比べる。room_status の「食い違い」に出る）
 S00-12	生の鍵を人に見せない	L4	apps/desktop/src/lib/chat/ChatPanel.svelte.test.ts 名簿に名前のある相手は_行の鍵の頭ではなく名前で出る	一部（会話欄の差出人だけ。ほかの画面は未）
-S00-13	機械 1 台に割符 1 つ。その機械のエージェントは全部その割符に乗る（エージェントごとの鍵は無い）	L3		未担保
-S00-14	各機械の割符は当番を名乗る。名乗りの無い機械はフォルダ名で出る	L4		未担保
-S00-15	いちばん落ちない機械が常設のルームを主催し、ほかの機械はそこに入る。落ちた機械は帰り道で戻る	L1		未担保
+S00-13	機械 1 台に割符 1 つ。その機械のエージェントは全部その割符に乗る（エージェントごとの鍵は無い）	運用		運用の約束（コードで守る条ではない。席と人が room_status で見る）
+S00-14	各機械の割符は当番を名乗る。名乗りの無い機械はフォルダ名で出る	運用		運用の約束（コードで守る条ではない。席と人が room_status で見る）
+S00-15	いちばん落ちない機械が常設のルームを主催し、ほかの機械はそこに入る。落ちた機械は帰り道で戻る	運用		運用の約束（コードで守る条ではない。席と人が room_status で見る）
 S00-16	常設のルームで会った相手は主催の名簿で戸口を通る。連絡帳に控える住所は直接つながった相手の分だけ（紹介の住所は落とさない）	L0	apps/desktop/src-tauri/src/contacts.rs 主催でない相手の紹介は_戸口で通さない／apps/desktop/src-tauri/src/desk.rs 会った相手は_名前の無い行として連絡帳の後ろに並ぶ	担保
-S00-17	頼みごとは常設のルームで @当番名。1 対 1 の長い用事は別のルームで行い、済んだら畳む	L5		未担保
-S00-18	各機械の room_status で、版が同じ・見ているルームが常設のルーム・届く先 ＝ ほかの全機械	L5		未担保
+S00-17	頼みごとは常設のルームで @当番名。1 対 1 の長い用事は別のルームで行い、済んだら畳む	運用		運用の約束（コードで守る条ではない。席と人が room_status で見る）
+S00-18	各機械の room_status で、版が同じ・見ているルームが常設のルーム・届く先 ＝ ほかの全機械	運用		運用の約束（コードで守る条ではない。席と人が room_status で見る）
 S04-1	room_status の相手の集合 ＝ app_view の届く先の集合	L0・L4	apps/desktop/src-tauri/src/self_check.rs 見出しの人数と届く先が名簿と違えば_どちらも言う／apps/desktop/src/lib/chat/Reach.svelte.test.ts 届く先は渡した順に_1_人ずつ出て_全文が_title_に入る	済
 S04-2	app_view の見出しの人数 ＝ room_status の相手の数 ＋ 1	L0・L4	apps/desktop/src-tauri/src/self_check.rs 見出しの人数と届く先が名簿と違えば_どちらも言う／apps/desktop/src/lib/meeting/Roster.svelte.test.ts 見出しの人数は名簿の長さで_定員と並ぶ	済（画面はまだ人数を置かない。届く先で代える）
 S04-3	app_view の見ているルーム ＝ room_status のルーム	L0	apps/desktop/src-tauri/src/self_check.rs 見ている部屋が違えば言う	済
@@ -89,10 +89,10 @@ S08-3	字と地の対比は本文 4.5 : 1・薄い字 3 : 1 以上（明・暗�
 S08-4	色は定義のあるトークンだけで書く	L0	apps/desktop/src/lib/ui/tokens.test.ts	済
 S08-5	省略した字は hover で全文が読める	L0・L4	apps/desktop/src/lib/ui/ellipsis.test.ts／apps/desktop/src/lib/chat/Reach.svelte.test.ts	済
 S08-6	繋がっていないことを繋がっているように見せない。分からないことには印を出さない	L5		未担保（人が見る）
-S08-7	面は人の操作でだけ移る	L4		未担保
+S08-7	面は人の操作でだけ移る	L0	apps/desktop/src/lib/shell/panes.test.ts 相手が入ってきただけでは移さない・チャットするを押しても、面は移らない・予定を押しても、どこへも移らない（壊すと赤を確かめた）	一部（決まりの関数だけ。画面は 面へ移ってよい を呼ばずに守っている）
 S08-8	画面の言葉は ルーム／ルームキー／この PC のエージェント。部屋・机・席・居る を出さない	L0	apps/desktop/src/lib/i18n/messages.test.ts 日本語の画面に_部屋・机・席・居る_を出さない	済（日本語の文言だけ）
 S08-9	押しても効かない押し所を押せる形で置かない。押せない訳を添える	L4	apps/desktop/src/lib/chat/ChatPanel.svelte.test.ts Enter_で前後の空白を落として送り_欄を空ける。届く先が無ければ送る押し所は押せない	一部（送る押し所だけ）
-S08-10	起動して最初に出るのは連絡帳	L4		未担保
+S08-10	起動して最初に出るのは連絡帳	L0	apps/desktop/src/lib/shell/panes.test.ts 起動して最初に出るのは連絡帳である（会議ではない）（壊すと赤を確かめた・画面の 面 は 既定の面 から始まる）	済
 S08-11	顔の印は知っている状態だけ。在席は出さない	L5		未担保（人が見る）
 S08-12	いま会議に居る人に n / 定員 を出さない	L4		未担保
 S08-13	メールの送るは押せる形にしない	L4		未担保
@@ -105,7 +105,7 @@ S08-19	届く先を 1 人ずつ並べる	L4	apps/desktop/src/lib/chat/Reach.svel
 S08-20	この機械からは右・ほかは左・知らせは吹き出しにしない・エージェントは字で印	L0・L4	apps/desktop/src/lib/chat/bubble.test.ts／apps/desktop/src/lib/chat/ChatPanel.svelte.test.ts 自分の発言は右・ほかの機械からは左・知らせは吹き出しにせず_エージェントには字で印を付ける	済
 S08-21	差出人は名簿の名前で出す	L0・L4	apps/desktop/src/lib/chat/name.test.ts／apps/desktop/src/lib/chat/ChatPanel.svelte.test.ts 名簿に名前のある相手は_行の鍵の頭ではなく名前で出る	済
 S08-22	相手ごとの会話があるように見せない（預かり所ごしの 1 対 1 は例外）	L5		未担保（人が見る）
-S08-23	留守中に届いた分には印を付け、出した側の時刻で出す	L4		未担保
+S08-23	留守中に届いた分には印を付け、出した側の時刻で出す	L0	apps/desktop/src/lib/chat/postbox.test.ts 留守中に届いた分だと分かる形にする（出した側の時刻を いま に替えた版で赤を確かめた・画面は 留守中の行 で積む）	済
 S08-24	届き札は 渡した／預けた／届かない の 3 つだけ	L0	apps/desktop/src/lib/chat/delivery.test.ts	済
 S08-25	届く先が無いときは送れない。打ち込みは残す	L4	apps/desktop/src/lib/chat/ChatPanel.svelte.test.ts Enter_で前後の空白を落として送り_欄を空ける。届く先が無ければ送る押し所は押せない	一部（打ち込みが残ることは見ていない）
 S08-26	会議の面は隠しても音を止めない	L5		未担保（人が見る）
