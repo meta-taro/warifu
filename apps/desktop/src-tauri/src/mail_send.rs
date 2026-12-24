@@ -595,6 +595,34 @@ async fn 送り出す(頼: &頼み) -> メールの返り {
 mod tests {
 
     #[test]
+    fn メールを送り出すのは決まった_3_か所だけで_smtp_を呼ぶのは_送り出す_だけ() {
+        // 仕様 S07-12。送る所が増えると、人が押さない道ができる。足すときは、この試験と仕様を直す
+        let 元 = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/mail_send.rs"))
+            .expect("読める");
+        let 本体 = &元[..元.find("#[cfg(test)]").expect("試験の印")];
+        let 呼ぶ所: Vec<String> = 本体
+            .match_indices("送り出す(&頼)")
+            .map(|(位置, _)| {
+                let 前 = &本体[..位置];
+                let 頭 = 前.rfind("fn ").expect("関数の中");
+                前[頭 + 3..].split('(').next().unwrap_or("").trim().to_owned()
+            })
+            .collect();
+        assert_eq!(呼ぶ所, vec!["頼む", "頼む", "answer_mail_send"], "送り出す を呼ぶ所が変わった");
+        // 頼む の 2 か所は、送り方を決める が決めた分岐の中だけ
+        assert_eq!(本体.matches("決め == 送り方::").count(), 2);
+        // SMTP で送るのは、この画面の本体では 送り出す の中の 1 か所だけ
+        let 道 = concat!(env!("CARGO_MANIFEST_DIR"), "/src");
+        let mut smtp = 0;
+        for 入 in std::fs::read_dir(道).expect("読める").flatten() {
+            let 字 = std::fs::read_to_string(入.path()).unwrap_or_default();
+            let 本体 = 字.split("#[cfg(test)]").next().unwrap_or("");
+            smtp += 本体.matches("smtp::送る(").count();
+        }
+        assert_eq!(smtp, 1, "SMTP で送る所が 1 か所ではない");
+    }
+
+    #[test]
     fn 人が押すか_問い合わせで選ぶか_端末の許可の口でなければ_送らずに待つ() {
         // 仕様 S07-12。離れていても通すが入っているだけ・問い合わせで選んだだけでは送らない
         assert_eq!(送り方を決める(false, false, false), 送り方::人が押すのを待つ);

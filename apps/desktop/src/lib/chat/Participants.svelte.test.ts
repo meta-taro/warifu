@@ -81,3 +81,21 @@ describe('Participants', () => {
     expect(screen.queryByText('主催')).toBeNull();
   });
 });
+
+describe('いま入っている人の数（仕様 S08-12）', () => {
+  it('見出しは人数だけで、n / 定員 の形にしない（定員は名簿にだけ出す）', () => {
+    render(Participants, {
+      locale: 'ja',
+      並び: [
+        { key: 鍵(1), 自分: true, 主催: true, エージェントたち: [] },
+        { key: 鍵(2), 自分: false, 主催: false, エージェントたち: [] },
+      ],
+      名: () => '相手',
+      自分の名: '自分の機械',
+    });
+    const 見出し = screen.getByRole('heading', { level: 3 }).textContent ?? '';
+    expect(見出し).toContain('2');
+    expect(見出し).not.toMatch(/\d+\s*\/\s*\d+/);
+    expect(見出し).not.toContain('12');
+  });
+});

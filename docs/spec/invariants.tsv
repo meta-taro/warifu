@@ -94,12 +94,12 @@ S08-8	画面の言葉は ルーム／ルームキー／この PC のエージェ
 S08-9	押しても効かない押し所を押せる形で置かない。押せない訳を添える	L4	apps/desktop/src/lib/chat/ChatPanel.svelte.test.ts Enter_で前後の空白を落として送り_欄を空ける。届く先が無ければ送る押し所は押せない	一部（送る押し所だけ）
 S08-10	起動して最初に出るのは連絡帳	L0	apps/desktop/src/lib/shell/panes.test.ts 起動して最初に出るのは連絡帳である（会議ではない）（壊すと赤を確かめた・画面の 面 は 既定の面 から始まる）	済
 S08-11	顔の印は知っている状態だけ。在席は出さない	L5		未担保（人が見る）
-S08-12	いま会議に居る人に n / 定員 を出さない	L4		未担保
-S08-13	メールの送るは押せる形にしない	L4		未担保
+S08-12	いま会議に居る人に n / 定員 を出さない	L0	apps/desktop/src/lib/chat/Participants.svelte.test.ts 見出しは人数だけで、n / 定員 の形にしない（定員は名簿にだけ出す）（見出しに / 12 を足した版で赤を確かめた）	済
+S08-13	（廃止）メールの「送る」は押せる形にしない —— 0.1.46 で人が押す［送る］を入れたため廃止。置き換え先は S07-12			廃止
 S08-14	知らない相手からの通しますか・出ますかを出さない	L5		未担保（作らないと決めたもの・人が見る）
 S08-15	名簿の見出しの人数 ＝ 名簿の長さ。同じ PC のエージェントは数えない	L4	apps/desktop/src/lib/meeting/Roster.svelte.test.ts	済
 S08-16	主催の札は主催の行にだけ。自分の行に自分の印	L4	apps/desktop/src/lib/meeting/Roster.svelte.test.ts／apps/desktop/src/lib/chat/Participants.svelte.test.ts	済
-S08-17	ルームキーの全文は畳む。畳んだままでも写せる	L4		未担保
+S08-17	ルームキーの全文は畳む。畳んだままでも写せる	L0	apps/desktop/src/lib/ui/key-fold.test.ts 鍵の全文を出す所は、どれも畳みの中にある・鍵を写すボタンは、畳みの外にある（畳みを外した版・写すボタンを畳みに入れた版で赤を確かめた）	済
 S08-18	会話の見出しは誰に届くかを名乗る。自分だけなら「へ」と言わない	L0・L4	apps/desktop/src/lib/chat/destination.test.ts／apps/desktop/src/lib/chat/ChatPanel.svelte.test.ts 見出しは「文字で話す」ではなく_宛先を名乗る	済
 S08-19	届く先を 1 人ずつ並べる	L4	apps/desktop/src/lib/chat/Reach.svelte.test.ts	済
 S08-20	この機械からは右・ほかは左・知らせは吹き出しにしない・エージェントは字で印	L0・L4	apps/desktop/src/lib/chat/bubble.test.ts／apps/desktop/src/lib/chat/ChatPanel.svelte.test.ts 自分の発言は右・ほかの機械からは左・知らせは吹き出しにせず_エージェントには字で印を付ける	済
@@ -173,7 +173,7 @@ S07-8	なりすまし疑いは受け取ったサーバ自身の認証の結果�
 S07-9	自動で送られた通には、受注・問い合わせの札を付けない	L0	crates/warifu-read/src/sort.rs 自動の知らせと一斉配信	一部
 S07-10	新しい通の知らせには札ごとの数だけを載せ、差出人と件名を載せない	L0	apps/desktop/src-tauri/src/mail_watch.rs 知らせには札ごとの数だけを載せ_差出人も件名も入れない（壊すと赤を確かめた）・人が見るべき札が無ければ_important_では知らせない	済
 S07-11	inbox_save は名前を検め、書く先の直下に上書きせず置き、無いフォルダは作らない	L0	crates/warifu-mcp/src/attachment_save.rs 名前の道の成分と制御文字を落とし_フォルダの外を指させない・番号は語幹と拡張子の間に足す・既にあれば番号を足して書き_元は上書きしない	一部（シンボリックリンクの先は未）
-S07-12	mail_send は人が［送る］を押したときだけ送る（離れているときは問い合わせで選んだとき・端末の許可の口だけ待たない）	L0	apps/desktop/src-tauri/src/mail_send.rs 人が押すか_問い合わせで選ぶか_端末の許可の口でなければ_送らずに待つ（壊すと赤を確かめた）	一部（画面の［送る］が送る唯一の所であることは実物で未）
+S07-12	mail_send は人が［送る］を押したときだけ送る（離れているときは問い合わせで選んだとき・端末の許可の口だけ待たない）	L0	apps/desktop/src-tauri/src/mail_send.rs 人が押すか_問い合わせで選ぶか_端末の許可の口でなければ_送らずに待つ・メールを送り出すのは決まった_3_か所だけで_smtp_を呼ぶのは_送り出す_だけ（どちらも壊すと赤を確かめた。送り出す は 頼む の決めた 2 分岐と answer_mail_send だけが呼び、answer_mail_send を呼ぶのは画面の［送る］と任せる相手の人の［送る］）	済
 S07-13	同じ口・宛先・件名の通を 24 時間以内に送っていれば止める	L0	crates/warifu-mcp/src/dup_send.rs 同じ口_宛先_件名で_24_時間以内なら当たる・ちょうど_24_時間は当て_1_秒過ぎたら当てない・頼んだだけ返り_最古がまだ_24_時間の内なら_もっと遡る	済
 S07-14	添えられるのは PNG・JPEG・PDF の 5 つ・10 MB まで。添付名・件名は 1 行 998 字を超えない	L0	crates/warifu-imap/src/smtp.rs 長い日本語の名前と件名でも_行が_998_字を超えず_全文に戻る	一部（添付の種類と数は未）
 S07-15	古い版のまま動いている口からは送らずに止め、立ち上げ直しを頼む	L0	crates/warifu-mcp/src/stale.rs 古いままの口は_メールを送る前に止め_立ち上げ直しを言う	一部（実機の古い口では未）
