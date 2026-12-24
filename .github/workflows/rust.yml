@@ -94,6 +94,10 @@ jobs:
           key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: cargo-${{ runner.os }}-
 
+      # **仕様の条の状態の語**（12-25）。決めた語以外・空の欄があれば落とす（数は手で数えない）
+      - name: 仕様の条の状態
+        run: python3 scripts/count-invariants.py
+
       # fmt → clippy → test の順。形の崩れで clippy のログを読ませない
       - name: fmt
         run: cargo fmt --all -- --check
