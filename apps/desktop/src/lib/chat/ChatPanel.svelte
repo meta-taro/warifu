@@ -994,6 +994,7 @@
                 タグを開いた = false;
               }}
               タグの説明={t('chat.view.hashtag.title')}
+              部品を押す={(文) => void 送る(文, false, line.印)}
               文言={{
                 表で見る: t('chat.chart.table'),
                 描けない: t('chat.chart.cannot'),

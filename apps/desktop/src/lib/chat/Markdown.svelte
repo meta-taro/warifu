@@ -4,6 +4,7 @@
   import { 閉じ込める } from '$lib/ui/trap';
   import Self from './Markdown.svelte';
   import Chart from './Chart.svelte';
+  import A2ui from './A2ui.svelte';
   import { 塊に分ける, type 塊, type 字 } from './markdown';
   import { 本文を分ける } from './mention';
   import { タグで分ける } from './hashtag';
@@ -33,6 +34,8 @@
     タグを押す?: (タグ: string) => void;
     /** `#語` の札に添える説明（押すと何が起きるか） */
     タグの説明?: string;
+    /** **```a2ui の部品を押した**（試作）。席へ返す文を受ける。渡さなければ見るだけ */
+    部品を押す?: (返す文: string) => void;
   };
   let {
     本文 = '',
@@ -42,6 +45,7 @@
     文言 = { 表で見る: '表で見る', 描けない: 'グラフにできません：{why}' },
     タグを押す,
     タグの説明 = '',
+    部品を押す,
   }: Props = $props();
 
   const 並び = $derived(塊たち ?? 塊に分ける(本文));
@@ -110,6 +114,8 @@
         <pre>{b.文}</pre>
       {/if}
     </div>
+  {:else if b.種 === '部品'}
+    <A2ui 文={b.文} 押した={部品を押す} />
   {:else if b.種 === '罫'}
     <hr />
   {:else if b.種 === '引用'}
