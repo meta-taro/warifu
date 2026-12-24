@@ -465,6 +465,7 @@ mail.secretMissing	Some addresses have no password or API key yet.	パスワー�
 mail.send.ask	An agent is asking to send an email	エージェントがメールを送ってよいか聞いています	智能体请求发送邮件	에이전트가 메일을 보내도 되는지 묻고 있습니다		帯の見出し。エージェントが新しいメールを送りたがっていて、人が押すまで送らない。		
 mail.send.askReply	An agent is asking to send a reply	エージェントが返信を送ってよいか聞いています	智能体请求发送回复	에이전트가 답장을 보내도 되는지 묻고 있습니다		帯の見出し。エージェントが受け取ったメールへの返信を送りたがっている。		
 mail.send.attachments	Attachments	添付	附件	첨부		メールを送る前の確かめの、添えるファイルの見出し。		
+mail.send.body	Body (scroll with the arrow keys)	本文（矢印キーで送って読めます）	正文（可用方向键滚动阅读）	본문（화살표 키로 스크롤해 읽을 수 있습니다）		メールの本文の欄の読み上げ名（画面には出ない）。本文が長いと欄の中で送るので、キーボードの矢印で送れると伝える。		
 mail.send.from	From	差出人	发件人	보낸 사람				
 mail.send.go	Send	送る	发送	보내기		押すとメールが外へ送られる（取り消せない）。		
 mail.send.keep	Don't send	送らない	不发送	보내지 않기		押すと送らずに帯を閉じる。		

@@ -843,6 +843,7 @@ export type MessageKey =
   | 'mail.send.who'
   | 'mail.send.to'
   | 'mail.send.subject'
+  | 'mail.send.body'
   | 'mail.send.attachments'
   | 'mail.send.go'
   | 'mail.send.keep'
@@ -1006,6 +1007,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'mail.send.who': '{who} が {from} から送ろうとしています。全文を読んでから押してください',
     'mail.send.to': '宛先',
     'mail.send.subject': '件名',
+    'mail.send.body': '本文（矢印キーで送って読めます）',
     'mail.send.attachments': '添付',
     'mail.send.go': '送る',
     'mail.send.keep': '送らない',
@@ -1906,6 +1908,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'mail.send.who': '{who} wants to send this from {from}. Read the whole text before you press',
     'mail.send.to': 'To',
     'mail.send.subject': 'Subject',
+    'mail.send.body': 'Body (scroll with the arrow keys)',
     'mail.send.attachments': 'Attachments',
     'mail.send.go': 'Send',
     'mail.send.keep': 'Don\'t send',
@@ -2806,6 +2809,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'mail.send.who': '{who} 想用 {from} 发送。请读完全文后再按',
     'mail.send.to': '收件人',
     'mail.send.subject': '主题',
+    'mail.send.body': '正文（可用方向键滚动阅读）',
     'mail.send.attachments': '附件',
     'mail.send.go': '发送',
     'mail.send.keep': '不发送',
@@ -3703,6 +3707,7 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'mail.send.who': '{who}이(가) {from}에서 보내려고 합니다. 전문을 읽은 뒤 누르세요',
     'mail.send.to': '받는 사람',
     'mail.send.subject': '제목',
+    'mail.send.body': '본문（화살표 키로 스크롤해 읽을 수 있습니다）',
     'mail.send.attachments': '첨부',
     'mail.send.go': '보내기',
     'mail.send.keep': '보내지 않기',
@@ -4821,6 +4826,8 @@ export const TRANSLATOR_NOTES: Partial<Record<MessageKey, string>> = {
     'メールの宛先の見出し。',
   'mail.send.subject':
     'メールの件名の見出し。',
+  'mail.send.body':
+    'メールの本文の欄の読み上げ名（画面には出ない）。本文が長いと欄の中で送るので、キーボードの矢印で送れると伝える。',
   'mail.send.go':
     '押すとメールが外へ送られる（取り消せない）。',
   'mail.send.keep':

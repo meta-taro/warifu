@@ -1,5 +1,6 @@
 <script lang="ts">
   import { 閉じ込める } from '$lib/ui/trap';
+  import { 空いていれば当たる } from '$lib/ui/idle-focus';
   import { 話し手の場所, 場所を控える } from '$lib/chat/speaker-place.svelte';
   import { 相手の顔の鍵 } from '$lib/chat/peer-face';
   import { tick, untrack } from 'svelte';
@@ -4083,8 +4084,8 @@
 {/each}
 {#each メールの頼みたち as 頼み (頼み.番号)}
   <!-- **送るのは人**（D132）。全文を読んでから押す。エージェントのカーソルでは押させない -->
-  <div class="invited mail-ask" role="alertdialog" aria-live="polite" data-agent-hands-off>
-    <p class="what">{t(頼み.返信 ? 'mail.send.askReply' : 'mail.send.ask')}</p>
+  <div class="invited mail-ask" role="alertdialog" aria-live="polite" aria-labelledby="mail-ask-{頼み.番号}" data-agent-hands-off>
+    <p class="what" id="mail-ask-{頼み.番号}">{t(頼み.返信 ? 'mail.send.askReply' : 'mail.send.ask')}</p>
     <p class="hint">{format(t('mail.send.who'), { who: エージェントの名(頼み.頼んだ人), from: 頼み.口 })}</p>
     <dl class="mail-draft">
       <!-- **差出人を必ず見せる**（0.1.63）。別名から送るときは、どの口から送るかも並べる -->
@@ -4108,7 +4109,10 @@
         </dd>
       {/if}
     </dl>
-    <pre class="mail-body">{頼み.本文}</pre>
+    <!-- **キーボードでも全文を読めるように、本文に当てられるようにする**（0.1.77）。欄の中で送るので、当たらないと矢印で送れなかった。
+         出たとき、人が打っている最中でなければ本文へ当てる（［送る］へは当てない。Enter で送らない） -->
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex — 中で送る欄は、当てられないとキーボードで読めない（WCAG 2.1.1 の作法） -->
+    <pre class="mail-body" tabindex="0" aria-label={t('mail.send.body')} use:空いていれば当たる>{頼み.本文}</pre>
     <div class="tail 押す列">
       <button type="button" onclick={() => void メールに答える(頼み.番号, true)}>{t('mail.send.go')}</button>
       <button type="button" class="quiet" onclick={() => void メールに答える(頼み.番号, false)}>
