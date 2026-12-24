@@ -1515,6 +1515,12 @@ impl Warifu {
         Parameters(args): Parameters<crate::tools::MailSendArgs>,
     ) -> Result<String, ErrorData> {
         self.通すか尋ねる("mail.send").await?;
+        // **古いままの口からは送らない**（0.1.77）。取り消せないので、立ち上げ直しを先に頼ませる
+        if let Some(訳) =
+            crate::stale::送る前に止める(crate::stale::いまの行().await.as_deref())
+        {
+            return Err(ToolError::Unavailable(訳).into());
+        }
         // **この席はメールを扱う**（12-07）。メールの着信で起こすのは、こういう席だけ
         self.メールを扱うと控える().await;
         // **返信なら、元の通から埋める**（書いた to・subject が勝つ）
