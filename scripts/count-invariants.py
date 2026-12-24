@@ -29,6 +29,17 @@ TSV = ROOT / "docs" / "spec" / "invariants.tsv"
 語 = ["済", "一部", "未担保", "人が見る", "作らない", "運用の約束", "廃止"]
 
 
+# 試験で守らない語。添え書き（誰がいつ確かめるか）が無ければ止める
+誰がいつ確かめるかが要る = {"人が見る", "運用の約束"}
+
+
+def 添え書き(状態: str, w: str) -> str:
+    """語の後ろの「（…）」の中身。無ければ空。"""
+    if not 状態.startswith(w + "（") or not 状態.endswith("）"):
+        return ""
+    return 状態[len(w) + 1 : -1].strip()
+
+
 def 状態の語(状態: str) -> str | None:
     for w in 語:
         if 状態 == w or 状態.startswith(w + "（"):
@@ -50,6 +61,10 @@ def main() -> int:
         w = 状態の語(欄[4].strip())
         if w is None:
             外れ.append(f"{欄[0]}: 状態「{欄[4]}」は決めた語（{'・'.join(語)}）で始まっていない")
+            continue
+        # 試験を書かずに済ませる逃げ道にしない。誰がいつ確かめるかを添え書きに書かせる（12-25）
+        if w in 誰がいつ確かめるかが要る and not 添え書き(欄[4].strip(), w):
+            外れ.append(f"{欄[0]}: 「{w}」には、誰がいつ確かめるかを「（…）」で添える（例：{w}（版を出す前に人が見る））")
             continue
         数[w] += 1
     if 外れ:
