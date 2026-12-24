@@ -859,6 +859,8 @@ export type MessageKey =
   | 'mail.send.go'
   | 'mail.send.keep'
   | 'pass.action.mail.send'
+  | 'pass.action.file.send'
+  | 'pass.action.file.save'
   | 'pass.action.room.kick'
   | 'agent.cursor.tag'
   | 'agent.cursor.close'
@@ -1023,6 +1025,8 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'mail.send.go': '送る',
     'mail.send.keep': '送らない',
     'pass.action.mail.send': 'メールの送信',
+    'pass.action.file.send': 'ファイルの送信',
+    'pass.action.file.save': '届いたファイルの保存',
     'pass.action.room.kick': 'ルームから人を外す',
     'agent.cursor.tag': 'エージェント',
     'agent.cursor.close': '閉じる',
@@ -1935,6 +1939,8 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'mail.send.go': 'Send',
     'mail.send.keep': 'Don\'t send',
     'pass.action.mail.send': 'Sending email',
+    'pass.action.file.send': 'Sending a file',
+    'pass.action.file.save': 'Saving a received file',
     'pass.action.room.kick': 'Removing someone from a room',
     'agent.cursor.tag': 'Agent',
     'agent.cursor.close': 'Close',
@@ -2847,6 +2853,8 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'mail.send.go': '发送',
     'mail.send.keep': '不发送',
     'pass.action.mail.send': '发送邮件',
+    'pass.action.file.send': '发送文件',
+    'pass.action.file.save': '保存收到的文件',
     'pass.action.room.kick': '将人移出房间',
     'agent.cursor.tag': '智能体',
     'agent.cursor.close': '关闭',
@@ -3756,6 +3764,8 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'mail.send.go': '보내기',
     'mail.send.keep': '보내지 않기',
     'pass.action.mail.send': '메일 보내기',
+    'pass.action.file.send': '파일 전송',
+    'pass.action.file.save': '받은 파일 저장',
     'pass.action.room.kick': '방에서 사람 내보내기',
     'agent.cursor.tag': '에이전트',
     'agent.cursor.close': '닫기',

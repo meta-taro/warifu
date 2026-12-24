@@ -387,6 +387,16 @@ impl Warifu {
     /// 今は口を呼んだだけで画面に窓が出る（割符が前に出る）。席は `pass_wait` で待てばよい。
     /// この機械に繋がらないとき・古い画面のときは、今までどおり断る。
     async fn 通すか尋ねる(&self, action: &str) -> Result<(), ToolError> {
+        self.通すか尋ねて訳を添える(action, "エージェントがこの操作を使おうとしています")
+            .await
+    }
+
+    /// [`Self::通すか尋ねる`] に、人が押す前に読む訳を添える（M8・何を送る／置くかを書く）。
+    async fn 通すか尋ねて訳を添える(
+        &self,
+        action: &str,
+        訳: &str,
+    ) -> Result<(), ToolError> {
         let w = match self.通るか(action) {
             Err(ToolError::Denied(w)) => w,
             他 => return 他,
@@ -394,10 +404,7 @@ impl Warifu {
         let Ok(机) = self.この機械().await else {
             return Err(ToolError::Denied(w));
         };
-        let Ok(答え) = 机
-            .札を頼んで答えを読む(&w, "エージェントがこの操作を使おうとしています")
-            .await
-        else {
+        let Ok(答え) = 机.札を頼んで答えを読む(&w, &訳を切る(訳)).await else {
             return Err(ToolError::Denied(w));
         };
         尋ねた答えで決める(答え, w, || self.通るか(action))
@@ -2589,6 +2596,112 @@ impl Warifu {
         ))
     }
 
+    /// **ファイルを送る**（M8・12-25）。
+    #[tool(
+        description = "ファイルを部屋へ送る（1 本 10 MB まで）。`path` の道のファイルを、この PC の割符が欠片に割って送る。\
+                       `to` に機械の鍵を書けばその 1 台だけ、省けば部屋ぜんたいへ。受け手は人が［保存］を押したときだけ置く。\
+                       この口には札（file.send）が要り、1 回使うと消える（送るたびに人が画面で押す）。`why` は押す前に人が読む。\
+                       返りに、受け手の画面と同じ指紋の頭（`ABCD-EF01`）が出る。古い版の相手には届かない。"
+    )]
+    pub async fn file_send(
+        &self,
+        Parameters(args): Parameters<crate::tools::FileSendArgs>,
+    ) -> Result<String, ErrorData> {
+        let 道 = std::path::Path::new(args.path.trim());
+        let 道 = if 道.is_absolute() {
+            道.to_path_buf()
+        } else {
+            std::env::current_dir()
+                .map_err(|e| ToolError::BadArgs(format!("いまの場所が分かりません（{e}）")))?
+                .join(道)
+        };
+        let 名前 = 道
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let 宛 = args.to.as_deref().map(str::trim).filter(|t| !t.is_empty());
+        self.通すか尋ねて訳を添える(
+            "file.send",
+            &format!(
+                "エージェントがファイル「{名前}」を{}へ送ろうとしています。訳: {}",
+                if 宛.is_some() {
+                    "名指しの 1 台"
+                } else {
+                    "部屋ぜんたい"
+                },
+                args.why.trim()
+            ),
+        )
+        .await?;
+        self.札を使い切る("file.send");
+        let この機械 = self.この機械().await?;
+        let (名前, 大きさ, 指紋, 線) = この機械
+            .ファイルを送る(&道.to_string_lossy(), args.room.as_deref(), 宛)
+            .await?;
+        Ok(format!(
+            "「{名前}」（{大きさ} バイト）を {線} 本の線へ送りました。指紋の頭は {指紋} です（受け手の画面にも同じ指紋が出ます）。\
+             受け手が［保存］を押すまで、相手の PC には置かれません。"
+        ))
+    }
+
+    /// **届いたファイルを並べる**（M8・12-25）。
+    #[tool(
+        description = "この PC に届いたファイル（まだ記憶の中にあるもの）を並べる。中身は返さない。\
+                       行は「#番号・送り手・名前・大きさ・指紋の頭・実行できる型か」。置くには file_save。札は chat.read。"
+    )]
+    pub async fn file_list(&self) -> Result<String, ErrorData> {
+        self.通るか("chat.read")?;
+        let この機械 = self.この機械().await?;
+        let 行 = この機械.届いたファイルを見る().await?;
+        if 行.is_empty() {
+            return Ok("届いているファイルはありません（割符を閉じると消えます）".to_owned());
+        }
+        Ok(行
+            .iter()
+            .map(|r| {
+                format!(
+                    "#{}\t{}\t{}\t{} バイト\t指紋 {}{}",
+                    r.番号,
+                    r.送り手,
+                    r.名前,
+                    r.大きさ,
+                    r.指紋,
+                    if r.実行できる {
+                        "\t実行できる型（開く前に人へ確かめる）"
+                    } else {
+                        ""
+                    }
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n"))
+    }
+
+    /// **届いたファイルを置く**（M8・12-25）。
+    #[tool(
+        description = "届いたファイル（file_list の #番号）を、この PC の Downloads に上書きせずに置く。\
+                       この口には札（file.save）が要り、1 回使うと消える（置くたびに人が画面で押す）。`why` は押す前に人が読む。\
+                       割符はファイルを開かない・実行しない。"
+    )]
+    pub async fn file_save(
+        &self,
+        Parameters(args): Parameters<crate::tools::FileSaveArgs>,
+    ) -> Result<String, ErrorData> {
+        self.通すか尋ねて訳を添える(
+            "file.save",
+            &format!(
+                "エージェントが届いたファイル #{} を Downloads に置こうとしています。訳: {}",
+                args.id,
+                args.why.trim()
+            ),
+        )
+        .await?;
+        self.札を使い切る("file.save");
+        let この機械 = self.この機械().await?;
+        let 道 = この機械.ファイルを置く(args.id).await?;
+        Ok(format!("置きました: {道}（開いてはいません）"))
+    }
+
     /// **部屋に名前を付ける**（0.1.40）。
     #[tool(
         description = "部屋に人が読める名前を付ける（誰が居て何のための部屋か）。画面の［決める］と同じ道で、\
@@ -3493,6 +3606,21 @@ impl Warifu {
     }
 }
 
+/// 札を頼む訳を、机の上限（文字）に収める。改行とタブは空白に。長ければ末尾を「…」にする。
+fn 訳を切る(訳: &str) -> String {
+    let 上限 = warifu_desk::訳の上限;
+    let 字: String = 訳
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect();
+    if 字.chars().count() <= 上限 {
+        return 字;
+    }
+    let mut 切った: String = 字.chars().take(上限 - 1).collect();
+    切った.push('…');
+    切った
+}
+
 /// **握手のある版だけ**（0.1.38・`tests/protocol.rs`）。
 ///
 /// 2026-07-28 版は `initialize` の握手を無くし、頼みごとに版を載せる形（`server/discover`）になった。
@@ -4027,6 +4155,16 @@ mod 鍵の部屋の試験 {
 
 #[cfg(test)]
 mod パスワード帳の案内の試験 {
+
+    #[test]
+    fn 札の訳は_机の上限に収め_改行を空白にする() {
+        let 長い = format!("一行目\n{}", "あ".repeat(300));
+        let 切った = super::訳を切る(&長い);
+        assert_eq!(切った.chars().count(), warifu_desk::訳の上限);
+        assert!(切った.ends_with('…'));
+        assert!(!切った.contains('\n'));
+        assert_eq!(super::訳を切る("短い"), "短い");
+    }
     // 12-14、「預け物で渡して」と頼まれた席が、人が入れる画面の場所を案内できなかった。
     // 取り出す口の説明しか無かったため。人がしまう・渡す手順を、about に書いておく
     #[test]

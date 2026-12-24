@@ -1213,6 +1213,90 @@ impl Chat {
         }
     }
 
+    /// **ファイルを送る**（M8）。（名前, 大きさ, 指紋の頭, 線の数）を返す。
+    ///
+    /// # Errors
+    /// 札が無い・読めない・大きすぎる・送れる相手がいない・古い机のとき。
+    pub async fn ファイルを送る(
+        &self,
+        道: &str,
+        部屋: Option<&str>,
+        宛: Option<&str>,
+    ) -> Result<(String, u64, String, usize), crate::ToolError> {
+        let 行 = ToDesk::ファイルを送る {
+            道: 道.to_owned(),
+            部屋: 部屋.map(str::to_owned),
+            宛: 宛.map(str::to_owned),
+        };
+        let 受ける = |一つ: &FromDesk| {
+            matches!(
+                一つ,
+                FromDesk::ファイルを送った { .. } | FromDesk::Denied { .. }
+            )
+        };
+        // 10 MB を欠片で渡し終えるまで待つ（欠片 1 つ 10 秒まで）
+        match self.頼んで待つ(行, 受ける, 120).await? {
+            FromDesk::ファイルを送った {
+                指紋,
+                線,
+                名前,
+                大きさ,
+            } => Ok((名前, 大きさ, 指紋, 線)),
+            FromDesk::Denied { why } => Err(crate::ToolError::Unavailable(why)),
+            他 => Err(crate::ToolError::Unavailable(format!(
+                "この機械が想定しない返事をしました: {他:?}"
+            ))),
+        }
+    }
+
+    /// **届いたファイルを並べる**（M8）。
+    ///
+    /// # Errors
+    /// この機械が返さない（古い机）とき。
+    pub async fn 届いたファイルを見る(
+        &self,
+    ) -> Result<Vec<warifu_desk::届いたファイルの行>, crate::ToolError> {
+        let 受ける = |一つ: &FromDesk| {
+            matches!(
+                一つ,
+                FromDesk::届いたファイルたち { .. } | FromDesk::Denied { .. }
+            )
+        };
+        match self
+            .頼んで待つ(ToDesk::届いたファイルを見る, 受ける, 返事を待つ秒)
+            .await?
+        {
+            FromDesk::届いたファイルたち { 行 } => Ok(行),
+            FromDesk::Denied { why } => Err(crate::ToolError::Unavailable(why)),
+            他 => Err(crate::ToolError::Unavailable(format!(
+                "この機械が想定しない返事をしました: {他:?}"
+            ))),
+        }
+    }
+
+    /// **届いたファイルを置く**（M8）。置いた道を返す。
+    ///
+    /// # Errors
+    /// 札が無い・もう無い・書けない・古い机のとき。
+    pub async fn ファイルを置く(&self, 番号: u64) -> Result<String, crate::ToolError> {
+        let 受ける = |一つ: &FromDesk| {
+            matches!(
+                一つ,
+                FromDesk::ファイルを置いた { .. } | FromDesk::Denied { .. }
+            )
+        };
+        match self
+            .頼んで待つ(ToDesk::ファイルを置く { 番号 }, 受ける, 返事を待つ秒)
+            .await?
+        {
+            FromDesk::ファイルを置いた { 道 } => Ok(道),
+            FromDesk::Denied { why } => Err(crate::ToolError::Unavailable(why)),
+            他 => Err(crate::ToolError::Unavailable(format!(
+                "この機械が想定しない返事をしました: {他:?}"
+            ))),
+        }
+    }
+
     /// **部屋の印を決める**（0.1.76）。（部屋の id, いまの印の言い方）を返す。
     ///
     /// # Errors
@@ -2834,6 +2918,10 @@ fn 仕分ける(
             | FromDesk::Status { .. }
             // **受けたを返した返りも返事である**（12-25）
             | FromDesk::受けを返した { .. }
+            // **ファイルの返りも返事である**（M8・12-25）
+            | FromDesk::ファイルを送った { .. }
+            | FromDesk::届いたファイルたち { .. }
+            | FromDesk::ファイルを置いた { .. }
             | FromDesk::様子 { .. }
             | FromDesk::Asked { .. }
             // **声の返りも返事である**（#50）。無いと溜め箱へ落ち、
@@ -3483,6 +3571,9 @@ pub fn 部屋ごとの宛ても見て並べる(
             FromDesk::様子 { .. } => String::new(),
             // 受けたを返した返りも、尋ねたときだけ返る（12-25）
             FromDesk::受けを返した { .. } => String::new(),
+            FromDesk::ファイルを送った { .. }
+            | FromDesk::届いたファイルたち { .. }
+            | FromDesk::ファイルを置いた { .. } => String::new(),
             // **出した鍵は会話の行ではない**（**#32 の段 2**）。
             // **そして、会話へ混ぜてはいけない** —— 鍵は割符の片割れである。
             // 並べる所へ落ちてきたら、**空にする**（貼らない・書かない）

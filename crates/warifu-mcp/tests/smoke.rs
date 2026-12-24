@@ -114,6 +114,11 @@ fn 机を立てる(mut 待ち: 受け口) -> tokio::task::JoinHandle<Vec<String>
                 ToDesk::呼ばれた行を読んだ { .. } => {
                     Some(FromDesk::受けを返した { 数: 0 })
                 }
+                ToDesk::ファイルを送る { .. }
+                | ToDesk::届いたファイルを見る
+                | ToDesk::ファイルを置く { .. } => Some(FromDesk::Denied {
+                    why: "試しの机はファイルを扱わない".to_owned(),
+                }),
                 ToDesk::Say { .. } => Some(FromDesk::Sent {
                     to: 1,
                     id: 1,
@@ -742,6 +747,32 @@ async fn 口を全部_1回ずつ呼ぶ() {
             口.room_rename(Parameters(warifu_mcp::RoomRenameArgs {
                 room: "ROOMAAAAAAAA".to_owned(),
                 name: "試験の部屋".to_owned(),
+            }))
+            .await
+        ),
+    ));
+    // **ファイルの口**（M8・12-25）。試しの机はファイルを扱わず断るので、断りが返ることまでを見る
+    結果.push(("file_list", format!("{:?}", 口.file_list().await)));
+    結果.push((
+        "file_send",
+        format!(
+            "{:?}",
+            口.file_send(Parameters(warifu_mcp::FileSendArgs {
+                path: "/tmp/試しのファイル.txt".to_owned(),
+                why: "試験".to_owned(),
+                room: None,
+                to: None,
+            }))
+            .await
+        ),
+    ));
+    結果.push((
+        "file_save",
+        format!(
+            "{:?}",
+            口.file_save(Parameters(warifu_mcp::FileSaveArgs {
+                id: 1,
+                why: "試験".to_owned(),
             }))
             .await
         ),

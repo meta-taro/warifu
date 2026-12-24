@@ -581,6 +581,8 @@ pass.action.chat.send	Sending messages	会話への書き込み	发送消息	메
 pass.action.contacts.add	Adding contacts	連絡帳への追加	添加联系人	연락처 추가				
 pass.action.contacts.call	Calling contacts	連絡先の呼び出し	呼叫联系人	연락처 호출				
 pass.action.contacts.read	Reading contacts	連絡帳の読み取り	读取联系人	연락처 읽기				
+pass.action.file.save	Saving a received file	届いたファイルの保存	保存收到的文件	받은 파일 저장				
+pass.action.file.send	Sending a file	ファイルの送信	发送文件	파일 전송				
 pass.action.inbox.list	Listing the inbox	受信箱の一覧	列出收件箱	받은편지함 목록 보기				
 pass.action.inbox.open.attachments	Reading email attachments	メールの添付	读取邮件附件	메일 첨부 읽기				
 pass.action.inbox.open.raw	Reading full email text	メールの本文	读取邮件正文	메일 본문 읽기				

@@ -189,10 +189,45 @@ pub async fn send_file(
     to: Option<String>,
     room: Option<String>,
 ) -> Answer<送ったファイル> {
-    let 断る = |message: String, code: &str| Failure {
+    let meeting = 部屋を決める(&bridge, room.as_deref()).await?;
+    let 宛 = 宛を読む(to.as_deref())?;
+    送る(&bridge, meeting, 宛, None, &name, &bytes).await
+}
+
+fn 断る(message: String, code: &str) -> Failure {
+    Failure {
         message,
         code: Some(code.into()),
-    };
+    }
+}
+
+/// 送る部屋。指定が無ければ画面が見ている部屋。
+pub(crate) async fn 部屋を決める(bridge: &Bridge, room: Option<&str>) -> Answer<MeetingId> {
+    let 居る部屋: Vec<MeetingId> = bridge.conferences.lock().await.keys().copied().collect();
+    crate::送る部屋を決める(room, &居る部屋, crate::いま見ているルーム(&bridge.いまのルーム).await)?
+        .ok_or_else(|| 断る("ファイルはルームの中でだけ送れます".into(), "file.no_room"))
+}
+
+/// 名指しの鍵を読む（空なら部屋ぜんたい）。
+pub(crate) fn 宛を読む(to: Option<&str>) -> Answer<Option<PublicKey>> {
+    match to.map(str::trim).filter(|t| !t.is_empty()) {
+        Some(t) => t
+            .parse::<PublicKey>()
+            .map(Some)
+            .map_err(|_| 断る("宛ての鍵が読めません".into(), "file.bad_to")),
+        None => Ok(None),
+    }
+}
+
+/// **欠片に割って送る**（画面とエージェントの口の両方から）。`話し手` は席の名札（人なら `None`）。
+pub(crate) async fn 送る(
+    bridge: &Bridge,
+    meeting: MeetingId,
+    宛: Option<PublicKey>,
+    話し手: Option<String>,
+    name: &str,
+    bytes: &[u8],
+) -> Answer<送ったファイル> {
     if bytes.is_empty() || bytes.len() as u64 > file_piece::FILE_MAX {
         return Err(断る(
             format!(
@@ -203,38 +238,29 @@ pub async fn send_file(
             "file.too_large",
         ));
     }
-    let 居る部屋: Vec<MeetingId> = bridge.conferences.lock().await.keys().copied().collect();
-    let Some(meeting) = crate::送る部屋を決める(
-        room.as_deref(),
-        &居る部屋,
-        crate::いま見ているルーム(&bridge.いまのルーム).await,
-    )?
-    else {
-        return Err(断る("ファイルはルームの中でだけ送れます".into(), "file.no_room"));
-    };
-    let 宛 = match to.as_deref().map(str::trim).filter(|t| !t.is_empty()) {
-        Some(t) => Some(
-            t.parse::<PublicKey>()
-                .map_err(|_| 断る("宛ての鍵が読めません".into(), "file.bad_to"))?,
-        ),
-        None => None,
-    };
     let 自分 = bridge.device.public_key();
     let mut 束 = [0u8; 16];
     getrandom::fill(&mut 束).map_err(|_| 断る("乱数が取れません".into(), "file.random"))?;
-    let 欠片たち = file_piece::分ける(自分, None, 宛, 束, &name, &bytes).map_err(|_| {
+    let 欠片たち = file_piece::分ける(自分, 話し手, 宛, 束, name, bytes).map_err(|_| {
         断る(
             "この名前では送れません（フォルダの区切りや制御の字を含まない名前にしてください）".into(),
             "file.bad_name",
         )
     })?;
-    let 線たち = 送る線(&bridge, meeting, 宛).await;
+    let 線たち = 送る線(bridge, meeting, 宛).await;
     if 線たち.is_empty() {
-        return Err(断る("送れる相手がいません（まだ誰も居ないか、宛ての機械につながっていません）".into(), "file.nobody"));
+        return Err(断る(
+            "送れる相手がいません（まだ誰も居ないか、宛ての機械につながっていません）".into(),
+            "file.nobody",
+        ));
     }
     let 指紋 = file_piece::指紋の頭(&欠片たち[0].印);
     let 数 = 欠片たち.len();
-    記録!("送信: ファイル（{} バイト・欠片 {数}・指紋 {指紋}）を {} 本の線へ", bytes.len(), 線たち.len());
+    記録!(
+        "送信: ファイル（{} バイト・欠片 {数}・指紋 {指紋}）を {} 本の線へ",
+        bytes.len(),
+        線たち.len()
+    );
     let mut 落とした = 0usize;
     for 欠片 in 欠片たち {
         let 知らせ = Notice::ファイル { meeting, 欠片 };
@@ -255,6 +281,50 @@ pub async fn send_file(
         to: 線たち.len(),
         pieces: 数,
     })
+}
+
+/// **エージェントの口から、道で指したファイルを読む**（10 MB までのふつうのファイルだけ）。返りは（名前, 中身）。
+pub(crate) fn 道から読む(道: &str) -> Result<(String, Vec<u8>), String> {
+    let 道 = Path::new(道);
+    if !道.is_absolute() {
+        return Err("道は絶対の道で渡してください".to_owned());
+    }
+    let 様子 = std::fs::metadata(道).map_err(|e| format!("ファイルが読めません（{e}）"))?;
+    if !様子.is_file() {
+        return Err("ふつうのファイルではありません（フォルダは送れません）".to_owned());
+    }
+    if 様子.len() == 0 || 様子.len() > file_piece::FILE_MAX {
+        return Err(format!(
+            "ファイルは 1 本 {} MB までです（空のファイルも送れません）",
+            file_piece::FILE_MAX / 1024 / 1024
+        ));
+    }
+    let 名前 = 道
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or_else(|| "ファイルの名前が読めません".to_owned())?
+        .to_owned();
+    let 中身 = std::fs::read(道).map_err(|e| format!("ファイルが読めません（{e}）"))?;
+    Ok((名前, 中身))
+}
+
+/// エージェントの口へ返す、届いたファイルの行たち。
+pub(crate) fn 届いた行たち() -> Vec<warifu_desk::届いたファイルの行> {
+    received_files()
+        .into_iter()
+        .map(|r| warifu_desk::届いたファイルの行 {
+            番号: r.id,
+            送り手: if r.seat.is_empty() {
+                crate::短く(&r.from)
+            } else {
+                format!("{}（{}）", crate::短く(&r.from), r.seat)
+            },
+            名前: r.name,
+            大きさ: r.size,
+            指紋: r.fingerprint,
+            実行できる: r.executable,
+        })
+        .collect()
 }
 
 /// 送る線。名指しなら、宛ての機械への直接の線（無ければ主催への線）だけ。部屋ぜんたいなら面々への線。
@@ -282,13 +352,7 @@ async fn 送る線(
 /// 画面が、名乗りか鍵の頭に直して出す。
 #[tauri::command]
 pub async fn file_outsiders(bridge: State<'_, Bridge>, room: Option<String>) -> Answer<Vec<String>> {
-    let 居る部屋: Vec<MeetingId> = bridge.conferences.lock().await.keys().copied().collect();
-    let Some(meeting) = crate::送る部屋を決める(
-        room.as_deref(),
-        &居る部屋,
-        crate::いま見ているルーム(&bridge.いまのルーム).await,
-    )?
-    else {
+    let Ok(meeting) = 部屋を決める(&bridge, room.as_deref()).await else {
         return Ok(Vec::new());
     };
     let 自分 = bridge.device.public_key();

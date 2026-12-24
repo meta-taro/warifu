@@ -658,6 +658,30 @@ pub struct RoomKickArgs {
     pub who: String,
 }
 
+/// [`crate::Warifu::file_send`] の引数（M8・12-25）。
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct FileSendArgs {
+    /// 送るファイルの道（相対ならこの口を立ち上げた場所から数える）。10 MB までのふつうのファイル。
+    pub path: String,
+    /// なぜ送るか（人が押す前に読む 1 文）。
+    pub why: String,
+    /// 送る部屋の id（`room_list` の行の頭でよい・省けば呼ばれた部屋か、画面が見ている部屋）。
+    #[serde(default)]
+    pub room: Option<String>,
+    /// 名指しで送る機械の鍵（全文・省けば部屋ぜんたい）。
+    #[serde(default)]
+    pub to: Option<String>,
+}
+
+/// [`crate::Warifu::file_save`] の引数（M8・12-25）。
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct FileSaveArgs {
+    /// 届いたファイルの番号（`file_list` の `#番号`）。
+    pub id: u64,
+    /// なぜ置くか（人が押す前に読む 1 文）。
+    pub why: String,
+}
+
 /// [`crate::Warifu::room_rename`] の引数（0.1.40）。
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct RoomRenameArgs {

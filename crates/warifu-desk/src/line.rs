@@ -477,6 +477,26 @@ pub enum ToDesk {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         名前: Option<String>,
     },
+    /// **ファイルを送る**（M8・12-25）。机がファイルを読み、欠片に割って部屋へ送る。札（`file.send`・1 回使うと消える）。
+    ///
+    /// 道は口が絶対の道に直して渡す（口と机は同じ機械・同じ人）。読むのは 10 MB までのふつうのファイルだけ。
+    ファイルを送る {
+        /// 送るファイルの絶対の道。
+        道: String,
+        /// 部屋の id（全文か頭・省けば口が呼ばれた部屋か、画面が見ている部屋）。
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        部屋: Option<String>,
+        /// 名指しの機械の鍵（全文・省けば部屋ぜんたい）。
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        宛: Option<String>,
+    },
+    /// **届いたファイルを並べる**（M8）。中身は返さない。
+    届いたファイルを見る,
+    /// **届いたファイルを置く**（M8）。~/Downloads に上書きせず置く。札（`file.save`・1 回使うと消える）。
+    ファイルを置く {
+        /// 届いたファイルの番号（[`届いたファイルを見る`](ToDesk::届いたファイルを見る) の `番号`）。
+        番号: u64,
+    },
     /// **部屋に名前を付ける**（0.1.40）。画面の［決める］と同じ道（居る人へ配る）。札（`room.rename`）。
     名前を付ける {
         /// 部屋の id（全文か頭）。
@@ -1424,6 +1444,27 @@ pub enum FromDesk {
         /// 相手ごとの行（鍵の順）。
         相手: Vec<切れの行>,
     },
+    /// **ファイルを送った**（[`ToDesk::ファイルを送る`] の返り・M8）。送れなければ [`FromDesk::Denied`]。
+    ファイルを送った {
+        /// 指紋の頭（`ABCD-EF01`）。
+        指紋: String,
+        /// 何本の線へ渡したか。
+        線: usize,
+        /// 名前。
+        名前: String,
+        /// 大きさ（バイト）。
+        大きさ: u64,
+    },
+    /// **届いたファイルたち**（[`ToDesk::届いたファイルを見る`] の返り・M8）。
+    届いたファイルたち {
+        /// 届いた順。
+        行: Vec<届いたファイルの行>,
+    },
+    /// **ファイルを置いた**（[`ToDesk::ファイルを置く`] の返り・M8）。置けなければ [`FromDesk::Denied`]。
+    ファイルを置いた {
+        /// 置いた絶対の道。
+        道: String,
+    },
     /// **相手に名前を付けた**（[`ToDesk::相手に名前を付ける`] の返り）。付けられなければ [`FromDesk::Denied`]。
     名付けた {
         /// 相手の鍵（全文）。
@@ -2109,6 +2150,20 @@ impl ToDesk {
                 部屋を検める(部屋)?;
                 呼ぶ相手を検める(相手)?;
             }
+            Self::ファイルを送る { 道, 部屋, 宛 } => {
+                if 道.trim().is_empty() || 道.len() > 4096 || 道.chars().any(char::is_control) {
+                    return Err(Error::Malformed);
+                }
+                if let Some(部屋) = 部屋 {
+                    部屋を検める(部屋)?;
+                }
+                if let Some(宛) = 宛
+                    && (宛.trim().is_empty() || 宛.len() > 64 || 宛.chars().any(char::is_control))
+                {
+                    return Err(Error::Malformed);
+                }
+            }
+            Self::届いたファイルを見る | Self::ファイルを置く { .. } => {}
             Self::名前を付ける { 部屋, 名前 } => {
                 部屋を検める(部屋)?;
                 部屋の名前を検める(名前)?;
@@ -2436,6 +2491,24 @@ fn 検める(body: &str) -> Result<(), Error> {
         return Err(Error::TooLong(長さ));
     }
     Ok(())
+}
+
+/// **届いたファイルの 1 行**（[`FromDesk::届いたファイルたち`]）。中身は持たない。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct 届いたファイルの行 {
+    /// この機械での番号（[`ToDesk::ファイルを置く`] で指す）。
+    pub 番号: u64,
+    /// 送った機械の鍵の頭（と名乗り）。
+    pub 送り手: String,
+    /// 名前。
+    pub 名前: String,
+    /// 大きさ（バイト）。
+    pub 大きさ: u64,
+    /// 指紋の頭。
+    pub 指紋: String,
+    /// 実行できる型か。
+    pub 実行できる: bool,
 }
 
 #[cfg(test)]

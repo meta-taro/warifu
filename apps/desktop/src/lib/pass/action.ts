@@ -19,6 +19,8 @@ const 言い方: Record<string, MessageKey> = {
   'screen.read': 'pass.action.screen.read',
   'screen.act': 'pass.action.screen.act',
   'mail.send': 'pass.action.mail.send',
+  'file.send': 'pass.action.file.send',
+  'file.save': 'pass.action.file.save',
   'room.kick': 'pass.action.room.kick',
   'voice.say': 'pass.action.voice.say',
   'profile.write': 'pass.action.profile.write',

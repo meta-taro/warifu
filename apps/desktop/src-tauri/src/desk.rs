@@ -1580,6 +1580,31 @@ async fn 応じる(
             let _ = 口.送る(&FromDesk::預け物 { 結果 }.書く()).await;
             Ok(())
         }
+        // **ファイルを送る・並べる・置く**（M8・12-25）。送る・置くは札を使い切る（毎回人が押す）
+        ToDesk::ファイルを送る { 道, 部屋, 宛 } => {
+            let 返事 = ファイルを送る(app, &道, 部屋.as_deref(), 宛.as_deref(), 名乗り.clone()).await;
+            let _ = 口.送る(&返事.書く()).await;
+            Ok(())
+        }
+        ToDesk::届いたファイルを見る => {
+            let 行 = crate::file_pass::届いた行たち();
+            let _ = 口.送る(&FromDesk::届いたファイルたち { 行 }.書く()).await;
+            Ok(())
+        }
+        ToDesk::ファイルを置く { 番号 } => {
+            let 返事 = if 使い切りの札を受け取る("file.save") {
+                match crate::file_pass::save_received_file(番号) {
+                    Ok(道) => FromDesk::ファイルを置いた { 道 },
+                    Err(e) => FromDesk::Denied { why: e.message },
+                }
+            } else {
+                FromDesk::Denied {
+                    why: "札（file.save）を人が許していません（1 回使うと消えます。pass_ask で頼み直してください）".to_owned(),
+                }
+            };
+            let _ = 口.送る(&返事.書く()).await;
+            Ok(())
+        }
         ToDesk::名前を付ける { 部屋, 名前 } => {
             let 返事 = 部屋に名前を付ける(app, &部屋, &名前, &呼び方(名乗り.as_deref())).await;
             記録!(
@@ -3336,6 +3361,41 @@ async fn 部屋に名前を付ける(
     FromDesk::付けた {
         部屋: id,
         名前: 名前.to_owned(),
+    }
+}
+
+/// **エージェントの口からファイルを送る**（M8）。札（`file.send`）を使い切る。
+async fn ファイルを送る(
+    app: &AppHandle,
+    道: &str,
+    部屋: Option<&str>,
+    宛: Option<&str>,
+    名乗り: Option<String>,
+) -> FromDesk {
+    if !使い切りの札を受け取る("file.send") {
+        return FromDesk::Denied {
+            why: "札（file.send）を人が許していません（1 回使うと消えます。pass_ask で頼み直してください）".to_owned(),
+        };
+    }
+    let bridge = app.state::<Bridge>();
+    let (名前, 中身) = match crate::file_pass::道から読む(道) {
+        Ok(v) => v,
+        Err(why) => return FromDesk::Denied { why },
+    };
+    let 結果 = async {
+        let meeting = crate::file_pass::部屋を決める(&bridge, 部屋).await?;
+        let 宛 = crate::file_pass::宛を読む(宛)?;
+        crate::file_pass::送る(&bridge, meeting, 宛, 名乗り, &名前, &中身).await
+    }
+    .await;
+    match 結果 {
+        Ok(送った) => FromDesk::ファイルを送った {
+            指紋: 送った.fingerprint,
+            線: 送った.to,
+            名前,
+            大きさ: 中身.len() as u64,
+        },
+        Err(e) => FromDesk::Denied { why: e.message },
     }
 }
 

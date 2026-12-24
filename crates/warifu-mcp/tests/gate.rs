@@ -588,6 +588,9 @@ fn 出している口を_数えて名前で押さえる() {
     // 0.1.77 に urgent_call を足した（急ぎ・汽笛）—— **札は chat_send と同じ chat.send**（相手へ 1 つ知らせを送る）。
     // 人を止める重さは、口の側の決まり（欄が欠けない・期限・連投しない・1 時間に 1 回）と、
     // 受けた機械の人が許した相手だけという門で絞る。札を分けると、急ぐときに人が先に押すことになる。
+    // 12-25 に file_send / file_save / file_list を足した（M8・ファイルを渡す）—— 送るは**別の札 file.send**、
+    // 置くは**別の札 file.save**（どちらも 1 回ごとに消える）。送ると外へ出て取り消せず、置くとこの PC にファイルが増えるので、
+    // 会話へ流す chat.send・添付を書き出す inbox.open.attachments と同じ札にしない。並べるのは名前と指紋だけで **chat.read**。
     let mut 名前 = Warifu::tool_names();
     名前.sort();
 
@@ -611,6 +614,9 @@ fn 出している口を_数えて名前で押さえる() {
             "contact_call",
             "contact_name",
             "contacts_list",
+            "file_list",
+            "file_save",
+            "file_send",
             "inbox_list",
             "inbox_open",
             "inbox_save",
