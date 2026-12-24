@@ -19,6 +19,7 @@ on:
     paths:
       - 'site/**'
       - 'scripts/check-site.py'
+      - 'scripts/site-a11y/**'
       - '.github/workflows/pages.yml'
   # タグを打った後に手で出せるようにしておく（成果物の名前が変わったときの確認用）
   workflow_dispatch:
@@ -63,6 +64,22 @@ jobs:
       # **頭と名乗りが崩れていないか**（日英・JSON-LD・hreflang・sitemap・llms.txt・README・server.json）
       - name: 頭と名乗り
         run: python3 scripts/check-site.py
+
+      # **読めない人を出していないか。**日英・明るい色と暗い色・幅 1280 と 320 の 8 通りを、本物の Chrome で axe にかける。
+      # critical か serious が 1 件でもあるか、幅 320 で横にはみ出したら出さない（WCAG 2.2 AA）。
+      # Chrome は ubuntu-latest に入っているものを使う。検査は外へ 1 本も出さない（解析の数を CI で汚さない）。
+      # 依存は scripts/site-a11y の中だけに閉じる（アプリの install に混ぜない）。
+      - name: node と pnpm
+        run: |
+          corepack enable
+          corepack prepare --activate
+          pnpm --version
+          google-chrome --version
+
+      - name: アクセシビリティ（axe）
+        run: |
+          pnpm --dir scripts/site-a11y install --frozen-lockfile
+          CHROME="$(command -v google-chrome)" node scripts/site-a11y/check.mjs
 
       - uses: actions/configure-pages@v5
 

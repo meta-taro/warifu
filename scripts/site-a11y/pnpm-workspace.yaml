@@ -1,0 +1,5 @@
+# このフォルダは、アプリのワークスペースとは別の根にする。
+# 配布ページの検査にだけ使う依存（Chrome を動かす puppeteer-core）を、アプリの開発の install に混ぜないため。
+# 防御の設定は根の pnpm-workspace.yaml と同じ。install script は誰にも走らせない。
+minimumReleaseAge: 1440
+onlyBuiltDependencies: []

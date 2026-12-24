@@ -1,0 +1,13 @@
+{
+  "name": "warifu-site-a11y",
+  "private": true,
+  "type": "module",
+  "description": "配布ページ（site/）を本物の Chrome で開き、axe-core で WCAG 2.2 AA を見る",
+  "scripts": {
+    "check": "node check.mjs"
+  },
+  "dependencies": {
+    "axe-core": "4.11.4",
+    "puppeteer-core": "24.43.1"
+  }
+}
