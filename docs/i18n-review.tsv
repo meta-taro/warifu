@@ -148,6 +148,8 @@ chat.to.desk	To {name} only	{name} だけへ	仅发送给 {name}	{name}에게만
 chat.to.none	Cannot send right now	いま送れません	现在无法发送	지금은 보낼 수 없습니다				
 chat.to.room	To {name} ({n} people)	{name}（{n} 人）へ	发送给 {name}（{n} 人）	{name}（{n}명）에게				
 chat.to.room.nth	To room {nth} ({n} people)	ルーム {nth}（{n} 人）へ	发送给 房间 {nth}（{n} 人）	룸 {nth}（{n}명）에게				
+chat.to.room.of	To {name}'s room ({n} people)	{name} のルーム（{n} 人）へ	发送给 {name} 的房间（{n} 人）	{name}의 룸（{n}명）에게				
+chat.to.room.own	To your room ({n} people)	あなたのルーム（{n} 人）へ	发送给 你的房间（{n} 人）	내 룸（{n}명）에게				
 chat.to.sealed	To {name} only (held for while they are away)	{name} だけへ（留守中の受け取りに預けます）	仅发送给 {name}（对方不在时代为保管）	{name}에게만 (자리를 비운 동안 맡아 둡니다)				
 chat.tod.day	Daytime	昼	白天	낮				
 chat.tod.evening	Evening	夕方	傍晚	저녁				

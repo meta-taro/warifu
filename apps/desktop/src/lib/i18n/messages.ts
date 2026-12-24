@@ -670,6 +670,8 @@ export type MessageKey =
   | 'chat.reach'
   | 'chat.to.room'
   | 'chat.to.room.nth'
+  | 'chat.to.room.own'
+  | 'chat.to.room.of'
   | 'chat.to.alone'
   | 'chat.to.desk'
   | 'chat.to.sealed'
@@ -1664,6 +1666,8 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.reach': '届く先 {who}',
     'chat.to.room': '{name}（{n} 人）へ',
     'chat.to.room.nth': 'ルーム {nth}（{n} 人）へ',
+    'chat.to.room.own': 'あなたのルーム（{n} 人）へ',
+    'chat.to.room.of': '{name} のルーム（{n} 人）へ',
     'chat.to.alone': 'まだ誰も入っていません',
     'chat.to.desk': '{name} だけへ',
     'chat.to.sealed': '{name} だけへ（留守中の受け取りに預けます）',
@@ -2562,6 +2566,8 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.reach': 'Goes to {who}',
     'chat.to.room': 'To {name} ({n} people)',
     'chat.to.room.nth': 'To room {nth} ({n} people)',
+    'chat.to.room.own': 'To your room ({n} people)',
+    'chat.to.room.of': "To {name}'s room ({n} people)",
     'chat.to.alone': 'Nobody else is here yet',
     'chat.to.desk': 'To {name} only',
     'chat.to.sealed': 'To {name} only (held for while they are away)',
@@ -3457,6 +3463,8 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.reach': '送达 {who}',
     'chat.to.room': '发送给 {name}（{n} 人）',
     'chat.to.room.nth': '发送给 房间 {nth}（{n} 人）',
+    'chat.to.room.own': '发送给 你的房间（{n} 人）',
+    'chat.to.room.of': '发送给 {name} 的房间（{n} 人）',
     'chat.to.alone': '这里还没有其他人',
     'chat.to.desk': '仅发送给 {name}',
     'chat.to.sealed': '仅发送给 {name}（对方不在时代为保管）',
@@ -4356,6 +4364,8 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'chat.reach': '가는 곳 {who}',
     'chat.to.room': '{name}（{n}명）에게',
     'chat.to.room.nth': '룸 {nth}（{n}명）에게',
+    'chat.to.room.own': '내 룸（{n}명）에게',
+    'chat.to.room.of': '{name}의 룸（{n}명）에게',
     'chat.to.alone': '아직 아무도 없습니다',
     'chat.to.desk': '{name}에게만',
     'chat.to.sealed': '{name}에게만 (자리를 비운 동안 맡아 둡니다)',

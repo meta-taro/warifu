@@ -42,7 +42,7 @@
   import { 既定の面, 押した後の面, 会話が見えているか, type 面 as 面の型 } from '$lib/shell/panes';
   import ContactsPane from '$lib/contacts/ContactsPane.svelte';
   import CropDialog from '$lib/contacts/CropDialog.svelte';
-  import { この機械の印, ルームのid, type 行 as 連絡帳の行 } from '$lib/contacts/list';
+  import { この機械の印, ルームのid, 名前の無いルームの呼び方, type 行 as 連絡帳の行 } from '$lib/contacts/list';
   import { 届いた印を読む, 送る形, 見える印, 重ねる, 覚えを読む, type ルームの印, type 印たち, type 見える形 } from '$lib/contacts/room-look';
   import { CLIの知らせ } from '$lib/update/cli';
   import { 溜める, 取り出す, 忘れる, type 溜め } from '$lib/webrtc/pending';
@@ -921,6 +921,14 @@
             ? (エージェントの名前たち[送り方.宛先] ?? 送り方.宛先)
             : null,
       何番目: 番 >= 0 ? 番 + 1 : 1,
+      // **左の一覧と同じ呼び方にする**（0.1.77）。一覧は「あなたのルーム」、見出しは「ルーム 1」と食い違っていた
+      一覧の呼び方: 部屋
+        ? 名前の無いルームの呼び方(
+            部屋,
+            番,
+            Object.fromEntries(連絡帳の素材.覚えた.map((c) => [c.key, c.label])),
+          )
+        : undefined,
     });
   });
 

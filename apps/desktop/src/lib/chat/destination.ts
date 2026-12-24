@@ -25,7 +25,17 @@ export interface 見出しの素材 {
   相手の呼び名: string | null;
   /** 名前の無いルームを「ルーム n」と呼ぶときの n。 */
   何番目?: number;
+  /**
+   * **左の一覧が、名前の無いこのルームをどう呼んでいるか**（0.1.77・`list.ts` の `名前の無いルームの呼び方`）。
+   *
+   * 一覧は「あなたのルーム」、見出しは「ルーム 1」と、同じ部屋を 2 通りに呼んでいた。
+   * 呼び方を 2 か所で決めると食い違うので、見出しは一覧の決めたものに従う。
+   */
+  一覧の呼び方?: string;
 }
+
+/** 一覧が数えて呼ぶルームの印（`room.nth:<番>:<人数>`）。 */
+const 数えたルーム = /^room\.nth:(\d+):(\d+)$/;
 
 /** 画面へ渡す見出し。**文言そのものは i18n が持つ。** */
 export interface 見出し {
@@ -57,7 +67,14 @@ export function 宛先の見出し(送り方: 送り方, 素材: 見出しの素
       // **自分だけなら、宛先を名乗らない。**呼ぶ導線は画面が別に出す
       if (素材.人数 <= 1) return { 鍵: 'chat.to.alone' };
       if (素材.ルーム名) return { 鍵: 'chat.to.room', 値: { name: 素材.ルーム名, n: 素材.人数 } };
-      return { 鍵: 'chat.to.room.nth', 値: { n: 素材.人数, nth: 素材.何番目 ?? 1 } };
+      const 呼び方 = 素材.一覧の呼び方 ?? '';
+      if (呼び方 === 'room.own') return { 鍵: 'chat.to.room.own', 値: { n: 素材.人数 } };
+      if (呼び方.startsWith('room.of:')) {
+        return { 鍵: 'chat.to.room.of', 値: { name: 呼び方.slice('room.of:'.length), n: 素材.人数 } };
+      }
+      const 数えた = 数えたルーム.exec(呼び方);
+      const 番 = 数えた ? Number(数えた[1]) : (素材.何番目 ?? 1);
+      return { 鍵: 'chat.to.room.nth', 値: { n: 素材.人数, nth: 番 } };
     }
   }
 }

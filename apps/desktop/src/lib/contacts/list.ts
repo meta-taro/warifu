@@ -111,7 +111,7 @@ export interface 素材 {
  * 自分が建てた部屋は「あなたの部屋」、主催を覚えていれば「◯◯ の部屋」、
  * どちらでもなければ今までどおり数えて呼ぶ。文言にするのは画面側（`room.own` / `room.of:<名>` / `room.nth:<番>:<人数>`）。
  */
-function 名前の無いルームの呼び方(
+export function 名前の無いルームの呼び方(
   r: { members: number; host: boolean; host_key?: string },
   i: number,
   名簿: Readonly<Record<string, string>>,
