@@ -41,3 +41,13 @@
 
 - `after-*.html`：Lighthouse の報告（そのまま開ける）。前の報告は、規格の条の番号（EN 301 549 の 4 つ組の番号）が IP の形に見えて公開の検査に当たるため置いていない。前の値は上の表にある
 - 報告の中の利用者の名札（user agent）にある Chrome の版（Chrome の後ろの 4 つ組の版）は、IP の形に見えて公開の検査に当たるので、`Chrome/136` の形に縮めた。ほかは Lighthouse が書いたまま
+
+## Google のリッチリザルト テスト（本番の URL・スマートフォンの検査ツール）
+
+| 頁 | 見つかったもの | 結果 |
+|---|---|---|
+| 日本語（トップ） | ソフトウェア アプリ（SoftwareApplication）1 件 | 有効。重大ではない問題 1 件：`aggregateRating` が無い（任意） |
+| 英語（/en/） | ソフトウェア アプリ（SoftwareApplication）1 件 | 有効。重大ではない問題 1 件：`aggregateRating` が無い（任意） |
+
+- `aggregateRating`（評価の数と平均）は足さない。実際の評価が無いのに書くと、作った評価になる
+- FAQPage と WebSite は、このテストの対象の一覧に出ない。FAQ のリッチリザルトは、いまは公的な機関や医療の頁などに絞られているため。JSON-LD としては頁に載り、`scripts/check-site.py` が本文との一致を見ている
