@@ -2305,3 +2305,51 @@ async fn 本文を読める席だけが判定を書け_一覧に機械の仕分�
     let 断り = 印なし.mail_judge(判("問い合わせ")).await.unwrap_err();
     assert!(format!("{断り:?}").contains("Message-ID"), "{断り:?}");
 }
+
+/// **秘密を受け取る欄を、エージェントの口に作らない**（仕様 S07-2・12-25）。
+///
+/// パスワードと API キーは、人が画面の伏せ字の欄か `warifu mail secret` で入れる。
+/// エージェントの口の引数に秘密らしい名前の欄があれば、そこへ秘密が書かれ、会話の記録に残る。
+#[test]
+fn メールとログインの口に_秘密を受け取る欄が無い() {
+    fn 欄の名(schema: &schemars::Schema) -> Vec<String> {
+        schema
+            .as_value()
+            .get("properties")
+            .and_then(serde_json::Value::as_object)
+            .map(|欄| 欄.keys().cloned().collect())
+            .unwrap_or_default()
+    }
+    let 秘密らしい = [
+        "password",
+        "passwd",
+        "secret",
+        "token",
+        "api_key",
+        "apikey",
+        "credential",
+    ];
+    for (口, schema) in [
+        (
+            "mail_account_add",
+            schemars::schema_for!(warifu_mcp::MailAccountAddArgs),
+        ),
+        (
+            "mail_account_remove",
+            schemars::schema_for!(warifu_mcp::MailAccountRemoveArgs),
+        ),
+        (
+            "login_list",
+            schemars::schema_for!(warifu_mcp::LoginListArgs),
+        ),
+        ("login_use", schemars::schema_for!(warifu_mcp::LoginUseArgs)),
+    ] {
+        for 名 in 欄の名(&schema) {
+            let 小 = 名.to_ascii_lowercase();
+            assert!(
+                !秘密らしい.iter().any(|s| 小.contains(s)),
+                "**{口} に秘密を受け取る欄 `{名}` がある**（秘密は人が画面か warifu mail secret で入れる）"
+            );
+        }
+    }
+}
