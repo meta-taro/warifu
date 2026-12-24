@@ -43,6 +43,7 @@
 
 /// メールの添付をファイルに書き出す（`inbox_save`）。
 pub mod attachment_save;
+mod channel_mark;
 mod chat;
 pub mod dup_send;
 mod followup;
