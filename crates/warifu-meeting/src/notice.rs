@@ -122,6 +122,8 @@ pub const SCREEN_KEY_MAX: usize = 32;
 pub const SCREEN_TEXT_MAX: usize = 1000;
 /// **急ぎ（汽笛）**（0.1.77）。相手の機械の人を、全画面と音で呼ぶ。
 const URGENT: &str = "meeting.urgent";
+/// ファイルの欠片（M8・12-25）。古い版は知らない知らせとして読み飛ばす。
+const FILE: &str = "meeting.file";
 /// 急ぎの 1 つの欄の長さ（バイト）。2 バイトの長さで運ぶ。
 pub const URGENT_FIELD_MAX: usize = 512;
 /// 預け物の便の荷の上限（バイト）。宛先 32 人分の封が収まる大きさ（画像と同じ）。
@@ -686,6 +688,14 @@ pub enum Notice {
         /// 何の知らせか。
         種: 画面の種,
     },
+    /// **ファイルの欠片**（M8・12-25・[`crate::file_piece`]）。差出人の確かめは文字と同じ。
+    /// 主催は、部屋ぜんたい宛てなら面々へ、名指しなら宛ての機械にだけ運ぶ。**中身は読まない。**
+    ファイル {
+        /// どの会議か。
+        meeting: MeetingId,
+        /// 欠片。
+        欠片: crate::file_piece::ファイルの欠片,
+    },
     /// **急ぎ（汽笛）**（0.1.77）。呼ぶ側の用件と、受けた側の答え。
     ///
     /// **直接の線でだけ運ぶ**（主催は配らない）。受けた機械は、差出人が線の相手で、`宛` が自分のときだけ読む。
@@ -921,7 +931,8 @@ impl Notice {
             | Self::預け物 { meeting, .. }
             | Self::リンクの札 { meeting, .. }
             | Self::画面 { meeting, .. }
-            | Self::急ぎ { meeting, .. } => *meeting,
+            | Self::急ぎ { meeting, .. }
+            | Self::ファイル { meeting, .. } => *meeting,
             Self::Signal(s) => s.meeting(),
         }
     }
@@ -1120,6 +1131,7 @@ impl Notice {
             ),
             Self::画面 { from, 宛, 種, .. } => (SCREEN, 画面を詰める(from, 宛, 種)?),
             Self::急ぎ { from, 宛, 種, .. } => (URGENT, 急ぎを詰める(from, 宛, 種)?),
+            Self::ファイル { 欠片, .. } => (FILE, crate::file_piece::詰める(欠片)?),
             Self::預け物 { from, 宛, 荷, .. } => {
                 // `[出した機械 32][宛 32][荷]`
                 if 荷.is_empty() || 荷.len() > VAULT_MAX {
@@ -1316,6 +1328,10 @@ impl Notice {
             LINK_CARD => リンクの札を読む(meeting, 荷物),
             SCREEN => 画面を読む(meeting, 荷物),
             URGENT => 急ぎを読む(meeting, 荷物),
+            FILE => Ok(Self::ファイル {
+                meeting,
+                欠片: crate::file_piece::読む(荷物)?,
+            }),
             KEY => {
                 // `[差出人 32][鍵]`。**組み立てる側と同じ検めをする**（相手が守る保証は無い）
                 let 頭: [u8; 32] = 荷物

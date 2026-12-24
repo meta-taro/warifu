@@ -53,6 +53,7 @@
 //! ```
 
 mod error;
+pub mod file_piece;
 mod notice;
 mod roster;
 mod signal;
