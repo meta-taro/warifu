@@ -59,7 +59,13 @@ pub struct 控え {
     行: Vec<頼み>,
     /// 上限を超えて落とした件数（次の頭で 1 回だけ言う）
     落とした: usize,
+    /// **控える前に返した番号**（12-25・この口が動いている間だけ・[`返した番号の上限`] まで）。
+    /// 知らせで読んで先に返した呼びを、あとの `chat_read` で控えないため
+    返した番号: Vec<u64>,
 }
+
+/// 先に返した番号を覚えておく数。
+const 返した番号の上限: usize = 200;
 
 impl 控え {
     /// 空の控え。
@@ -77,7 +83,10 @@ impl 控え {
 
     /// 足す。同じ番号はもう 1 回足さない。上限を超えたら古いほうを落とす。
     pub fn 足す(&mut self, 一つ: 頼み) {
-        if 一つ.id == 0 || self.行.iter().any(|r| r.id == 一つ.id) {
+        if 一つ.id == 0
+            || self.行.iter().any(|r| r.id == 一つ.id)
+            || self.返した番号.contains(&一つ.id)
+        {
             return;
         }
         self.行.push(一つ);
@@ -90,6 +99,12 @@ impl 控え {
 
     /// `reply_to` で返した。控えにあれば消して真。
     pub fn 返した(&mut self, id: u64) -> bool {
+        if id > 0 && !self.返した番号.contains(&id) {
+            self.返した番号.push(id);
+            if self.返した番号.len() > 返した番号の上限 {
+                self.返した番号.remove(0);
+            }
+        }
         let 前 = self.行.len();
         self.行.retain(|r| r.id != id);
         self.行.len() != 前
@@ -286,6 +301,18 @@ mod tests {
             "PdM（PC-A）",
             "@見積くん 見積を出してください",
         )
+    }
+
+    #[test]
+    fn 読む前に返した呼びは_あとで読んでも控えない() {
+        // 12-25：知らせで本文を読み、chat_read より先に reply_to で返した呼びが、
+        // あとの chat_read で「返していない頼み」に入り、返したのに残り続けていた
+        let mut 控え = 控え::new();
+        assert!(!控え.返した(20));
+        控え.足す(一つ(20, 100));
+        控え.足す(一つ(21, 100));
+        assert_eq!(控え.行().len(), 1);
+        assert_eq!(控え.行()[0].id, 21);
     }
 
     #[test]
