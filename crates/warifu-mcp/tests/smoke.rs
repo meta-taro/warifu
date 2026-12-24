@@ -111,6 +111,9 @@ fn 机を立てる(mut 待ち: 受け口) -> tokio::task::JoinHandle<Vec<String>
             受けた.push(format!("{中身:?}"));
             let 返し = match 中身 {
                 ToDesk::Listen { .. } | ToDesk::Read { .. } => None,
+                ToDesk::呼ばれた行を読んだ { .. } => {
+                    Some(FromDesk::受けを返した { 数: 0 })
+                }
                 ToDesk::Say { .. } => Some(FromDesk::Sent {
                     to: 1,
                     id: 1,

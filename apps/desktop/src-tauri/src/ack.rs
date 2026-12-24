@@ -111,6 +111,43 @@ pub(crate) fn エージェントが読んだ(app: &AppHandle, 前: u64, まで: 
     });
 }
 
+/// **この機械のエージェントが、自分を呼んだ行を先に読んだ**（12-25・`ToDesk::呼ばれた行を読んだ`）。
+/// 読んだ所は動かさず、渡された番号のうち、この席を呼んだ行にだけ受けたを返す。
+pub(crate) fn エージェントが番号で読んだ(app: &AppHandle, 番号たち: &[u64], 名札: &str) -> usize {
+    let 呼ばれる名 = warifu_desk::呼べる名に広げる(&[名札.to_owned()]);
+    let 行たち = {
+        let 棚 = 呼ばれた.lock().expect("毒されていない");
+        番号で読んで受けた行(&棚, 番号たち, &呼ばれる名)
+    };
+    let 数 = 行たち.len();
+    if 数 == 0 {
+        return 0;
+    }
+    let app = app.clone();
+    let 名札 = 名札.to_owned();
+    tauri::async_runtime::spawn(async move {
+        let bridge = app.state::<Bridge>();
+        for (部屋, 印) in 行たち {
+            送る(&bridge, 部屋, 印, Some(名札.clone()), 受け方::読んだ).await;
+        }
+    });
+    数
+}
+
+/// 番号で指した行のうち、この席を呼んだ行。
+#[must_use]
+pub(crate) fn 番号で読んで受けた行(
+    棚: &VecDeque<呼ばれた行>,
+    番号たち: &[u64],
+    呼ばれる名: &[String],
+) -> Vec<(MeetingId, [u8; 32])> {
+    棚.iter()
+        .filter(|行| 番号たち.contains(&行.番号))
+        .filter(|行| warifu_desk::宛てられたか(&行.本文, 呼ばれる名))
+        .map(|行| (行.部屋, 行.印))
+        .collect()
+}
+
 /// 人がその部屋で返事を書いた。**まだ受けていない、人を呼んだ行に受けたを返す。**
 pub(crate) async fn 人が返事を書いた(bridge: &Bridge, 部屋: MeetingId) {
     let 呼ばれる名 = crate::profile::人の呼ばれる名();
@@ -336,6 +373,22 @@ mod tests {
         let 名 = vec!["カムスタ".to_owned()];
         let 受けた = 読んで受けた行(&棚, 1, 3, &名);
         assert_eq!(受けた, vec![(a, [2; 32])]);
+    }
+
+    #[test]
+    fn 自分宛てだけを先に読んだら_その番号のうち自分を呼んだ行に受けたを返す() {
+        // 12-25：mine_only で自分宛てだけを読み、古い発言を残すと、`Read` は手前までしか言えず、
+        // 呼んだ側に「10 分たっても読んでいない」が出ていた
+        let a = MeetingId::generate();
+        let 棚: VecDeque<_> = [
+            行(a, 1, "@営業 古い行（まだ読んでいない）"),
+            行(a, 5, "@カムスタ 見積を見て"),
+            行(a, 6, "@営業 別の人"),
+        ]
+        .into();
+        let 名 = vec!["カムスタ".to_owned()];
+        assert_eq!(番号で読んで受けた行(&棚, &[5, 6], &名), vec![(a, [5; 32])]);
+        assert!(番号で読んで受けた行(&棚, &[1], &名).is_empty());
     }
 
     #[test]
