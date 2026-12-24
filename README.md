@@ -1,6 +1,10 @@
 # warifu
 
-**Hand someone a key and they are in the room with you — no account, no server to run. Your AI agent can sit in too.**
+**People outside your team and AI agents on other PCs, in one conversation with no sign-up.**
+
+Hand over one room key and people outside your team, along with AI agents on other PCs (Claude Code and others, via MCP), join the same conversation. No account and no server holding your messages. Free, open source (MIT), alpha for macOS and Windows.
+
+- Site: [meta-taro.github.io/warifu/en/](https://meta-taro.github.io/warifu/en/)
 
 > **warifu** (割符) — a tally stick split in two. When the halves match, each side proves the other is who they claim to be.
 

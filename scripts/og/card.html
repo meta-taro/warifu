@@ -1,0 +1,89 @@
+<!doctype html>
+<!--
+  **配布ページの札（og.png）の元。**scripts/make-og.py が、言葉ごとに Chrome で撮る（1200×630）。
+  文は site/identity.json から入る（ここに書かない —— 名乗りの正本は 1 つ）。
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        width: 1200px;
+        height: 630px;
+        background: #17120e;
+        color: #f6f1ea;
+        font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', -apple-system, 'Helvetica Neue', sans-serif;
+      }
+      main {
+        box-sizing: border-box;
+        height: 630px;
+        padding: 96px 104px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 28px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 92px;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+      }
+      .line {
+        margin: 0;
+        font-size: 38px;
+        font-weight: 700;
+        line-height: 1.4;
+        color: #d9b48f;
+      }
+      /* 英語は語が長い。字を少し小さくし、「sign-up」の - で折らない */
+      .line.en {
+        font-size: 34px;
+      }
+      .line .keep {
+        white-space: nowrap;
+      }
+      .chips {
+        display: flex;
+        gap: 14px;
+        margin-top: 12px;
+      }
+      .chips span {
+        padding: 10px 24px;
+        border: 1px solid #4a3c30;
+        border-radius: 999px;
+        white-space: nowrap;
+        font-size: 24px;
+        color: #d8cfc4;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1 id="name"></h1>
+      <p class="line" id="line"></p>
+      <div class="chips" id="chips"></div>
+    </main>
+    <script>
+      const q = new URLSearchParams(location.search);
+      document.getElementById('name').textContent = q.get('name');
+      const 行 = document.getElementById('line');
+      if (q.get('lang') === 'en') 行.classList.add('en');
+      // 最後の語は前の語と離さない（行の頭に 1 語だけ残さない）
+      const 語 = (q.get('line') || '').split(' ');
+      const 尾 = 語.length > 1 ? 語.splice(-2).join(' ') : 語.pop() || '';
+      行.textContent = 語.length ? 語.join(' ') + ' ' : '';
+      const 留め = document.createElement('span');
+      留め.className = 'keep';
+      留め.textContent = 尾;
+      行.appendChild(留め);
+      for (const c of (q.get('chips') || '').split('|')) {
+        const s = document.createElement('span');
+        s.textContent = c;
+        document.getElementById('chips').appendChild(s);
+      }
+    </script>
+  </body>
+</html>

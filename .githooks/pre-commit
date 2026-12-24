@@ -45,6 +45,10 @@ echo "commit 前のゲート:"
 # **そのまま打つと見つからない。**人が気をつける方式は必ず漏れる
 走る "手順の版" python3 scripts/check-doc-version.py
 
+# 2-3. **配布ページの頭と名乗り**（2026-12-25）。日英の title・description・og・JSON-LD・hreflang・sitemap、
+# llms.txt・README の冒頭・server.json が、site/identity.json と食い違っていないか。速いので毎回走らせる
+走る "配布ページの頭と名乗り" python3 scripts/check-site.py
+
 # 3. Rust のゲート。cargo が無ければ実行できない
 if command -v cargo >/dev/null 2>&1; then
   走る "cargo fmt --check" cargo fmt --all -- --check

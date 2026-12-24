@@ -18,6 +18,7 @@ on:
       - develop
     paths:
       - 'site/**'
+      - 'scripts/check-site.py'
       - '.github/workflows/pages.yml'
   # タグを打った後に手で出せるようにしておく（成果物の名前が変わったときの確認用）
   workflow_dispatch:
@@ -51,6 +52,17 @@ jobs:
           grep -q '<title>' site/index.html
           grep -q 'twitter:card' site/index.html
           grep -q 'https://meta-taro.github.io/warifu/og.png' site/index.html
+          test -f site/en/index.html
+          test -f site/en/og.png
+          test -f site/style.css
+          test -f site/page.js
+          test -f site/analytics.js
+          test -f site/sitemap.xml
+          test -f site/llms.txt
+
+      # **頭と名乗りが崩れていないか**（日英・JSON-LD・hreflang・sitemap・llms.txt・README・server.json）
+      - name: 頭と名乗り
+        run: python3 scripts/check-site.py
 
       - uses: actions/configure-pages@v5
 

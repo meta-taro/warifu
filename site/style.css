@@ -1,0 +1,638 @@
+/*
+ * 色は `apps/desktop/src/lib/styles/tokens.css` から採る（アプリと同じ木とカフェオレ）。
+ * **アプリの見た目と食い違わせない** —— 入れた人が「別の物？」と思わないように。
+ * 組み方の決まり（頭・絵の枠・ボタン 1 つ）は DESIGN.md の「配布ページ」の節。
+ */
+:root {
+  /*
+   * **LP の字は、薄い字（--text-tertiary）を使わない**（2026-12-25）。LP の字は本文の大きさで、
+   * WCAG 2.2 AA は 4.5 : 1 を求める。薄い字はアプリと同じ 3 : 1 の値なので、LP では --text-secondary で書く。
+   * 色の値はアプリと同じのまま（lp-contrast.test.ts が見る）。
+   */
+  color-scheme: light;
+  --accent: #7b5a3e;
+  --accent-hover: #6b4c33;
+  --accent-subtle: #f3e9dd;
+  --accent-border: #e0cdb6;
+  --bg-app: #fffdfa;
+  --bg-subtle: #faf6f0;
+  --bg-sunken: #f2ebe1;
+  --border: #e7ddd0;
+  --border-strong: #d5c6b3;
+  --text-primary: #241d16;
+  --text-secondary: #6b5c4c;
+  --text-tertiary: #918373;
+  --on-accent: #fffdfa;
+  --ok-bg: #e8f3e4;
+  --ok-fg: #2f6f3a;
+  --warn-bg: #fbf0dc;
+  --warn-fg: #8a6412;
+  --no-bg: #f2ebe1;
+  --no-fg: #6b5c4c;
+  /* 絵の枠の影。ライトは低いアルファ（DESIGN.md §6） */
+  --shot-shadow: 0 1px 2px rgba(36, 29, 22, 0.06), 0 12px 32px rgba(36, 29, 22, 0.1);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --accent: #cdb295;
+    --accent-hover: #dbc4aa;
+    --accent-subtle: #2e2419;
+    --accent-border: #453626;
+    --bg-app: #14100c;
+    --bg-subtle: #1a1511;
+    --bg-sunken: #211a14;
+    --border: #31281f;
+    --border-strong: #42362b;
+    --text-primary: #f6f1ea;
+    --text-secondary: #b3a493;
+    --text-tertiary: #7d7062;
+    --on-accent: #241d16;
+    --ok-bg: #14251a;
+    --ok-fg: #86c98d;
+    --warn-bg: #2a2010;
+    --warn-fg: #e5bd6f;
+    --no-bg: #241d16;
+    --no-fg: #b3a493;
+    /* ダークは影を弱め、境界で起伏を作る */
+    --shot-shadow: 0 0 0 1px #31281f, 0 12px 32px rgba(0, 0, 0, 0.35);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  padding: 0 20px 80px;
+  background: var(--bg-app);
+  color: var(--text-primary);
+  font-family: 'Inter', 'Noto Sans JP', system-ui, -apple-system, 'Hiragino Sans', sans-serif;
+  font-size: 15px;
+  line-height: 1.75;
+  letter-spacing: 0.01em;
+}
+main {
+  max-width: 1040px;
+  margin: 0 auto;
+}
+/* 文の幅は狭く（読む行が長すぎない）。絵と札の並びだけ広く使う */
+.read {
+  max-width: 720px;
+}
+a {
+  color: var(--accent);
+}
+code,
+kbd {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 0.9em;
+}
+img {
+  max-width: 100%;
+  height: auto;
+}
+
+/* ── 頭（最初の 1 画面）──────────────────────────── */
+.top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 20px 0;
+  font-weight: 700;
+}
+.top img {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+.top small {
+  color: var(--text-secondary);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  font-size: 12px;
+}
+.top .lang {
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  text-decoration: none;
+}
+.top .gh {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  text-decoration: none;
+}
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 48px;
+  align-items: center;
+  padding: 40px 0 72px;
+}
+.hero h1 {
+  margin: 0;
+  font-size: 44px;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  font-weight: 800;
+}
+.hero h1 em {
+  font-style: normal;
+  color: var(--accent);
+}
+.hero .sub {
+  margin: 20px 0 0;
+  font-size: 17px;
+  color: var(--text-secondary);
+}
+.cta {
+  margin-top: 32px;
+}
+.cta a.main {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 26px;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--on-accent);
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 17px;
+}
+.cta a.main:hover {
+  background: var(--accent-hover);
+}
+.cta .others {
+  display: block;
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.cta .others a {
+  color: var(--text-secondary);
+}
+.ver {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 本物の画面の絵（アプリの窓として見せる・斜めにしない）── */
+.shot {
+  margin: 0;
+}
+.shot img {
+  display: block;
+  width: 100%;
+  border-radius: 12px;
+  box-shadow: var(--shot-shadow);
+  background: var(--bg-subtle);
+}
+.shot figcaption {
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+/* ── 節 ───────────────────────────────────────────── */
+section {
+  padding: 72px 0 0;
+}
+section + section {
+  border-top: 1px solid var(--border);
+  margin-top: 72px;
+}
+.kicker {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+}
+h2 {
+  margin: 0 0 12px;
+  font-size: 30px;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+h2 + p {
+  margin-top: 0;
+  color: var(--text-secondary);
+  font-size: 16px;
+}
+h3 {
+  margin: 0 0 6px;
+  font-size: 18px;
+  line-height: 1.4;
+}
+
+/* こういうときに使う：札を並べる */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 16px;
+  margin-top: 28px;
+}
+.card {
+  padding: 22px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-subtle);
+}
+.card p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+/* できること：文と絵を左右に（狭い幅では縦に） */
+.feature {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 40px;
+  align-items: start;
+  margin-top: 48px;
+}
+.feature.flip > :first-child {
+  order: 2;
+}
+.feature.text-only {
+  grid-template-columns: minmax(0, 1fr);
+}
+.feature ul {
+  margin: 12px 0 0;
+  padding-left: 1.2em;
+  color: var(--text-secondary);
+  font-size: 15px;
+}
+.feature li + li {
+  margin-top: 6px;
+}
+.feature li b {
+  color: var(--text-primary);
+}
+
+/* 使っているエージェントの声：引用の札を 2〜3 枚。狭い幅では 1 列 */
+.voices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+  margin-top: 28px;
+}
+.voice {
+  margin: 0;
+  padding: 22px 22px 18px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent-border);
+  border-radius: 12px;
+  background: var(--bg-subtle);
+}
+.voice blockquote {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.8;
+  color: var(--text-primary);
+}
+.voice figcaption {
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.voice figcaption b {
+  color: var(--text-secondary);
+}
+
+/* 安心できる理由 */
+.reasons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 28px 32px;
+  margin-top: 28px;
+}
+.reasons p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+/* 組み合わせる道具 */
+.pair {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+  margin-top: 28px;
+}
+.pair img {
+  flex: none;
+  border-radius: 10px;
+}
+.pair h3 {
+  margin: 0 0 6px;
+}
+.pair p,
+.pair li {
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+.pair ul {
+  margin: 8px 0 0;
+  padding-left: 1.2em;
+}
+
+/* 表 */
+.scroll {
+  overflow-x: auto;
+  margin-top: 24px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+th,
+td {
+  padding: 12px 14px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+thead th {
+  font-size: 13px;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+tbody th {
+  width: 22%;
+  font-weight: 600;
+}
+td {
+  color: var(--text-secondary);
+}
+td.us {
+  color: var(--text-primary);
+  font-weight: 600;
+  background: var(--accent-subtle);
+}
+
+/* ── ダウンロード ─────────────────────────────────── */
+/* 札は 1 枚ずつ離して置く（数が列で割り切れなくても、空いた所が灰色の塊にならない） */
+.files {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-top: 24px;
+}
+.file {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.file .os {
+  font-weight: 700;
+}
+.file .what {
+  font-size: 13px;
+  color: var(--text-secondary);
+  flex: 1;
+}
+.file a.get {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 6px;
+  padding: 9px 14px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 14px;
+}
+.file a.get:hover {
+  background: var(--accent-hover);
+}
+.file a.thin {
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--accent-border);
+  font-weight: 500;
+}
+.file .size {
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+details {
+  margin-top: 20px;
+  padding: 14px 18px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+details summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+details h3.sub-q {
+  margin: 18px 0 4px;
+  font-size: 14px;
+  color: var(--text-primary);
+}
+details p {
+  margin: 0;
+}
+pre {
+  margin: 10px 0 0;
+  padding: 12px 14px;
+  background: var(--bg-sunken);
+  border-radius: 8px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  /* スマホ幅で横にはみ出さない（長いコマンドは折り返す） */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* 始め方 */
+ol.steps {
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+ol.steps li {
+  position: relative;
+  padding: 0 0 24px 48px;
+  counter-increment: step;
+}
+ol.steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 15px;
+  font-weight: 700;
+}
+ol.steps li > b {
+  display: block;
+  font-size: 16px;
+}
+ol.steps span {
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+/* まだできていないこと */
+.notyet {
+  margin: 20px 0 0;
+  padding-left: 1.2em;
+  color: var(--text-secondary);
+}
+.notyet li + li {
+  margin-top: 8px;
+}
+
+footer {
+  margin-top: 72px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+footer a {
+  color: var(--text-secondary);
+}
+.note {
+  margin-top: 24px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+/* よくある問い：1 問ずつ畳む。間を詰める */
+.faq details {
+  margin-top: 10px;
+}
+.faq details p {
+  margin-top: 8px;
+}
+
+/* ── 狭い幅（スマホ）─────────────────────────────── */
+@media (max-width: 820px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+    padding: 16px 0 48px;
+  }
+  .hero h1 {
+    font-size: 31px;
+  }
+  .hero .sub {
+    font-size: 15px;
+  }
+  .cta a.main {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+  }
+  .feature,
+  .feature.flip {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  .feature.flip > :first-child {
+    order: 0;
+  }
+  section {
+    padding-top: 48px;
+  }
+  section + section {
+    margin-top: 48px;
+  }
+  h2 {
+    font-size: 24px;
+  }
+  /* 比べの表は、狭い幅では行ごとの札に組み直す（4 列だと 1 字ずつ折れていた） */
+  table.compare thead {
+    display: none;
+  }
+  table.compare,
+  table.compare tbody,
+  table.compare tr,
+  table.compare th,
+  table.compare td {
+    display: block;
+    width: auto;
+  }
+  table.compare tr {
+    padding: 8px 0 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  table.compare th,
+  table.compare td {
+    border: none;
+    padding: 4px 0;
+  }
+  table.compare td.us {
+    padding: 4px 8px;
+    border-radius: 6px;
+  }
+  table.compare td::before {
+    content: attr(data-label) '：';
+    font-weight: 400;
+    color: var(--text-secondary);
+  }
+}
+
+/* 画面には出さず、読み上げにだけ渡す字 */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* キーボードで動く人へ：最初の Tab で「本文へ飛ぶ」が出る。当たっている所に枠を必ず出す */
+.skip {
+  position: absolute;
+  left: 16px;
+  top: -48px;
+  padding: 8px 14px;
+  background: var(--accent);
+  color: #fff;
+  border-radius: 8px;
+  z-index: 10;
+}
+.skip:focus {
+  top: 12px;
+}
+a:focus-visible,
+summary:focus-visible,
+button:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation: none !important;
+  }
+}

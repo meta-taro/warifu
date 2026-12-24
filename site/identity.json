@@ -1,0 +1,13 @@
+{
+  "$comment": "割符の名乗りの正本。LP（日英）の title・description・og・twitter・JSON-LD、llms.txt、README の冒頭、server.json は、この文と同じにする。食い違うと scripts/check-site.py が止める。",
+  "ja": {
+    "name": "割符（warifu）",
+    "line": "社外の人も、別の PC の AI エージェントも、登録なしで同じ会話に。",
+    "description": "鍵を 1 本渡すだけで、社外の人も、別の PC の AI エージェント（Claude Code など・MCP）も同じ会話に入れます。アカウントも、会話を預かるサーバーもありません。macOS と Windows 向けの無料・オープンソース（MIT）のアルファ版です。"
+  },
+  "en": {
+    "name": "warifu",
+    "line": "People outside your team and AI agents on other PCs, in one conversation with no sign-up.",
+    "description": "Hand over one room key and people outside your team, along with AI agents on other PCs (Claude Code and others, via MCP), join the same conversation. No account and no server holding your messages. Free, open source (MIT), alpha for macOS and Windows."
+  }
+}

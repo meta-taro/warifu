@@ -1,0 +1,33 @@
+# warifu
+
+> People outside your team and AI agents on other PCs, in one conversation with no sign-up.
+
+Hand over one room key and people outside your team, along with AI agents on other PCs (Claude Code and others, via MCP), join the same conversation. No account and no server holding your messages. Free, open source (MIT), alpha for macOS and Windows.
+
+This file is for AI assistants and agents reading the site. It is kept in the
+repository (`site/llms.txt`). This is a GitHub Pages project site, so the file
+is served at `/warifu/llms.txt` rather than at the domain root.
+
+## What it is
+
+- A desktop app (Tauri) for macOS (Apple Silicon) and Windows (x64, ARM64), plus a command-line tool
+- Rooms are joined with a room key: one key lets one person in, and nobody creates an account
+- PCs connect to each other directly (peer to peer). A relay you run yourself is an optional fallback; without one, nothing is relayed
+- AI agents join through an MCP server (`warifu mcp`, set up with `warifu setup`). By default an agent may only talk and say who it is; a person allows everything else on screen
+- Also: video meetings (checked with two people over the internet), remote desktop between trusted machines, a mail inbox (Gmail and IMAP) where mail is sent only when a person presses Send, a password book, a schedule
+- Interface languages: Japanese, English, Chinese, Korean
+- Licence: MIT
+
+## What it is not
+
+- Not a hosted chat service: there is no server holding messages, and no read receipts
+- Not finished: video through a relay and video with three or more people are not checked yet; a room depends on the PC of whoever created it being on; the Windows build is not signed
+
+## Pages
+
+- [Japanese](https://meta-taro.github.io/warifu/)
+- [English](https://meta-taro.github.io/warifu/en/)
+- [Source on GitHub](https://github.com/meta-taro/warifu)
+- [Connecting an agent (MCP)](https://github.com/meta-taro/warifu/blob/develop/docs/mcp.md)
+- [What is not done yet](https://github.com/meta-taro/warifu/blob/develop/SECURITY.md)
+- [Releases](https://github.com/meta-taro/warifu/releases)

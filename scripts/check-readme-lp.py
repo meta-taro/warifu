@@ -28,9 +28,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 READMES = [ROOT / "README.md", ROOT / "README.ja.md"]
-LP = ROOT / "site" / "index.html"
+LPS = [ROOT / "site" / "index.html", ROOT / "site" / "en" / "index.html"]
 
-# LP の script が配る物を探す形（site/index.html の「探す」と同じにする）
+# LP の script が配る物を探す形（site/page.js の「探す」と同じにする）
 ASSET_PATTERNS = {
     ".dmg": re.compile(r"\.dmg$"),
     "_x64-setup.exe": re.compile(r"_x64-setup\.exe$"),
@@ -115,7 +115,8 @@ def main(argv: list[str]) -> int:
     tag = argv[argv.index("--assets-from") + 1] if "--assets-from" in argv else None
 
     docs = {p: visible_md(p.read_text(encoding="utf-8")) for p in READMES}
-    docs[LP] = visible_html(LP.read_text(encoding="utf-8"))
+    for lp in LPS:
+        docs[lp] = visible_html(lp.read_text(encoding="utf-8"))
 
     bad = check_versions(version, docs) + check_images(docs) + check_changelog(version)
     if tag:

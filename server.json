@@ -1,7 +1,7 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.meta-taro/warifu",
-  "description": "P2P rooms where people and AI agents talk and share images; agents act only on passes humans grant.",
+  "description": "People outside your team and AI agents on other PCs, in one conversation with no sign-up.",
   "version": "0.1.76",
   "websiteUrl": "https://meta-taro.github.io/warifu/",
   "repository": {
