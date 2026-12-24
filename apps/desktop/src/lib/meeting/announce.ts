@@ -57,6 +57,11 @@ export type 会話行 = {
   /** 人の発言ではなく、会議からの知らせか。 */
   system?: true;
   /**
+   * **入退の行なら、誰の何か**（12-25）。描くときに今の名で組み直すために持つ。
+   * 入室の行は名乗りより先に組まれるので、字のままだと「名無しさん が入りました」が残る
+   */
+  入退?: { 種類: 出来事; 鍵: string };
+  /**
    * この PC のこの機械から出た発言か（同じエージェントの AI）。
    *
    * **人の発言と見分けが付く必要がある。**見分けが付かないと、
@@ -153,13 +158,32 @@ export function 入退室の知らせ(
   種類: 出来事,
   who: string,
   t: (key: 'joined' | 'left' | 'lost', values: { who: string }) => string,
+  鍵?: string,
 ): 会話行 {
   return {
     who: '',
     body: t(文言の鍵[種類], { who }),
     mine: false,
     system: true,
+    ...(鍵 ? { 入退: { 種類, 鍵 } } : {}),
   };
+}
+
+/**
+ * **入退の行を、今の名で描く**（12-25）。名簿・連絡先と同じ名にそろえる。
+ *
+ * 今の名が分からない（名無しのまま）ときと、誰の行か持っていない古い行は、組んだときの字のまま。
+ */
+export function 入退の行を今の名で(
+  行: 会話行,
+  名簿: Readonly<Record<string, string>>,
+  名無し: string,
+  t: (key: 'joined' | 'left' | 'lost', values: { who: string }) => string,
+): string {
+  if (!行.入退) return 行.body;
+  const 今の名 = 名簿[行.入退.鍵];
+  if (!今の名 || 今の名 === 名無し) return 行.body;
+  return t(文言の鍵[行.入退.種類], { who: 今の名 });
 }
 
 /**

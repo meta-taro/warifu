@@ -10,7 +10,7 @@
 
   import { 送り方 } from '$lib/ui/motion';
   import { 閉じ込める } from '$lib/ui/trap';
-  import { 送ってよい, 差出人の顔, type 会話行 } from '$lib/meeting/announce';
+  import { 送ってよい, 差出人の顔, 入退の行を今の名で, type 会話行 } from '$lib/meeting/announce';
   import { 人の名を言い換える, エージェントの名を言い換える, エージェントの札, 行の差出人名, 今のエージェントの札 } from './name';
   import { 話し手の場所 } from './speaker-place.svelte';
   import { 行の顔の画 } from './peer-face';
@@ -909,7 +909,7 @@
       {:else if line.system}
         <!-- **会議からの知らせ**は吹き出しにしない。真ん中に小さく -->
         <p class="line system">
-          {#if 時刻の札(line)}<span class="at">{時刻の札(line)}</span>{/if}{line.body}
+          {#if 時刻の札(line)}<span class="at">{時刻の札(line)}</span>{/if}{入退の行を今の名で(line, 画面での名簿, t('contacts.noname'), (k, v) => format(t(`chat.${k}`), { who: 見せる名(v.who) }))}
         </p>
       {:else}
         <!-- **この機械から出た発言は右、ほかの機械からは左**（0.1.36）。

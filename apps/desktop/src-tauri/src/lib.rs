@@ -3825,22 +3825,34 @@ fn 汲む(
                         from, 名前, 紹介, ..
                     } = &notice
                     {
-                        if *from != peer {
-                            記録!("受信: 名乗りが経路の相手と違う。捨てた");
+                        // **主催ごしの名乗りも通す**（12-25）。ルームは星形で、客どうしは繋がっていない。
+                        // 直接の線の分だけ受けていたので、同じ客が主催からは「〇〇 の中の人」、
+                        // ほかの客からは「名無しさん」と 2 通りに見えていた。確かめは文字と同じ
+                        let meeting = notice.meeting();
+                        let 部屋の主催 = 主催たち.lock().await.get(&meeting).copied();
+                        if !roster_sync::配られた発言を通すか(from, &peer, &me, 部屋の主催.as_ref()) {
+                            記録!("受信: 名乗りの差出人が経路の相手と違う。捨てた");
                             continue;
                         }
                         記録!(
-                            "受信: 名乗り（{} / 名前 {} 文字・紹介 {} 文字）",
-                            短く(&key_to_string(peer)),
+                            "受信: 名乗り（{} / 名前 {} 文字・紹介 {} 文字{}）",
+                            短く(&key_to_string(*from)),
                             名前.chars().count(),
-                            紹介.chars().count()
+                            紹介.chars().count(),
+                            if *from == peer { "" } else { "・主催ごし" }
                         );
                         // **エージェントへ渡す差出人にも使う**（11-20・`claimed`）
-                        claimed::控える(&key_to_string(peer), 名前);
+                        claimed::控える(&key_to_string(*from), 名前);
                         let _ = app.emit(
                             EVENT_CLAIMED,
-                            (key_to_string(peer), 名前.clone(), 紹介.clone()),
+                            (key_to_string(*from), 名前.clone(), 紹介.clone()),
                         );
+                        // **主催は、ほかの面々へそのまま配る**（差出人は書き換えない・顔と同じ）
+                        if conferences.lock().await.contains_key(&meeting)
+                            && roster_sync::主催か(部屋の主催.as_ref(), &me)
+                        {
+                            他へ配る(&outbound, peer, &notice).await;
+                        }
                         continue;
                     }
                     // **ルームの名前**（0.1.28）。主催なら、ほかの人へ配り直す
@@ -4189,9 +4201,17 @@ fn 汲む(
                                 &events,
                             )
                                 .then(|| (c.id(), 名簿の写し(c), c.members().to_vec()));
+                            // **入った人へ、先に居る人の名乗りを渡す**（12-25）。名乗りは入るときに 1 回送るだけなので、
+                            // 後から入った客は、先に居る客の名を知る道が無く「名無しさん」と出していた
+                            let 名乗りを渡す = (matches!(notice, Notice::Join { .. })
+                                && roster_sync::主催か(この部屋の主催.as_ref(), &me))
+                                .then(|| (c.id(), c.members().to_vec()));
                             drop(棚);
                             if let Some((部屋, 名簿, 面々)) = 配る {
                                 名簿を配る(&outbound, peer, me, 部屋, 名簿, &面々).await;
+                            }
+                            if let Some((部屋, 面々)) = 名乗りを渡す {
+                                先に居る人の名乗りを渡す(&mut channel, 部屋, &面々, peer, me).await;
                             }
                         }
                         Err(e) => {
@@ -4641,6 +4661,31 @@ pub(crate) async fn 主催が呼び戻した名簿を配る(bridge: &Bridge, 部
 ///
 /// 入った本人（`言った人`）にはここでは配らない —— 入った知らせを受けた所で、先に渡している（0.1.60）。
 /// 届かない相手で止めない。
+/// **入った人へ、先に居る人の名乗りを、主催から渡す**（12-25）。差出人は名乗った本人のまま
+/// （受け手は「線の相手が主催」の分として通す）。控えの無い人は送らない。
+async fn 先に居る人の名乗りを渡す(
+    channel: &mut Channel,
+    部屋: MeetingId,
+    面々: &[PublicKey],
+    入った人: PublicKey,
+    me: PublicKey,
+) {
+    for 人 in 面々.iter().filter(|k| **k != me && **k != 入った人) {
+        let Some(名前) = claimed::引く(&key_to_string(*人)) else {
+            continue;
+        };
+        let 知らせ = Notice::Profile {
+            meeting: 部屋,
+            from: *人,
+            名前,
+            紹介: String::new(),
+        };
+        if let Ok(intent) = 知らせ.to_intent() {
+            let _ = channel.send(&intent).await;
+        }
+    }
+}
+
 async fn 名簿を配る(
     outbound: &Arc<Mutex<HashMap<[u8; 32], mpsc::Sender<Notice>>>>,
     言った人: PublicKey,
@@ -6360,6 +6405,7 @@ pub fn run() {
             profile::clear_avatar,
             profile::avatar_bytes,
             peer_face::peer_faces,
+            claimed::claimed_names,
             send_to_contact,
             voice::agent_voice_set,
             voice::agent_voice_take,

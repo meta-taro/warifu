@@ -40,6 +40,24 @@ pub fn 引く(鍵: &str) -> Option<String> {
     名乗りの棚.lock().ok()?.get(鍵).cloned()
 }
 
+/// **控えた名乗りをすべて**（画面を読み直したときに、名簿の名を戻すため・12-25）。
+#[must_use]
+pub fn 全部() -> Vec<(String, String)> {
+    名乗りの棚
+        .lock()
+        .map(|棚| 棚.iter().map(|(k, v)| (k.clone(), v.clone())).collect())
+        .unwrap_or_default()
+}
+
+/// **画面を読み直したときに、相手の名乗りを渡す**（12-25）。
+///
+/// 画面は届いた名乗りを覚えているだけなので、Ctrl+R のあとは名簿が「名無しさん」に戻り、
+/// 会話の欄の名と食い違っていた。本体の控えから戻す。
+#[tauri::command]
+pub fn claimed_names() -> Vec<(String, String)> {
+    全部()
+}
+
 /// 相手が書いた名を、行に載せてよい形にする（区切りの字を空白に・前後の空白を落とす・長さを切る）。
 fn 整える(名前: &str) -> String {
     let 字: String = 名前
@@ -100,6 +118,17 @@ mod tests {
     fn どちらも無ければ_鍵のまま() {
         assert_eq!(人の差出人(&[], None, 鍵), 鍵);
         assert_eq!(人の差出人(&[], Some("  "), 鍵), 鍵);
+    }
+
+    #[test]
+    fn 画面を読み直したら_控えた名乗りを全部渡し_取り下げた名乗りは渡さない() {
+        // 12-25：画面は届いた名乗りを覚えているだけで、読み直すと名簿が「名無しさん」に戻っていた
+        控える("試しの鍵全部1", "Mac mini の中の人");
+        控える("試しの鍵全部2", "経理の人");
+        控える("試しの鍵全部2", "");
+        let 全 = claimed_names();
+        assert!(全.contains(&("試しの鍵全部1".to_owned(), "Mac mini の中の人".to_owned())));
+        assert!(!全.iter().any(|(k, _)| k == "試しの鍵全部2"));
     }
 
     #[test]

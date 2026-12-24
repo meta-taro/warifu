@@ -490,6 +490,8 @@ export interface PeerFace {
 
 /** **置いてある相手の顔をすべて**読む（0.1.53）。立ち上げたときに読み、以後は {@link EVENT_PEER_FACE} で直す。 */
 export const peerFaces = () => invoke<PeerFace[]>('peer_faces');
+/** 本体が控えた相手の名乗り（鍵・名）。画面を読み直したときに名簿の名を戻す（12-25）。 */
+export const claimedNames = () => invoke<[string, string][]>('claimed_names');
 
 /** プロフィールを書く。**名前も紹介も空にすると、その 1 人ぶんを消す。** */
 export const setProfile = (who: string, name: string, bio: string) =>
