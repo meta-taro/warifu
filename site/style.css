@@ -148,6 +148,19 @@ img {
   font-size: 17px;
   color: var(--text-secondary);
 }
+/* 頭の 3 つの理由。見出しのすぐ次に読む所なので、言い切りの太字だけ本文より濃くする */
+.why3 {
+  margin: 20px 0 0;
+  padding: 0 0 0 1.4em;
+  font-size: 15px;
+  color: var(--text-secondary);
+}
+.why3 li + li {
+  margin-top: 8px;
+}
+.why3 b {
+  color: var(--text-primary);
+}
 .cta {
   margin-top: 32px;
 }
@@ -189,6 +202,9 @@ img {
   border-radius: 12px;
   box-shadow: var(--shot-shadow);
   background: var(--bg-subtle);
+}
+.shot.wide {
+  margin-top: 28px;
 }
 .shot figcaption {
   margin-top: 12px;
