@@ -694,7 +694,7 @@ room.look.number	Number	番号	编号	번호		ルームを口で呼ぶための�
 room.look.number.hint	e.g. 3	例：3	例：3	예: 3				
 room.look.reset	Reset icon, color and number	アイコン・色・番号を元に戻す	恢复默认图标、颜色和编号	아이콘·색·번호를 원래대로				
 room.look.shared	Everyone in the room sees the same mark.	ルームの全員に、同じ印で見えます。	房间里的所有人都会看到同样的标记。	방에 있는 모두에게 같은 표시로 보입니다.	★	変えると相手の画面でも変わることを言う文。「自分だけ」と読める訳にしない		
-room.manage	This room (invite, name, leave)	このルーム（人を呼ぶ・名前・抜ける）	这个房间（邀请・名称・退出）	이 룸（초대・이름・나가기）				
+room.manage	Room settings (name, agents, leave)	このルームの設定（名前・エージェント・抜ける）	房间设置（名称・代理・退出）	룸 설정（이름・에이전트・나가기）				
 room.members.some	People are here.	人が入っています。	有人在。	사람이 있습니다.				
 room.mine	you set this up	あなたが建てた	你建的	내가 만든 룸				
 room.name	Room name	ルームの名前	房间名	방 이름				
