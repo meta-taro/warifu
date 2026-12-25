@@ -8,6 +8,7 @@
   // **判断はここに置かない。**並びは `list.ts`、押せるかは `actions.ts` が決める。
 
   import type { Locale } from '$lib/i18n/locales';
+  import RoomSeats from './RoomSeats.svelte';
   import { MESSAGES, format, type MessageKey } from '$lib/i18n/messages';
   import { 鍵の頭 } from '$lib/meeting/names';
   import Icon, { type IconName } from '$lib/ui/Icon.svelte';
@@ -104,6 +105,11 @@
     ルームの扱いたち?: Record<string, number>;
     /** 主催がエージェントの扱いを決める。 */
     ルームの扱いを決める?: (id: string, 扱い: number) => void;
+    /** この PC にいまつながっているエージェント（呼び方）。 */
+    この機械の席たち?: string[];
+    /** そのルームに連れて入るエージェント。`null` は全部。 */
+    連れて入る席を読む?: (id: string) => Promise<string[] | null>;
+    連れて入る席を決める?: (id: string, 選び: string[] | null) => Promise<void>;
     /**
      * そのルームを抜ける。
      *
@@ -178,6 +184,9 @@
     ルームに名前を付ける = () => {},
     ルームの扱いたち = {},
     ルームの扱いを決める = () => {},
+    この機械の席たち = [],
+    連れて入る席を読む,
+    連れて入る席を決める,
     みんなの印 = {},
     印を決める = () => {},
     ルームを抜ける = () => {},
@@ -1082,6 +1091,9 @@
           {/if}
         </div>
         <p class="hint">{t(相手.主催か ? 'room.rule.hint.host' : 'room.rule.hint.guest')}</p>
+        {#if 部屋id && 連れて入る席を読む && 連れて入る席を決める}
+          <RoomSeats {locale} {部屋id} つながっている={この機械の席たち} 読む={連れて入る席を読む} 決める={連れて入る席を決める} />
+        {/if}
         {/each}
         <!-- **抜ける口を置く。**入ったら出られないルームにしない -->
         <div class="tail">

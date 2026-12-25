@@ -725,6 +725,12 @@ room.rule.label	Agents in this room	このルームのエージェント	这个�
 room.rule.mention	Answer only when named	名指しにだけ答える	只在被点名时回答	이름이 불렸을 때만 답하기		エージェントの扱いの選択肢：@名前 で呼ばれた発言への返信だけ流せる。		
 room.rule.normal	Talk normally	ふつうに話す	正常发言	평소대로 말하기		エージェントの扱いの選択肢：これまでどおり話す。		
 room.rule.read	Read only (no posts)	読むだけ（話さない）	只读（不发言）	읽기만（말하지 않음）		エージェントの扱いの選択肢：エージェントは発言を流せない。		
+room.seats.all	Bring every agent on this PC	この PC のエージェントを全部連れて入る	把这台电脑的代理全部带进来	이 PC의 에이전트를 모두 데려오기		全部の席を入れるかの切り替え。		
+room.seats.failed	Could not save. The previous choice stays.	書けませんでした。前の選びのままです。	无法保存。保持之前的选择。	저장하지 못했습니다. 이전 선택 그대로입니다.		選びを保存できなかったとき。		
+room.seats.hint	Agents you leave out get none of this room's messages or member list. In a room with people from outside, choose only the agents for that work.	選ばなかったエージェントには、このルームの発言も名簿も渡りません。社外の人のルームでは、その仕事のエージェントだけを選んでください。	没有选择的代理收不到这个房间的发言和名单。有外部人员的房间，请只选择负责这项工作的代理。	선택하지 않은 에이전트에게는 이 룸의 발언도 명단도 전달되지 않습니다. 외부 사람이 있는 룸에서는 그 일을 맡은 에이전트만 선택하세요.		選ばなかった席には何も渡らないこと。社外の人の部屋で使うときの勧め。		
+room.seats.label	Agents brought into this room	このルームに連れて入るエージェント	带进这个房间的代理	이 룸에 데려오는 에이전트		部屋の設定の見出し。この PC のどのエージェント（席）をこの部屋に入れるか。		
+room.seats.none	No agents are connected to this PC.	この PC につながっているエージェントはいません。	这台电脑没有连接的代理。	이 PC에 연결된 에이전트가 없습니다.		この PC にエージェントが 1 つもつながっていないとき。		
+room.seats.offline	 (not connected now)	（いまつながっていない）	（现在未连接）	 (지금 연결되지 않음)		選んであるが、いまつながっていない席の名前の後ろに付ける。		
 roster.capacity	{current} / {capacity}	{current} / {capacity}	{current} / {capacity}	{current} / {capacity}				
 roster.groups	Groups (call with @)	組（@ で呼べる）	分组（可用 @ 呼叫）	그룹 (@로 부르기)				
 roster.host	Host	主催	主持人	호스트		名簿で、ルームを建てた人に付く札。		

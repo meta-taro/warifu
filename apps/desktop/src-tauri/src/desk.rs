@@ -186,6 +186,11 @@ static 直近の発言: Mutex<Vec<(u64, FromDesk)>> = Mutex::new(Vec::new());
 /// 画面は呼び方で行を分けているので、**2 人が 1 行に潰れる**（特定の 1 人だけに
 /// 聞くことが成り立たなくなる・2026-09-08）。
 /// **後から来たほうに番号を振る** —— 先に居るほうの名前を変えない。
+/// その線の席の呼び方（名乗ったあと）。連れて入る席の控えは、この名で引く。
+fn 席の呼び方(エージェント: u64) -> Option<String> {
+    エージェントたち.lock().ok()?.get(&エージェント).cloned()
+}
+
 fn エージェントにつながれる(エージェント: u64, 呼び方: &str) {
     let mut 棚 = エージェントたち.lock().expect("毒されていない");
     let 使われている = |名: &str, 棚: &BTreeMap<u64, String>| {
@@ -453,6 +458,11 @@ async fn 座らせる(app: AppHandle, 一本: Box<dyn warifu_desk::一本>) {
                         Ok((_, FromDesk::組が変わった { .. })) if !聞き方.組 => continue,
                         // **使い道の知らせも、聞くと言った口にだけ**（0.1.69）。同じ理由
                         Ok((_, FromDesk::使い道が変わった { .. })) if !聞き方.使い道 => continue,
+                        Ok((_, 一つ))
+                            if !crate::room_seats::この席に渡すか(&一つ, 席の呼び方(自分).as_deref()) =>
+                        {
+                            continue;
+                        }
                         Ok((_, 一つ)) => {
                             let 一つ = 任されを落とすか(部屋を落とすか(一つ, 聞き方.部屋), 聞き方.任され);
                             if 口.送る(&一つ.書く()).await.is_err() {
@@ -668,7 +678,7 @@ async fn 画像を流す(
     let id = *id;
     画像の番号を控える(id, 知らせ.as_ref());
     let _ = bridge.desk.send((出所, 行));
-    let mut 届いた = 届いた先を並べる(出所);
+    let mut 届いた = 届いた先を並べる(出所, 流す先.map(|m| m.to_string()).as_deref());
     let (Some(meeting), Some(知らせ)) = (流す先, 知らせ) else {
         届けた(id, 届いた.clone());
         return Ok((id, 名札で並べる(&届いた), None));
@@ -823,7 +833,12 @@ async fn 応じる(
             // 「これまでの会話をもらってから、以後を聞く」と言っている形にする）
             let 過去 = {
                 let 棚 = 直近の発言.lock().expect("毒されていない");
-                過去に見出しを付ける(過去を選ぶ(&棚, どこから), &日付つき時刻())
+                let 席 = 席の呼び方(自分);
+                let 選んだ過去: Vec<FromDesk> = 過去を選ぶ(&棚, どこから)
+                    .into_iter()
+                    .filter(|行| crate::room_seats::この席に渡すか(行, 席.as_deref()))
+                    .collect();
+                過去に見出しを付ける(選んだ過去, &日付つき時刻())
             };
             if !過去.is_empty() {
                 記録!(
@@ -839,6 +854,10 @@ async fn 応じる(
             // **居る部屋の組を渡す**（0.1.67）。口は控えて、`@組` で呼ばれたかの見分けに使う
             if 組も聞く {
                 for 行 in 居る部屋の組(app).await {
+                    if !crate::room_seats::この席に渡すか(&行, 席の呼び方(自分).as_deref())
+                    {
+                        continue;
+                    }
                     if 口.送る(&行.書く()).await.is_err() {
                         return Ok(());
                     }
@@ -847,6 +866,10 @@ async fn 応じる(
             // **居る部屋の使い道を渡す**（0.1.69）。口は控えて、次の chat_read の頭に 1 回出す
             if 使い道も聞く {
                 for 行 in 居る部屋の使い道(app).await {
+                    if !crate::room_seats::この席に渡すか(&行, 席の呼び方(自分).as_deref())
+                    {
+                        continue;
+                    }
                     if 口.送る(&行.書く()).await.is_err() {
                         return Ok(());
                     }
@@ -1102,7 +1125,9 @@ async fn 応じる(
             Ok(())
         }
         // **急ぎ（汽笛）で相手を呼ぶ**（0.1.77）。札（chat.send）は MCP 側が見る
-        ToDesk::急ぎ { 相手, 用件, 秒 } => {
+        ToDesk::急ぎ {
+            相手, 用件, 秒
+        } => {
             let 待つ秒 = 秒.unwrap_or(既定の待ち秒).min(warifu_desk::札を待てる秒);
             let 結果 = crate::urgent::頼む(app, &相手, 用件, 待つ秒).await;
             let _ = 口.送る(&FromDesk::急ぎ { 結果 }.書く()).await;
@@ -1280,8 +1305,10 @@ async fn 応じる(
             let 見ている = crate::いま見ているルーム(&bridge.いまのルーム)
                 .await
                 .map(|m| m.to_string());
+            let 席 = 席の呼び方(自分).unwrap_or_else(|| 呼び方(名乗り.as_deref()));
             let 部屋 = 並び
                 .into_iter()
+                .filter(|r| crate::room_seats::連れて入っているか(&r.id, &席))
                 .map(|r| warifu_desk::部屋の行 {
                     名前: 名前たち.get(&r.id).cloned(),
                     印: Some(crate::room_look::言い方(&r.id, 印たち.get(&r.id))),
@@ -1582,7 +1609,8 @@ async fn 応じる(
         }
         // **ファイルを送る・並べる・置く**（M8・12-25）。送る・置くは札を使い切る（毎回人が押す）
         ToDesk::ファイルを送る { 道, 部屋, 宛 } => {
-            let 返事 = ファイルを送る(app, &道, 部屋.as_deref(), 宛.as_deref(), 名乗り.clone()).await;
+            let 返事 =
+                ファイルを送る(app, &道, 部屋.as_deref(), 宛.as_deref(), 名乗り.clone()).await;
             let _ = 口.送る(&返事.書く()).await;
             Ok(())
         }
@@ -1681,7 +1709,9 @@ async fn 応じる(
             for id in &番号たち {
                 返したと控える(自分, *id);
             }
-            let 数 = 名札.map_or(0, |名札| crate::ack::エージェントが番号で読んだ(app, &番号たち, &名札));
+            let 数 = 名札.map_or(0, |名札| {
+                crate::ack::エージェントが番号で読んだ(app, &番号たち, &名札)
+            });
             let _ = 口.送る(&FromDesk::受けを返した { 数 }.書く()).await;
             Ok(())
         }
@@ -2112,6 +2142,17 @@ async fn 扱いで断るか(
         Some(m) => m,
         None => crate::いま見ているルーム(&app.state::<Bridge>().いまのルーム).await?,
     };
+    if let Some(名札) = エージェントたち
+        .lock()
+        .ok()
+        .and_then(|棚| 棚.get(&自分).cloned())
+        && !crate::room_seats::連れて入っているか(&部屋.to_string(), &名札)
+    {
+        return Some(
+            "この席は、このルームに連れて入っていません。連れて入るかは、この PC の人が画面で選びます"
+                .to_owned(),
+        );
+    }
     let 扱い = crate::room_rule::扱い(&部屋.to_string());
     if 扱い == warifu_meeting::エージェントの扱い::ふつう {
         return None;
@@ -2502,7 +2543,7 @@ pub(crate) async fn 流す(
     let _ = bridge.desk.send((出所, 行));
 
     // **誰に届いたか。**規則は `届いた先を並べる` に 1 か所だけ置く
-    let mut 届いた = 届いた先を並べる(出所);
+    let mut 届いた = 届いた先を並べる(出所, 流す先.map(|m| m.to_string()).as_deref());
 
     let Some(meeting) = 流す先 else {
         // 会議が無くても、**この PC の人には届いている。**失敗にしない
@@ -3134,8 +3175,11 @@ async fn 部屋の顔ぶれ(
     {
         顔ぶれ.push((Some(me.clone()), 名.trim().to_owned()));
     }
+    let 部屋の札 = 部屋.to_string();
     for 名札 in エージェントたち.lock().expect("毒されていない").values() {
-        顔ぶれ.push((None, 名札.clone()));
+        if crate::room_seats::連れて入っているか(&部屋の札, 名札) {
+            顔ぶれ.push((None, 名札.clone()));
+        }
     }
     let 連絡先 = 連絡先の組();
     for k in 面々.iter().filter(|k| **k != me) {
@@ -3480,6 +3524,8 @@ async fn 鍵で入る(app: &AppHandle, 鍵: &str, 誰: &str) -> FromDesk {
                 .get(&会議)
                 .map(|k| crate::短く(&crate::key_to_string(*k)))
                 .unwrap_or_default();
+            // 鍵で入ったのはこの席なので、この席は連れて入る
+            crate::room_seats::席を足す(&会議.to_string(), 誰);
             crate::notify::エージェントが入ったと知らせる(app, 誰, &主催);
             FromDesk::入った {
                 ルーム: 会議.to_string(),
@@ -3651,12 +3697,15 @@ const ルームの相手: &str = "ルームの相手";
 ///
 /// **棚には生の名乗りを置く。**名札（画面に出す名前）は人が書き換えると変わるので、
 /// これで照合すると**あとから既読が外れる**（D76）。
-fn 届いた先を並べる(出所: u64) -> Vec<String> {
+fn 届いた先を並べる(出所: u64, 部屋: Option<&str>) -> Vec<String> {
     let 他のエージェントの名: Vec<String> = エージェントたち
         .lock()
         .expect("毒されていない")
         .iter()
         .filter(|(エージェント, _)| **エージェント != 出所)
+        .filter(|(_, 名)| {
+            部屋.is_none_or(|部屋| crate::room_seats::連れて入っているか(部屋, 名))
+        })
         .map(|(_, 名)| 名.clone())
         .collect();
     let mut 届いた = vec![画面.to_owned()];
@@ -5498,11 +5547,11 @@ mod tests {
         エージェントにつながれる(1, "A のエージェント");
         エージェントにつながれる(2, "B のエージェント");
 
-        let 届く先 = 届いた先を並べる(1);
+        let 届く先 = 届いた先を並べる(1, None);
         // **画面（人）は必ず 1 つとして並べる。**「2 人」だけでは誰に届いたか分からない
         assert_eq!(届く先, vec![画面.to_owned(), "B のエージェント".to_owned()]);
 
-        let 逆 = 届いた先を並べる(2);
+        let 逆 = 届いた先を並べる(2, None);
         assert_eq!(逆, vec![画面.to_owned(), "A のエージェント".to_owned()]);
     }
 
@@ -5512,7 +5561,7 @@ mod tests {
         // ほかのエージェントが居ないことは、ここで分かる形にする
         let _順 = 一つずつ();
         エージェントにつながれる(1, "A のエージェント");
-        assert_eq!(届いた先を並べる(1), vec![画面.to_owned()]);
+        assert_eq!(届いた先を並べる(1, None), vec![画面.to_owned()]);
     }
 
     #[test]
@@ -5523,7 +5572,7 @@ mod tests {
         エージェントにつながれる(1, "A のエージェント");
         エージェントにつながれる(2, "B のエージェント");
         assert_eq!(
-            届いた先を並べる(この機械の外),
+            届いた先を並べる(この機械の外, None),
             vec![
                 画面.to_owned(),
                 "A のエージェント".to_owned(),

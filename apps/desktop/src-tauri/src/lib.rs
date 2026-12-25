@@ -151,6 +151,7 @@ mod room_look;
 mod room_name;
 mod room_purpose;
 mod room_rule;
+mod room_seats;
 mod speaker_place;
 #[cfg(test)]
 mod room_sim;
@@ -1655,6 +1656,17 @@ async fn connect(app: AppHandle, bridge: State<'_, Bridge>, invite: String) -> A
 }
 
 /// **誰の頼みで入るか**（0.1.30）。人が［入る］を押したのか、札を持つエージェントか。
+/// いま入っているか、帰り道に控えてあるルームか。そういうルームは前と同じく全部の席のまま
+async fn 前から入っていたルームか(bridge: &Bridge, meeting: MeetingId) -> bool {
+    if bridge.conferences.lock().await.contains_key(&meeting) {
+        return true;
+    }
+    let id = meeting.to_string();
+    warifu_vault::Vault::default_location()
+        .and_then(|v| v.rejoins())
+        .is_ok_and(|並び| 並び.iter().any(|(部屋, _)| *部屋 == id))
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum 誰が入れるか {
     /// 人が画面で押した。**入った先を見る・主催を知り合いにする・帰り道を残す。**
@@ -1689,6 +1701,10 @@ pub(crate) async fn 会議キーで入る(
         });
     }
     記録!("入室: 会議キーを読んだ（宛先 {}）", 短く(&address));
+    // 名乗りや顔を送るより前に決める。入ってから決めると、その間に席の顔が相手へ出る
+    if !前から入っていたルームか(bridge, meeting).await {
+        room_seats::新しく入った(&meeting.to_string());
+    }
 
     // **呼ぶ前に窓を見る**（2026-09-18）。
     //
@@ -6371,6 +6387,8 @@ pub fn run() {
             set_room_look,
             room_rule::room_rules,
             room_rule::set_room_rule,
+            room_seats::room_seats,
+            room_seats::set_room_seats,
             room_purpose::room_purposes,
             room_purpose::set_room_purpose,
             postbox::postbox,

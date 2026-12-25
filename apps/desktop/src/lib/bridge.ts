@@ -722,6 +722,9 @@ export const roomRules = () => invoke<Record<string, number>>('room_rules');
 
 /** 主催がエージェントの扱いを決める。**主催でなければ断られる。**居る人みんなへ渡る。 */
 export const setRoomRule = (id: string, rule: number) => invoke<void>('set_room_rule', { id, rule });
+/** そのルームに連れて入るエージェント（`null` は全部）。 */
+export const roomSeats = (room: string) => invoke<string[] | null>('room_seats', { room });
+export const setRoomSeats = (room: string, seats: string[] | null) => invoke<void>('set_room_seats', { room, seats });
 
 /** **ルームごとの使い道**（ルーム id → 文・0.1.69）。主催も客も、居る部屋の使い道を控えている。 */
 export const roomPurposes = () => invoke<Record<string, string>>('room_purposes');

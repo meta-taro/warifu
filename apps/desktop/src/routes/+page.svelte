@@ -250,6 +250,8 @@
     type RoomLook,
     roomRules,
     setRoomRule,
+    roomSeats,
+    setRoomSeats,
     EVENT_ROOM_RULE,
     roomPurposes,
     setRoomPurpose,
@@ -5161,6 +5163,11 @@
         ルームに名前を付ける={ルームに名前を付ける}
         ルームの扱いたち={ルームの扱いたち}
         ルームの扱いを決める={ルームの扱いを決める}
+        この機械の席たち={この機械のAIたち}
+        連れて入る席を読む={(id) => roomSeats(id)}
+        連れて入る席を決める={async (id, 選び) => {
+          await setRoomSeats(id, 選び);
+        }}
         ルームを抜ける={(id) => void ルームを抜ける(id)}
         鍵を渡す={(相手) => void その人に鍵を渡す(相手)}
         ルームに呼ぶ={(id) => void ルームに呼ぶ(id)}

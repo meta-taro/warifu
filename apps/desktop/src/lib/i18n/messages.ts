@@ -647,6 +647,12 @@ export type MessageKey =
   | 'room.rule.read'
   | 'room.rule.hint.host'
   | 'room.rule.hint.guest'
+  | 'room.seats.label'
+  | 'room.seats.all'
+  | 'room.seats.none'
+  | 'room.seats.offline'
+  | 'room.seats.failed'
+  | 'room.seats.hint'
   | 'room.purpose.label'
   | 'room.purpose.close'
   | 'room.purpose.placeholder'
@@ -1660,6 +1666,12 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'room.rule.read': '読むだけ（話さない）',
     'room.rule.hint.host': '社外の人がいるルームでは「名指しにだけ答える」か「読むだけ」に。入っている人の割符が、その機械のエージェントの発言を止めます（0.1.51 以前の割符には効きません）。',
     'room.rule.hint.guest': 'エージェントの扱いは、ルームを建てた人が決めます。',
+    'room.seats.label': 'このルームに連れて入るエージェント',
+    'room.seats.all': 'この PC のエージェントを全部連れて入る',
+    'room.seats.none': 'この PC につながっているエージェントはいません。',
+    'room.seats.offline': '（いまつながっていない）',
+    'room.seats.failed': '書けませんでした。前の選びのままです。',
+    'room.seats.hint': '選ばなかったエージェントには、このルームの発言も名簿も渡りません。社外の人のルームでは、その仕事のエージェントだけを選んでください。',
     'room.purpose.label': 'ルームの使い道',
     'room.purpose.close': '閉じる',
     'room.purpose.placeholder': '例：見積の相談だけのルーム。朝の報告は「全機」のルームへ。PC-A は見積、PC-B は請求の担当。',
@@ -2574,6 +2586,12 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'room.rule.read': 'Read only (no posts)',
     'room.rule.hint.host': 'In rooms with people from outside, choose “Answer only when named” or “Read only”. Each member’s warifu stops its own agents from posting (warifu 0.1.51 or older ignores this).',
     'room.rule.hint.guest': 'The person who created this room decides how agents behave here.',
+    'room.seats.label': 'Agents brought into this room',
+    'room.seats.all': 'Bring every agent on this PC',
+    'room.seats.none': 'No agents are connected to this PC.',
+    'room.seats.offline': ' (not connected now)',
+    'room.seats.failed': 'Could not save. The previous choice stays.',
+    'room.seats.hint': 'Agents you leave out get none of this room\'s messages or member list. In a room with people from outside, choose only the agents for that work.',
     'room.purpose.label': 'Room purpose',
     'room.purpose.close': 'Close',
     'room.purpose.placeholder': 'e.g. Quote discussions only. Morning reports go to the "all machines" room. PC-A handles quotes, PC-B invoices.',
@@ -3485,6 +3503,12 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'room.rule.read': '只读（不发言）',
     'room.rule.hint.host': '有外部人员的房间，请选择“只在被点名时回答”或“只读”。每位成员的割符会阻止自己机器上的代理发言（0.1.51 及更早的割符不支持）。',
     'room.rule.hint.guest': '代理在此房间的行为由建房间的人决定。',
+    'room.seats.label': '带进这个房间的代理',
+    'room.seats.all': '把这台电脑的代理全部带进来',
+    'room.seats.none': '这台电脑没有连接的代理。',
+    'room.seats.offline': '（现在未连接）',
+    'room.seats.failed': '无法保存。保持之前的选择。',
+    'room.seats.hint': '没有选择的代理收不到这个房间的发言和名单。有外部人员的房间，请只选择负责这项工作的代理。',
     'room.purpose.label': '房间用途',
     'room.purpose.close': '关闭',
     'room.purpose.placeholder': '例如：只讨论报价。早报发到“全机”房间。PC-A 负责报价，PC-B 负责账单。',
@@ -4400,6 +4424,12 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
     'room.rule.read': '읽기만（말하지 않음）',
     'room.rule.hint.host': '외부 사람이 있는 룸에서는 \'이름이 불렸을 때만 답하기\'나 \'읽기만\'을 고르세요. 참여한 사람의 와리후가 자기 기기의 에이전트 발언을 막습니다（0.1.51 이하의 와리후에는 적용되지 않습니다）.',
     'room.rule.hint.guest': '에이전트의 행동은 룸을 만든 사람이 정합니다.',
+    'room.seats.label': '이 룸에 데려오는 에이전트',
+    'room.seats.all': '이 PC의 에이전트를 모두 데려오기',
+    'room.seats.none': '이 PC에 연결된 에이전트가 없습니다.',
+    'room.seats.offline': ' (지금 연결되지 않음)',
+    'room.seats.failed': '저장하지 못했습니다. 이전 선택 그대로입니다.',
+    'room.seats.hint': '선택하지 않은 에이전트에게는 이 룸의 발언도 명단도 전달되지 않습니다. 외부 사람이 있는 룸에서는 그 일을 맡은 에이전트만 선택하세요.',
     'room.purpose.label': '룸 용도',
     'room.purpose.close': '닫기',
     'room.purpose.placeholder': '예: 견적 상담 전용. 아침 보고는 「전체」 룸으로. PC-A는 견적, PC-B는 청구 담당.',
@@ -4787,6 +4817,18 @@ export const TRANSLATOR_NOTES: Partial<Record<MessageKey, string>> = {
     '主催に出す説明。社外の人がいる部屋で使う扱いと、古い版には効かないこと。',
   'room.rule.hint.guest':
     '主催でない人に出す説明。決めるのは部屋を建てた人。',
+  'room.seats.label':
+    '部屋の設定の見出し。この PC のどのエージェント（席）をこの部屋に入れるか。',
+  'room.seats.all':
+    '全部の席を入れるかの切り替え。',
+  'room.seats.none':
+    'この PC にエージェントが 1 つもつながっていないとき。',
+  'room.seats.offline':
+    '選んであるが、いまつながっていない席の名前の後ろに付ける。',
+  'room.seats.failed':
+    '選びを保存できなかったとき。',
+  'room.seats.hint':
+    '選ばなかった席には何も渡らないこと。社外の人の部屋で使うときの勧め。',
   'room.purpose.label':
     '部屋名の横の小さな印と、開いた札の題。主催が書く「この部屋で何を話すか」。',
   'room.purpose.close':

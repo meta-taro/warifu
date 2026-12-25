@@ -210,6 +210,8 @@ const ROOM_NAMES_HEADER: &str = "warifu-room-names-v1";
 pub const ROOM_NAMES_MAX: usize = 64;
 /// ルームでのエージェントの扱いのファイルの見出し（0.1.52）。
 const ROOM_RULES_HEADER: &str = "warifu-room-rules-v1";
+/// ルームごとに連れて入る席。1 欄目がルーム id、2 欄目から先が席の呼び方（席が無ければ 1 欄だけ）。
+const ROOM_SEATS_HEADER: &str = "warifu-room-seats-v1";
 /// 部屋の使い道（0.1.69）。2 欄（部屋の id・文）。文の改行と `\` は `\n`・`\\` に書き換えて 1 行に収める。
 const ROOM_PURPOSES_HEADER: &str = "warifu-room-purposes-v1";
 /// 端末の許可で送るメールの口の見出し（0.1.53）。
@@ -1163,6 +1165,86 @@ impl Vault {
             out.push_str(&format!("{id}\t{数}\n"));
         }
         self.write_private(&self.room_rules_path(), &out, "ルームの扱いを書く")
+    }
+
+    /// ルームごとに連れて入る席のファイル。
+    #[must_use]
+    pub fn room_seats_path(&self) -> PathBuf {
+        self.dir.join("room-seats.tsv")
+    }
+
+    /// **連れて入る席を選んだルーム**（id と席の呼び方）。行の無いルームは、全部の席を連れて入っている。
+    ///
+    /// # Errors
+    /// 見出しが違うとき [`Error::Malformed`]、読めないとき [`Error::Io`]。
+    pub fn room_seats(&self) -> Result<Vec<(String, Vec<String>)>, Error> {
+        let path = self.room_seats_path();
+        if !path.exists() {
+            return Ok(Vec::new());
+        }
+        let text = fs::read_to_string(&path).map_err(Error::io(&path, "連れて入る席を読む"))?;
+        let mut lines = text.lines();
+        let header = lines.next().unwrap_or_default().trim();
+        if header != ROOM_SEATS_HEADER {
+            return Err(Error::malformed(
+                &path,
+                format!("見出しが違います（{ROOM_SEATS_HEADER} を待っていました）"),
+            ));
+        }
+        Ok(lines
+            .filter_map(|行| {
+                let mut 欄 = 行.split('\t');
+                let id = 欄.next()?.trim();
+                (!id.is_empty()).then(|| {
+                    let 席 = 欄
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_owned);
+                    (id.to_owned(), 席.collect())
+                })
+            })
+            .collect())
+    }
+
+    /// ルームに連れて入る席を書く。`None` なら行を消す（全部の席に戻す）。
+    ///
+    /// # Errors
+    /// 読めない・書けないとき。
+    pub fn save_room_seats(&self, id: &str, 席: Option<&[String]>) -> Result<(), Error> {
+        let きれいに = |s: &str| -> String {
+            s.chars()
+                .filter(|c| !c.is_control())
+                .collect::<String>()
+                .trim()
+                .to_owned()
+        };
+        let id = きれいに(id);
+        let mut 並び = self.room_seats()?;
+        並び.retain(|(部屋, _)| *部屋 != id);
+        if let Some(席) = 席
+            && !id.is_empty()
+        {
+            let mut 席: Vec<String> = 席
+                .iter()
+                .map(|s| きれいに(s))
+                .filter(|s| !s.is_empty())
+                .collect();
+            席.sort();
+            席.dedup();
+            並び.push((id, 席));
+        }
+        let 余り = 並び.len().saturating_sub(ROOM_NAMES_MAX);
+        並び.drain(..余り);
+        let mut out = format!("{ROOM_SEATS_HEADER}\n");
+        for (id, 席) in &並び {
+            out.push_str(id);
+            for s in 席 {
+                out.push('\t');
+                out.push_str(s);
+            }
+            out.push('\n');
+        }
+        self.write_private(&self.room_seats_path(), &out, "連れて入る席を書く")
     }
 
     /// 部屋の使い道のファイル（0.1.69）。
@@ -2927,6 +3009,39 @@ mod 札の期限の試験 {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).expect("作れる");
         Vault::at(dir)
+    }
+
+    #[test]
+    fn 連れて入る席は_部屋ごとに置き換え_誰も選ばない行も残り_外すと全部に戻る() {
+        let v = 仮の置き場();
+        assert!(v.room_seats().expect("無くても読める").is_empty());
+        v.save_room_seats(
+            "A",
+            Some(&[
+                "見積 のエージェント".to_owned(),
+                "docs のエージェント".to_owned(),
+            ]),
+        )
+        .expect("書ける");
+        v.save_room_seats("B", Some(&[]))
+            .expect("誰も選ばなくても書ける");
+        v.save_room_seats(
+            "A",
+            Some(&[
+                "見積 のエージェント".to_owned(),
+                "見積 のエージェント".to_owned(),
+            ]),
+        )
+        .expect("置き換えられる");
+        assert_eq!(
+            v.room_seats().expect("読める"),
+            vec![
+                ("B".to_owned(), Vec::<String>::new()),
+                ("A".to_owned(), vec!["見積 のエージェント".to_owned()]),
+            ]
+        );
+        v.save_room_seats("B", None).expect("消せる");
+        assert_eq!(v.room_seats().expect("読める").len(), 1);
     }
 
     #[test]

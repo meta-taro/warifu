@@ -59,13 +59,24 @@ fn つながっている席() -> Vec<String> {
         .collect()
 }
 
+/// 人の顔（空の場所）はいつも配る。席の顔は、その席を連れて入ったルームにだけ配る。
+fn 席を連れて入っているか(部屋: &str, 席: &str) -> bool {
+    席.is_empty()
+        || crate::room_seats::連れて入っているか(部屋, &crate::desk::呼び方(Some(席)))
+}
+
 /// **ルームに入るときに添える顔**（名乗りの直後に送る）。置いてある分だけ。
 pub(crate) fn 入るときの顔(
     meeting: MeetingId,
     自分: PublicKey,
 ) -> Vec<warifu_intent::Intent> {
+    let 部屋 = meeting.to_string();
     std::iter::once(String::new())
-        .chain(つながっている席())
+        .chain(
+            つながっている席()
+                .into_iter()
+                .filter(|席| 席を連れて入っているか(&部屋, 席)),
+        )
         .filter_map(|席| 知らせを作る(meeting, 自分, &席, false))
         .filter_map(|n| n.to_intent().ok())
         .collect()
@@ -76,6 +87,9 @@ pub(crate) async fn 顔を配る(bridge: &Bridge, 席: &str, 空も: bool) {
     let 自分 = bridge.device.public_key();
     let 部屋たち: Vec<MeetingId> = bridge.conferences.lock().await.keys().copied().collect();
     for meeting in 部屋たち {
+        if !席を連れて入っているか(&meeting.to_string(), 席) {
+            continue;
+        }
         let Some(知らせ) = 知らせを作る(meeting, 自分, 席, 空も) else {
             return;
         };
