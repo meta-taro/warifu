@@ -208,7 +208,7 @@ mod 試験 {
         assert_eq!(断る訳(扱い, Some("@割符 どうですか"), &名("割符")), None);
         // 返信でない・ほかの席を呼んだ発言・全員を呼んだ発言・写しは断る
         assert!(断る訳(扱い, None, &名("割符")).is_some());
-        assert!(断る訳(扱い, Some("@PdM どうですか"), &名("割符")).is_some());
+        assert!(断る訳(扱い, Some("@Plan どうですか"), &名("割符")).is_some());
         assert!(断る訳(扱い, Some("@all 見てください"), &名("割符")).is_some());
         assert!(断る訳(扱い, Some("@全員 見てください"), &名("割符")).is_some());
         assert!(断る訳(扱い, Some("済みました cc@割符"), &名("割符")).is_some());

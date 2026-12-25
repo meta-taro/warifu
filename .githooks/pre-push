@@ -18,6 +18,17 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   bash "$here/scripts/check-public-words.sh" "$local_sha" || exit 1
 done < "$refs_file"
 
+printf '  %-38s' "禁止語の一覧"
+python3 "$here/scripts/check-writing.py" list-required || exit 1
+printf 'ok\n'
+while read -r local_ref local_sha remote_ref remote_sha; do
+  case "$local_sha" in *[!0]*) ;; *) continue ;; esac
+  case "$remote_sha" in *[!0]*) base="$remote_sha" ;; *) base="$(git merge-base origin/develop "$local_sha")" ;; esac
+  printf '  %-38s' "送る commit の文（${local_ref}）"
+  python3 "$here/scripts/check-writing.py" range "$base" "$local_sha" || exit 1
+  printf 'ok\n'
+done < "$refs_file"
+
 # **機能を足す commit が develop へ出るなら、部屋へ「入る版・口の名前」を知らせる**（0.1.56）。
 # 席が言い忘れても出るように、ここで流す。部屋が決まっていなければ止める
 while read -r local_ref local_sha remote_ref remote_sha; do

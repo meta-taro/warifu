@@ -34,8 +34,8 @@ fn 机を立てる(mut 待ち: 受け口) -> tokio::task::JoinHandle<()> {
         while let Ok(Some(行)) = 口.受ける().await {
             let 返し: Vec<FromDesk> = match ToDesk::読む(&行) {
                 Ok(ToDesk::Listen { .. }) => [
-                    (5, "PdM（PC-A）", "@見積くん 12 月分の見積を出してください"),
-                    (6, "PdM（PC-A）", "cc@見積くん 知らせだけです"),
+                    (5, "Plan（PC-A）", "@見積くん 12 月分の見積を出してください"),
+                    (6, "Plan（PC-A）", "cc@見積くん 知らせだけです"),
                     (7, "経理（PC-B）", "@all 午後に止めます"),
                     (8, "経理（PC-B）", "関係のない話"),
                     (9, "見積くん", "@見積くん 自分で自分を呼んだ"),
@@ -106,7 +106,7 @@ async fn 読んだ呼びを控え_頭に出し_返すと消え_ファイルに�
         .await
         .expect("読めること");
     assert!(二回目.starts_with("返していない頼み 2 件"), "{二回目}");
-    assert!(二回目.contains("#5\tPdM（PC-A）"), "{二回目}");
+    assert!(二回目.contains("#5\tPlan（PC-A）"), "{二回目}");
     assert!(二回目.contains("#7\t経理（PC-B）"), "{二回目}");
     for 無い in ["#6\t", "#8\t", "#9\t"] {
         assert!(!二回目.contains(無い), "{無い} が入った: {二回目}");

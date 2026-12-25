@@ -547,15 +547,15 @@ mod tests {
         let 名 = 呼べる名に広げる(&[
             "docs のエージェント".to_owned(),
             "docs-site 担当AI".to_owned(),
-            "PdM（ドスパラ）".to_owned(),
+            "Plan（PC-B）".to_owned(),
         ]);
         for 呼び in [
             "docs のエージェント",
             "docs",
             "docs-site 担当AI",
             "docs-site",
-            "PdM（ドスパラ）",
-            "PdM",
+            "Plan（PC-B）",
+            "Plan",
         ] {
             assert!(名.iter().any(|n| n == 呼び), "{呼び} が無い: {名:?}");
         }
@@ -618,7 +618,7 @@ mod tests {
         let 名 = vec!["連動".to_owned()];
         // 説明の中で触れただけ
         assert!(!宛てられたか(
-            "PdM の `@all`（#675）では起きました",
+            "Plan の `@all`（#675）では起きました",
             &名
         ));
         assert!(!宛てられたか("`@連動` で呼ぶと当たります", &名));
@@ -630,23 +630,23 @@ mod tests {
 
     #[test]
     fn cc_で呼んだ相手は宛て先でなく写し() {
-        let 名 = vec!["PdM".to_owned()];
+        let 名 = vec!["Plan".to_owned()];
         // cc@ は写し。宛て先（起こす・返事が要る）にはしない
-        assert!(!宛てられたか("@連動 直して cc@PdM", &名));
-        assert!(写しか("@連動 直して cc@PdM", &名));
+        assert!(!宛てられたか("@連動 直して cc@Plan", &名));
+        assert!(写しか("@連動 直して cc@Plan", &名));
         // 大文字・全角の ＠ も写し
-        assert!(写しか("CC@PdM 念のため", &名));
-        assert!(写しか("Cc＠PdM 念のため", &名));
+        assert!(写しか("CC@Plan 念のため", &名));
+        assert!(写しか("Cc＠Plan 念のため", &名));
         // 宛て先と写しの両方に書かれたら、宛て先が勝つ
-        assert!(宛てられたか("@PdM 見て cc@PdM", &名));
-        assert!(!写しか("@PdM 見て cc@PdM", &名));
-        // cc の前が英数字なら cc の印ではない（acc@PdM は宛て先として読む）
-        assert!(宛てられたか("acc@PdM", &名));
-        assert!(!写しか("acc@PdM", &名));
+        assert!(宛てられたか("@Plan 見て cc@Plan", &名));
+        assert!(!写しか("@Plan 見て cc@Plan", &名));
+        // cc の前が英数字なら cc の印ではない（acc@Plan は宛て先として読む）
+        assert!(宛てられたか("acc@Plan", &名));
+        assert!(!写しか("acc@Plan", &名));
         // 呼ばれていなければ写しでもない
         assert!(!写しか("@連動 直して", &名));
         // コードの中の cc@ は数えない
-        assert!(!写しか("`cc@PdM` と書きます", &名));
+        assert!(!写しか("`cc@Plan` と書きます", &名));
     }
 
     #[test]
@@ -715,7 +715,7 @@ mod tests {
             "カムスタ（PC-A）（kamu-sta.com）",
             "はなこ",
             "dbboard（mac mini）",
-            "PdM（ドスパラ）",
+            "Plan（PC-B）",
             "かみやま",
         ]);
         let 近い = 近い名("かみかみ", &候補);

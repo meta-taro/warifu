@@ -55,7 +55,7 @@ export function 自分宛ての数(会話: readonly 会話行[], 自分の名: r
  * - `dbboard（mac mini）` → `dbboard`（括弧の中は機械の名前）
  * - `git-qa のエージェント` → `git-qa`
  * - `docs-site 担当AI` → `docs-site`（英数字の語で始まるなら、その語）
- * - `梶原の相談役` → なし（英数字の語で始まらない名札は製品ではない）
+ * - `みどりの相談役` → なし（英数字の語で始まらない名札は製品ではない）
  */
 export function 製品のタグ(札: string): string | null {
   let 名 = 札.trim().replace(/（[^（）]*）$/, '').trim();

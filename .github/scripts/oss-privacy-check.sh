@@ -113,7 +113,7 @@ if [ "${1:-}" = "--message-file" ]; then
     while IFS= read -r w; do
       i=$((i + 1))
       [ -z "$w" ] && continue
-      if printf '%s' "$msg" | grep -qiF -- "$w"; then
+      if printf '%s' "$msg" | grep -qiE -- "$w"; then
         note "NG [message-denyword] （これから書く message）: 禁止語 #$i に一致"
         fail=1
       fi
@@ -183,7 +183,7 @@ if [ -n "$RANGE" ]; then
         while IFS= read -r w; do
           i=$((i + 1))
           [ -z "$w" ] && continue
-          if printf '%s' "$n" | grep -qiF -- "$w"; then
+          if printf '%s' "$n" | grep -qiE -- "$w"; then
             note "NG [author-name] ${sha:0:8} : 表示名が禁止語 #$i に一致"
             fail=1
           fi
@@ -216,7 +216,7 @@ if [ -n "$RANGE" ]; then
       while IFS= read -r w; do
         i=$((i + 1))
         [ -z "$w" ] && continue
-        if printf '%s' "$msg" | grep -qiF -- "$w"; then
+        if printf '%s' "$msg" | grep -qiE -- "$w"; then
           note "NG [message-denyword] ${sha:0:8} : 禁止語 #$i に一致"
           fail=1
         fi
@@ -280,10 +280,10 @@ if [ -n "$added" ]; then
       while IFS=$'\t' read -r f ln content; do
         [ -z "${f:-}" ] && continue
         printf '%s' "$f" | grep -Eq "$SELF_RE" && continue
-        printf '%s' "$content" | grep -qiF -- "$w" || continue
+        printf '%s' "$content" | grep -qiE -- "$w" || continue
         note "NG [added-denyword] $f:$ln : 禁止語 #$i に一致"
         fail=1
-      done < <(printf '%s\n' "$added" | grep -iF -- "$w")
+      done < <(printf '%s\n' "$added" | grep -iE -- "$w")
     done <<< "$DENY_WORDS"
   fi
 fi

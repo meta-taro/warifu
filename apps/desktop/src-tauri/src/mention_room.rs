@@ -6,7 +6,7 @@
 //!
 //! # 分かる範囲だけで断る
 //!
-//! 部屋の名簿は**機械の鍵**しか持たない。席の名（`PdM（ドスパラ）`）と鍵を結ぶのは、
+//! 部屋の名簿は**機械の鍵**しか持たない。席の名（`Plan（PC-B）`）と鍵を結ぶのは、
 //! その席の発言が `鍵の頭…（席の名）` の形で届いたことだけである。
 //! **一度も発言を見ていない名は判断できないので、通す**（止めると、正しい呼びまで止まる）。
 //! この機械の席は、どの部屋にも居るものとして扱う（同じ画面を通って流れる）。
@@ -201,9 +201,9 @@ mod tests {
         assert_eq!(席の名札を分ける(人), None);
         assert_eq!(返信先の書き手を呼ぶ("はい", 人, "割符（mac mini）"), "はい");
         // 札に括弧の入った席は、今までどおり席
-        let 席 = "TLUTIE3HQGUD…（PdM（ドスパラ））";
+        let 席 = "PLANKEYAAAAA…（Plan（PC-B））";
         assert!(!人の行か(席));
-        assert_eq!(席の名札を分ける(席), Some(("TLUTIE3HQGUD", "PdM（ドスパラ）")));
+        assert_eq!(席の名札を分ける(席), Some(("PLANKEYAAAAA", "Plan（PC-B）")));
     }
 
     const ここ: &str = "NBIW3PA2TUQ52DTJNVXSQOL3G4";
@@ -211,11 +211,11 @@ mod tests {
 
     fn 面々() -> Vec<部屋の面々> {
         vec![
-            (ここ.to_owned(), vec!["TLUTIE3HQGUDRKEZFULL".to_owned()]),
+            (ここ.to_owned(), vec!["PLANKEYAAAAARKEZFULL".to_owned()]),
             (
                 あちら.to_owned(),
                 vec![
-                    "TLUTIE3HQGUDRKEZFULL".to_owned(),
+                    "PLANKEYAAAAARKEZFULL".to_owned(),
                     "WORKSKEY1234FULL".to_owned(),
                 ],
             ),
@@ -224,8 +224,8 @@ mod tests {
 
     fn 名と頭() -> Vec<(String, String)> {
         vec![
-            ("WORKS（nighto 担当）".to_owned(), "WORKSKEY1234".to_owned()),
-            ("PdM（ドスパラ）".to_owned(), "TLUTIE3HQGUD".to_owned()),
+            ("WORKS（acme 担当）".to_owned(), "WORKSKEY1234".to_owned()),
+            ("Plan（PC-B）".to_owned(), "PLANKEYAAAAA".to_owned()),
             ("割符（mac mini）".to_owned(), "MACMINIKEY12".to_owned()),
         ]
     }
@@ -233,8 +233,8 @@ mod tests {
     #[test]
     fn 差出人を_鍵の頭と席の名に分ける() {
         assert_eq!(
-            席の名札を分ける("TLUTIE3HQGUD…（PdM（ドスパラ））"),
-            Some(("TLUTIE3HQGUD", "PdM（ドスパラ）"))
+            席の名札を分ける("PLANKEYAAAAA…（Plan（PC-B））"),
+            Some(("PLANKEYAAAAA", "Plan（PC-B）"))
         );
         assert_eq!(席の名札を分ける("NOTE-PC"), None, "人の発言");
         assert_eq!(席の名札を分ける("（名だけ）"), None);
@@ -243,7 +243,7 @@ mod tests {
     #[test]
     fn 呼んだ相手が部屋に居なければ_居る部屋を添えて断る() {
         let 断り = 居ない宛て先(
-            "@WORKS（nighto 担当） #1776 をレビューの OK として",
+            "@WORKS（acme 担当） #1776 をレビューの OK として",
             &名と頭(),
             &面々(),
             ここ,
@@ -251,7 +251,7 @@ mod tests {
             &[],
         )
         .expect("断る");
-        assert!(断り.contains("WORKS（nighto 担当）"), "{断り}");
+        assert!(断り.contains("WORKS（acme 担当）"), "{断り}");
         assert!(断り.contains("NBIW3PA2TUQ5…"), "{断り}");
         assert!(断り.contains("居る部屋: 4TOOFXPUM2QS…"), "{断り}");
     }
@@ -260,7 +260,7 @@ mod tests {
     fn 写しで呼んでも_居なければ断る() {
         assert!(
             居ない宛て先(
-                "cc@WORKS（nighto 担当） 参考まで",
+                "cc@WORKS（acme 担当） 参考まで",
                 &名と頭(),
                 &面々(),
                 ここ,
@@ -275,7 +275,7 @@ mod tests {
     fn 部屋に居るなら通す() {
         assert_eq!(
             居ない宛て先(
-                "@WORKS（nighto 担当） どうぞ",
+                "@WORKS（acme 担当） どうぞ",
                 &名と頭(),
                 &面々(),
                 あちら,
@@ -286,7 +286,7 @@ mod tests {
         );
         assert_eq!(
             居ない宛て先(
-                "@PdM（ドスパラ） どうぞ",
+                "@Plan（PC-B） どうぞ",
                 &名と頭(),
                 &面々(),
                 ここ,
@@ -305,11 +305,11 @@ mod tests {
         assert_eq!(通す("@割符（mac mini） 自分の機械の席"), None);
         assert_eq!(通す("@all みなさん"), None);
         assert!(
-            通す("@ALL と @WORKS（nighto 担当）へ").is_some(),
+            通す("@ALL と @WORKS（acme 担当）へ").is_some(),
             "全員と一緒でも、名指しは見る"
         );
         assert_eq!(
-            通す("`@WORKS（nighto 担当）` と書くと呼べます"),
+            通す("`@WORKS（acme 担当）` と書くと呼べます"),
             None,
             "コードの中は呼びではない"
         );
@@ -361,14 +361,14 @@ mod tests {
 
     #[test]
     fn 返信先を呼ばない_既に呼んだ_自分_人_知らせ() {
-        let 相手 = "TLUTIE3HQGUD…（PdM（ドスパラ））";
+        let 相手 = "PLANKEYAAAAA…（Plan（PC-B））";
         let 自分 = "割符（mac mini）";
         // 既に名前だけで呼んでいる・全員を呼んでいる・写しにしている
-        assert_eq!(返信先の書き手を呼ぶ("@PdM 了解", 相手, 自分), "@PdM 了解");
+        assert_eq!(返信先の書き手を呼ぶ("@Plan 了解", 相手, 自分), "@Plan 了解");
         assert_eq!(返信先の書き手を呼ぶ("@all 了解", 相手, 自分), "@all 了解");
         assert_eq!(
-            返信先の書き手を呼ぶ("済み cc@PdM", 相手, 自分),
-            "済み cc@PdM"
+            返信先の書き手を呼ぶ("済み cc@Plan", 相手, 自分),
+            "済み cc@Plan"
         );
         // 自分の発言への返信
         assert_eq!(

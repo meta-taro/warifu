@@ -3956,13 +3956,13 @@ mod tests {
     fn 部屋の付いた発言は_部屋の頭も出る() {
         let 行 = 並べる(&[FromDesk::Heard {
             id: 8,
-            from: "PdM".to_owned(),
+            from: "Plan".to_owned(),
             body: "点呼".to_owned(),
             at: "09:05".to_owned(),
             room: Some("NBIW3PA2TUQ52DTJNVXSQOL3G4".to_owned()),
             任された: false,
         }]);
-        assert_eq!(行, "09:05\tPdM\t点呼\t#8\t部屋 NBIW3PA2TUQ5…");
+        assert_eq!(行, "09:05\tPlan\t点呼\t#8\t部屋 NBIW3PA2TUQ5…");
         // **任された相手からの行には印を付ける**（0.1.44）。付いた行だけが、この PC の人の頼み
         let 行 = 並べる(&[FromDesk::Heard {
             id: 9,
@@ -4819,7 +4819,7 @@ mod 切れたままの試験 {
 
     fn 行(名前: Option<&str>, 秒: u64) -> warifu_desk::切れの行 {
         warifu_desk::切れの行 {
-            鍵: "TLUTIE3HQGUDABCDEFG".to_owned(),
+            鍵: "PLANKEYAAAAAABCDEFG".to_owned(),
             名前: 名前.map(str::to_owned),
             秒,
         }
@@ -4835,8 +4835,8 @@ mod 切れたままの試験 {
         assert_eq!(
             切れたままを並べる(&[行(Some("相手の席（机）"), 610), 行(None, 40)]),
             vec![
-                "切れている相手: 相手の席（机）（TLUTIE3HQGUD…）（切れてから 10 分・割符が張り直しています）",
-                "切れている相手: TLUTIE3HQGUD…（切れてから 40 秒・割符が張り直しています）",
+                "切れている相手: 相手の席（机）（PLANKEYAAAAA…）（切れてから 10 分・割符が張り直しています）",
+                "切れている相手: PLANKEYAAAAA…（切れてから 40 秒・割符が張り直しています）",
             ]
         );
     }

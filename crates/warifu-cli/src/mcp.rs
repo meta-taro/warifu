@@ -524,17 +524,17 @@ mod 名乗りの試験 {
         let mut 面々 = Profiles::new();
         面々.put(
             Profile::new(
-                Who::Desk("vegas-gift のエージェント".into()),
+                Who::Desk("sample-shop のエージェント".into()),
                 "ベガスギフト",
                 "",
             )
             .expect("作れる"),
         );
         面々.put(Profile::new(Who::Me, "人", "").expect("作れる"));
-        // **口が持つ名乗りは場所の名だけ（`vegas-gift`）。控えの鍵は机が包んだ形（`vegas-gift のエージェント`）。**
+        // **口が持つ名乗りは場所の名だけ（`sample-shop`）。控えの鍵は机が包んだ形（`sample-shop のエージェント`）。**
         // 0.1.46 は名乗りのまま探して一度も当たらず、繋ぎ直すと名乗った名前で起きなかった（本番と同じ形で試す）
         assert_eq!(
-            名乗りの名(&面々, "vegas-gift"),
+            名乗りの名(&面々, "sample-shop"),
             vec!["ベガスギフト".to_owned()]
         );
         // 名乗っていない席・人の名前は足さない

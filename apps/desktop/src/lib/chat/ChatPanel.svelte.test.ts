@@ -156,13 +156,13 @@ describe('ChatPanel', () => {
       ...素,
       届く先: ['ドスパラ'],
       会話: [
-        { who: 'x', 顔の種: 'TLUTIE3HQGUD…（PdM（ドスパラ））', body: 'はい', mine: false },
+        { who: 'x', 顔の種: 'PLANKEYAAAAA…（Plan（PC-B））', body: 'はい', mine: false },
         { who: 'y', 顔の種: 'EKBN2GCQO35W…（sshboard（mac air））', body: 'はい', mine: false },
       ],
     });
     await 打つ('@');
     const 候補 = screen.getAllByRole('option').map((b) => b.textContent);
-    expect(候補).toContain('@PdM（ドスパラ）');
+    expect(候補).toContain('@Plan（PC-B）');
     expect(候補).toContain('@sshboard（mac air）');
     expect(候補).toContain('@ドスパラ');
   });

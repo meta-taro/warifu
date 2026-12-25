@@ -52,6 +52,8 @@ echo "commit 前のゲート:"
 # 2-4. **仕様の条の状態の語**（2026-12-25）。docs/spec/invariants.tsv の状態は決めた語だけ。速いので毎回
 走る "仕様の条の状態" python3 scripts/count-invariants.py
 
+走る "書く文の検査の試験" python3 scripts/test-check-writing.py
+
 # 3. Rust のゲート。cargo が無ければ実行できない
 if command -v cargo >/dev/null 2>&1; then
   走る "cargo fmt --check" cargo fmt --all -- --check

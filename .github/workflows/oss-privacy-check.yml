@@ -40,6 +40,20 @@ jobs:
       - name: 公開しない語
         run: bash scripts/check-public-words.sh "${{ github.sha }}"
 
+      # 一覧が secret に入っていない間は、照らしていないのに緑にならないよう、ここで落とす。
+      # fork からの PR には secret が渡らないので、このリポの中から来たものだけ
+      - name: 禁止語の一覧と、送られた commit の文
+        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          OSS_DENY_WORDS: ${{ secrets.OSS_DENY_WORDS }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: |
+          python3 scripts/test-check-writing.py
+          python3 scripts/check-writing.py list-required
+          case "$BASE_SHA" in *[!0]*) ;; *) BASE_SHA="$(git rev-parse "$HEAD_SHA~1")" ;; esac
+          python3 scripts/check-writing.py range "$BASE_SHA" "$HEAD_SHA"
+
       # **workflow 自身を検める。**
       #
       # `actionlint` は入れていない。見るのは 1 つだけ ——

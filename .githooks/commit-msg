@@ -20,6 +20,16 @@ else
   exit 1
 fi
 
+printf '  %-38s' "書く文（禁止語・出どころ・本文・コメントの意図）"
+if command -v python3 >/dev/null 2>&1; then py=python3; else py=python; fi
+if out=$("$py" scripts/check-writing.py commit-msg "$1" 2>&1); then
+  printf 'ok\n'
+else
+  printf 'NG\n'
+  printf '%s\n' "$out" >&2
+  exit 1
+fi
+
 # **機能を足すなら、着手を部屋へ出したことを書く**（0.1.56）。
 # 使う側が待つ口を黙って作ると、版が出るまで使う側からは「無い」と同じになる
 printf '  %-38s' "着手を知らせたか"

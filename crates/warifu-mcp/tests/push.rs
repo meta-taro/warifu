@@ -99,7 +99,7 @@ async fn 立てて聞く_本文と名は(
     }
     let mut 口 = Warifu::new(Vec::new(), RuleStore::new(), 関所, 1_756_000_000)
         .起こし方を決める(起こし方)
-        .名乗る("vegas-gift のエージェント");
+        .名乗る("sample-shop のエージェント");
     if let Some(名たち) = 控えた名 {
         口 = 口.控えた名を読むには(std::sync::Arc::new(move || 名たち.clone()));
     }

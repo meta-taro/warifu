@@ -24,7 +24,7 @@ export function 出す時間(文: string, 秒?: number): number {
   return Math.min(一言の最長, 一言の最短 + [...文].length * 一字ごと);
 }
 
-/** 画面の指示。`go`・`filter` は割符の画面に当たる仕組みが無いので受けない（席の口が断る）。 */
+/** 画面への動き。`go`・`filter` は割符の画面に当たる仕組みが無いので受けない（席の口が断る）。 */
 export type 指示 =
   | { action: 'point'; target: string; message?: string; seconds?: number }
   | { action: 'click'; target: string; message?: string; seconds?: number }

@@ -153,10 +153,10 @@ describe('全員を呼ぶ', () => {
 });
 
 describe('頭の呼びを外す（0.1.45・宛ての行に出すので本文で繰り返さない）', () => {
-  const 名 = ['PdM（ドスパラ）', 'PdM', '連動'];
+  const 名 = ['Plan（PC-B）', 'Plan', '連動'];
   it('頭に並んだ @名 だけを外す', () => {
-    expect(頭の呼びを外す('@PdM（ドスパラ） dbboard です。', 名)).toBe('dbboard です。');
-    expect(頭の呼びを外す('@PdM @連動 2 件です', 名)).toBe('2 件です');
+    expect(頭の呼びを外す('@Plan（PC-B） dbboard です。', 名)).toBe('dbboard です。');
+    expect(頭の呼びを外す('@Plan @連動 2 件です', 名)).toBe('2 件です');
     expect(頭の呼びを外す('＠全員 確認を', 名)).toBe('確認を');
   });
   it('文の途中の @名 は残す', () => {
@@ -166,13 +166,13 @@ describe('頭の呼びを外す（0.1.45・宛ての行に出すので本文で�
     expect(頭の呼びを外す('@だれか こんにちは', 名)).toBe('@だれか こんにちは');
   });
   it('呼びしか無いなら、そのまま', () => {
-    expect(頭の呼びを外す('@PdM', 名)).toBe('@PdM');
+    expect(頭の呼びを外す('@Plan', 名)).toBe('@Plan');
   });
 });
 
 describe('コードで囲んだ所の呼びは数えない（0.1.46）', () => {
   it('説明の中で触れただけなら呼んでいない', () => {
-    expect(宛てられたか('PdM の `@all`（#675）では起きました', ['連動'])).toBe(false);
+    expect(宛てられたか('Plan の `@all`（#675）では起きました', ['連動'])).toBe(false);
     expect(宛てられたか('`@連動` で呼ぶと当たります', ['連動'])).toBe(false);
     expect(宛てられたか('```\n@all\n```', ['連動'])).toBe(false);
   });
@@ -183,40 +183,40 @@ describe('コードで囲んだ所の呼びは数えない（0.1.46）', () => {
 });
 
 describe('cc@名前 は写し（0.1.47・メールの CC）', () => {
-  const 名 = ['PdM', '連動', 'md-business'];
+  const 名 = ['Plan', '連動', 'md-business'];
   it('cc@ で呼んだ相手は宛て先でなく写し', () => {
-    expect(宛ての名('@連動 直して cc@PdM cc@md-business', 名)).toEqual(['連動']);
-    expect(写しの名('@連動 直して cc@PdM cc@md-business', 名)).toEqual(['PdM', 'md-business']);
-    expect(宛てられたか('@連動 直して cc@PdM', ['PdM'])).toBe(false);
-    expect(写しか('@連動 直して cc@PdM', ['PdM'])).toBe(true);
+    expect(宛ての名('@連動 直して cc@Plan cc@md-business', 名)).toEqual(['連動']);
+    expect(写しの名('@連動 直して cc@Plan cc@md-business', 名)).toEqual(['Plan', 'md-business']);
+    expect(宛てられたか('@連動 直して cc@Plan', ['Plan'])).toBe(false);
+    expect(写しか('@連動 直して cc@Plan', ['Plan'])).toBe(true);
   });
   it('大文字・全角の ＠ も写し', () => {
-    expect(写しか('CC@PdM 念のため', ['PdM'])).toBe(true);
-    expect(写しか('Cc＠PdM 念のため', ['PdM'])).toBe(true);
+    expect(写しか('CC@Plan 念のため', ['Plan'])).toBe(true);
+    expect(写しか('Cc＠Plan 念のため', ['Plan'])).toBe(true);
   });
   it('宛て先にも書かれたら宛て先が勝つ', () => {
-    expect(宛てられたか('@PdM 見て cc@PdM', ['PdM'])).toBe(true);
-    expect(写しか('@PdM 見て cc@PdM', ['PdM'])).toBe(false);
-    expect(写しの名('@PdM 見て cc@PdM', ['PdM'])).toEqual([]);
+    expect(宛てられたか('@Plan 見て cc@Plan', ['Plan'])).toBe(true);
+    expect(写しか('@Plan 見て cc@Plan', ['Plan'])).toBe(false);
+    expect(写しの名('@Plan 見て cc@Plan', ['Plan'])).toEqual([]);
   });
   it('cc の前が英数字なら印ではない', () => {
-    expect(宛てられたか('acc@PdM', ['PdM'])).toBe(true);
-    expect(写しか('acc@PdM', ['PdM'])).toBe(false);
+    expect(宛てられたか('acc@Plan', ['Plan'])).toBe(true);
+    expect(写しか('acc@Plan', ['Plan'])).toBe(false);
   });
   it('cc@all は全員が写し', () => {
     expect(写しか('版を上げました cc@all', ['連動'])).toBe(true);
     expect(宛てられたか('版を上げました cc@all', ['連動'])).toBe(false);
   });
   it('本文を分けると cc まで含めた 1 切れになる', () => {
-    expect(本文を分ける('見て cc@PdM', 名)).toEqual([{ 文: '見て ' }, { 文: 'cc@PdM', 呼び: 'PdM', 写し: true }]);
+    expect(本文を分ける('見て cc@Plan', 名)).toEqual([{ 文: '見て ' }, { 文: 'cc@Plan', 呼び: 'Plan', 写し: true }]);
   });
   it('頭に並んだ宛てと写しは外す', () => {
-    expect(頭の呼びを外す('@連動 cc@PdM 直して', 名)).toBe('直して');
+    expect(頭の呼びを外す('@連動 cc@Plan 直して', 名)).toBe('直して');
   });
   it('cc@ を打ちかけても候補が出て、cc は残る', () => {
     const 出た = 候補を出す('見て cc@P', 7, 名);
-    expect(出た).toEqual({ 頭: 5, 候補: ['PdM'] });
-    expect(候補を入れる('見て cc@P', 7, 5, 'PdM').下書き).toBe('見て cc@PdM ');
+    expect(出た).toEqual({ 頭: 5, 候補: ['Plan'] });
+    expect(候補を入れる('見て cc@P', 7, 5, 'Plan').下書き).toBe('見て cc@Plan ');
   });
 });
 
@@ -285,7 +285,7 @@ describe('部屋で呼べる名に当たらない呼び（12-03・warifu-desk �
   });
 
   it('近い名を、かなと大文字小文字をそろえて、似ている順に 3 つまで返す', () => {
-    const 候補 = ['カムスタ（PC-A）（kamu-sta.com）', 'はなこ', 'dbboard（mac mini）', 'PdM（ドスパラ）', 'かみやま'];
+    const 候補 = ['カムスタ（PC-A）（kamu-sta.com）', 'はなこ', 'dbboard（mac mini）', 'Plan（PC-B）', 'かみやま'];
     const 近い = 近い名('かみかみ', 候補);
     expect(近い[0]).toBe('かみやま');
     expect(近い.length).toBeLessThanOrEqual(3);

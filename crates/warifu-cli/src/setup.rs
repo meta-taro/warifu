@@ -461,7 +461,7 @@ mod tests {
     #[test]
     fn 入れ直しても_今の名乗りと札を残す() {
         // 11-12、入れ直したら `--as` と人が足した札 5 本が消え、既定の 3 本だけになった
-        let いま = "mcp --as PdM --allow chat.send --allow chat.read --allow profile.write --allow contacts.read --allow room.invite";
+        let いま = "mcp --as Plan --allow chat.send --allow chat.read --allow profile.write --allow contacts.read --allow room.invite";
         assert_eq!(
             入れる引数(Some(いま)),
             いま.split(' ').map(str::to_owned).collect::<Vec<_>>()

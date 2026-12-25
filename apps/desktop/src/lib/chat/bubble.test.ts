@@ -61,7 +61,7 @@ describe('機械に色を振る（0.1.46）', () => {
   const 行 = (上書き: Partial<会話行>): 会話行 => ({ who: 'x', body: 'y', mine: false, ...上書き });
 
   it('同じ機械なら、人でもエージェントでも同じ色合い', () => {
-    const 色 = 機械に色を振る([行({ 顔の種: 鍵A }), 行({ 顔の種: 'EKBN2GCQO35W（yobitarou-ios）' })]);
+    const 色 = 機械に色を振る([行({ 顔の種: 鍵A }), 行({ 顔の種: 'EKBN2GCQO35W（sample-ios）' })]);
     expect(色.size).toBe(1);
     expect(機械の色合いたち).toContain(色.get('EKBN2GCQO35W'));
   });

@@ -51,8 +51,8 @@ describe('製品のタグ', () => {
     expect(製品のタグ('git-qa のエージェント')).toBe('git-qa');
     expect(製品のタグ('docs-site 担当AI')).toBe('docs-site');
     expect(製品のタグ('割符')).toBeNull();
-    expect(製品のタグ('クロちゃん・梶原の相談役（kaji PC）')).toBeNull();
-    expect(製品のタグ('1919girl担当（kaji PC）')).toBeNull();
+    expect(製品のタグ('クロちゃん・みどりの相談役（PC-C）')).toBeNull();
+    expect(製品のタグ('2024shop担当（PC-C）')).toBeNull();
     expect(製品のタグ('（だけ）')).toBeNull();
   });
 });

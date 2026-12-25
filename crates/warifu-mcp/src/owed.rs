@@ -298,7 +298,7 @@ mod tests {
             id,
             受けた,
             "NBIW3PA2TUQ52DTJ",
-            "PdM（PC-A）",
+            "Plan（PC-A）",
             "@見積くん 見積を出してください",
         )
     }
@@ -374,7 +374,7 @@ mod tests {
         assert!(頭.starts_with("返していない頼み 7 件"), "{頭}");
         assert!(
             頭.contains(
-                "#7\tPdM（PC-A）\t@見積くん 見積を出してください\t2 時間前\t部屋 NBIW3PA2TUQ5…"
+                "#7\tPlan（PC-A）\t@見積くん 見積を出してください\t2 時間前\t部屋 NBIW3PA2TUQ5…"
             ),
             "{頭}"
         );

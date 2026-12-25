@@ -30,3 +30,5 @@ apps/desktop/src-tauri/gen/
 # 許した場所の中でも、手元だけのもの
 /.claude/rules/product-baseline.full.md
 /.claude/rules/踏んだ落とし穴.md
+
+__pycache__/
