@@ -90,10 +90,32 @@ pub(crate) fn 人が返事で受けた行(
         .collect()
 }
 
+/// **席が呼ばれる名**：机の名札に、その席が `profile_set` で書いた名前を足して広げる。
+///
+/// 名札（`mitsumori のエージェント`）だけで探すと、書いた名前（`@集計くん`）で呼ばれた行に
+/// 受けたが返らない。席の口は書いた名前でも呼ばれたと数えるので、呼んだ側にだけ
+/// 「まだ受けていない」が残り続けていた。広げ方は呼ぶ側・席の口と同じ（`warifu_desk::呼べる名に広げる`）。
+#[must_use]
+pub(crate) fn 席の呼ばれる名(名札: &str, 名乗り: Option<&str>) -> Vec<String> {
+    let 名たち: Vec<String> = std::iter::once(名札)
+        .chain(名乗り)
+        .map(str::to_owned)
+        .collect();
+    warifu_desk::呼べる名に広げる(&名たち)
+}
+
+/// 席が `profile_set` で書いた名前。読めなければ無し（名札では呼べる）。
+fn 席の名乗り(名札: &str) -> Option<String> {
+    warifu_vault::Vault::default_location()
+        .and_then(|v| v.profiles())
+        .ok()?
+        .find(&warifu_vault::Who::Desk(名札.to_owned()))
+        .map(|p| p.name().to_owned())
+}
+
 /// エージェントが読んだ。**そのエージェントを呼んだ行に、受けたを返す。**
 pub(crate) fn エージェントが読んだ(app: &AppHandle, 前: u64, まで: u64, 名札: &str) {
-    // 呼ぶ側（画面）・席の口と同じ広げ方（11-12・`warifu_desk::呼べる名に広げる`）
-    let 呼ばれる名 = warifu_desk::呼べる名に広げる(&[名札.to_owned()]);
+    let 呼ばれる名 = 席の呼ばれる名(名札, 席の名乗り(名札).as_deref());
     let 行たち = {
         let 棚 = 呼ばれた.lock().expect("毒されていない");
         読んで受けた行(&棚, 前, まで, &呼ばれる名)
@@ -113,8 +135,12 @@ pub(crate) fn エージェントが読んだ(app: &AppHandle, 前: u64, まで: 
 
 /// **この機械のエージェントが、自分を呼んだ行を先に読んだ**（12-25・`ToDesk::呼ばれた行を読んだ`）。
 /// 読んだ所は動かさず、渡された番号のうち、この席を呼んだ行にだけ受けたを返す。
-pub(crate) fn エージェントが番号で読んだ(app: &AppHandle, 番号たち: &[u64], 名札: &str) -> usize {
-    let 呼ばれる名 = warifu_desk::呼べる名に広げる(&[名札.to_owned()]);
+pub(crate) fn エージェントが番号で読んだ(
+    app: &AppHandle,
+    番号たち: &[u64],
+    名札: &str,
+) -> usize {
+    let 呼ばれる名 = 席の呼ばれる名(名札, 席の名乗り(名札).as_deref());
     let 行たち = {
         let 棚 = 呼ばれた.lock().expect("毒されていない");
         番号で読んで受けた行(&棚, 番号たち, &呼ばれる名)
@@ -373,6 +399,22 @@ mod tests {
         let 名 = vec!["カムスタ".to_owned()];
         let 受けた = 読んで受けた行(&棚, 1, 3, &名);
         assert_eq!(受けた, vec![(a, [2; 32])]);
+    }
+
+    #[test]
+    fn 席が書いた名前で呼ばれた行にも_読んだら受けたを返す() {
+        let a = MeetingId::generate();
+        let 棚: VecDeque<_> = [
+            行(a, 1, "@集計くん きのうの数をお願いします"),
+            行(a, 2, "@営業くん 在庫を見て"),
+        ]
+        .into();
+        let 名 = 席の呼ばれる名("mitsumori のエージェント", Some("集計くん"));
+        assert_eq!(読んで受けた行(&棚, 0, 2, &名), vec![(a, [1; 32])]);
+        assert_eq!(番号で読んで受けた行(&棚, &[1, 2], &名), vec![(a, [1; 32])]);
+        // 名札の呼び方（フォルダ名）でも、これまでどおり呼べる
+        let 札だけ = 席の呼ばれる名("mitsumori のエージェント", None);
+        assert!(札だけ.iter().any(|n| n == "mitsumori"));
     }
 
     #[test]
